@@ -916,14 +916,13 @@ int	CTFSniperRifle::GetDamageType( void ) const
 	return nDamageType;
 }
 
+#ifdef GAME_DLL
+
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
 void CTFSniperRifle::CreateSniperDot( void )
 {
-// Server specific.
-#ifdef GAME_DLL
-
 	// Check to see if we have already been created?
 	if ( m_hSniperDot )
 		return;
@@ -936,8 +935,6 @@ void CTFSniperRifle::CreateSniperDot( void )
 	// Create the sniper dot, but do not make it visible yet.
 	m_hSniperDot = CSniperDot::Create( GetAbsOrigin(), pPlayer, true );
 	m_hSniperDot->ChangeTeam( pPlayer->GetTeamNumber() );
-
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -945,17 +942,12 @@ void CTFSniperRifle::CreateSniperDot( void )
 //-----------------------------------------------------------------------------
 void CTFSniperRifle::DestroySniperDot( void )
 {
-// Server specific.
-#ifdef GAME_DLL
-
 	// Destroy the sniper dot.
 	if ( m_hSniperDot )
 	{
 		UTIL_Remove( m_hSniperDot );
 		m_hSniperDot = NULL;
 	}
-
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -963,9 +955,6 @@ void CTFSniperRifle::DestroySniperDot( void )
 //-----------------------------------------------------------------------------
 void CTFSniperRifle::UpdateSniperDot( void )
 {
-// Server specific.
-#ifdef GAME_DLL
-
 	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
 	if ( !pPlayer )
 		return;
@@ -994,9 +983,9 @@ void CTFSniperRifle::UpdateSniperDot( void )
 
 		m_hSniperDot->Update( pEntity, trace.endpos, trace.plane.normal );
 	}
-
-#endif
 }
+
+#endif // GAME_DLL
 
 //-----------------------------------------------------------------------------
 // Purpose:

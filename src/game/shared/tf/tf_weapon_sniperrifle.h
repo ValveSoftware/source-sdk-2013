@@ -174,9 +174,11 @@ protected:
 
 	bool	m_bCurrentShotIsHeadshot;
 
+#ifdef GAME_DLL
 	void CreateSniperDot( void );
 	void DestroySniperDot( void );
 	void UpdateSniperDot( void );
+#endif
 
 	void Fire( CTFPlayer *pPlayer );
 
