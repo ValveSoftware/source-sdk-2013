@@ -45,6 +45,8 @@ void ToolFramework_RecordMaterialParams( IMaterial *pMaterial );
 #define SNIPER_CHARGE_BEAM_RED		"tfc_sniper_charge_red"
 #define SNIPER_CHARGE_BEAM_BLUE		"tfc_sniper_charge_blue"
 
+#define SNIPER_DOT_COLLISION_SIZE		4.0f
+
 #ifdef CLIENT_DLL
 ConVar tf_sniper_fullcharge_bell( "tf_sniper_fullcharge_bell", "0", FCVAR_ARCHIVE );
 #endif
@@ -966,7 +968,8 @@ void CTFSniperRifle::UpdateSniperDot( void )
 	Vector vecEndPos = vecMuzzlePos + ( forward * MAX_TRACE_LENGTH );
 
 	trace_t	trace;
-	UTIL_TraceLine( vecMuzzlePos, vecEndPos, ( MASK_SHOT & ~CONTENTS_WINDOW ), GetOwner(), COLLISION_GROUP_NONE, &trace );
+	CTraceFilterIgnoreFriendlyCombatItems filter( pPlayer, COLLISION_GROUP_NONE, pPlayer->GetTeamNumber() );
+	UTIL_TraceLine( vecMuzzlePos, vecEndPos, MASK_SHOT, GetOwner(), COLLISION_GROUP_NONE, &trace );
 
 	// Update the sniper dot.
 	if ( m_hSniperDot )
@@ -981,7 +984,7 @@ void CTFSniperRifle::UpdateSniperDot( void )
 			}
 		}
 
-		m_hSniperDot->Update( pEntity, trace.endpos, trace.plane.normal );
+		m_hSniperDot->Update( pEntity, trace.endpos - ( forward * SNIPER_DOT_COLLISION_SIZE ), trace.plane.normal );
 	}
 }
 
@@ -1440,7 +1443,7 @@ CSniperDot *CSniperDot::Create( const Vector &origin, CBaseEntity *pOwner, bool 
 	pDot->SetMoveType( MOVETYPE_NONE );
 	pDot->AddSolidFlags( FSOLID_NOT_SOLID );
 	pDot->AddEffects( EF_NOSHADOW );
-	UTIL_SetSize( pDot, -Vector( 4.0f, 4.0f, 4.0f ), Vector( 4.0f, 4.0f, 4.0f ) );
+	UTIL_SetSize( pDot, -Vector( SNIPER_DOT_COLLISION_SIZE ), Vector( SNIPER_DOT_COLLISION_SIZE ) );
 
 	// Set owner.
 	pDot->SetOwnerEntity( pOwner );
@@ -1539,7 +1542,7 @@ bool CSniperDot::GetRenderingPositions( C_TFPlayer *pPlayer, Vector &vecAttachme
 		UTIL_TraceLine( vecAttachment, vecAttachment + ( vecDir * flDist ), MASK_SHOT, &filter, &tr );
 
 		// Backup off the hit plane, towards the source
-		vecEndPos = tr.endpos + vecDir * -4;
+		vecEndPos = tr.endpos - ( vecDir * SNIPER_DOT_COLLISION_SIZE );
 		if ( UseVR() )
 		{
 			float fDist = ( vecEndPos - vecAttachment ).Length();
