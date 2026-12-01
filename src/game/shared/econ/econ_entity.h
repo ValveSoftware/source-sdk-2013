@@ -146,11 +146,29 @@ public:
 	virtual void				ReapplyProvision( void );
 	float						ScriptGetAttribute( const char *pName, float flFallbackValue );
 
+private:
+	CUtlMap< CUtlString, float > m_mapTimedAttributes;
+
+	void EconEntityThink();
+
+public:
 	void AddAttribute( const char *pszAttributeName, float flVal, float flDuration )
 	{
 		const CEconItemAttributeDefinition *pDef = GetItemSchema()->GetAttributeDefinitionByName( pszAttributeName );
 		if ( !pDef )
 			return;
+
+		float flExpireTime = flDuration > 0 ? gpGlobals->curtime + flDuration : flDuration;
+		int iIndex = m_mapTimedAttributes.Find( pszAttributeName );
+		if ( iIndex == m_mapTimedAttributes.InvalidIndex() )
+		{
+			m_mapTimedAttributes.Insert( pszAttributeName, flExpireTime );
+		}
+		else
+		{
+			// stomp the previous expire time for now
+			m_mapTimedAttributes[iIndex] = flExpireTime;
+		}
 
 		GetAttributeList()->SetRuntimeAttributeValue( pDef, flVal );
 		GetAttributeManager()->OnAttributeValuesChanged();
@@ -161,6 +179,12 @@ public:
 		const CEconItemAttributeDefinition *pDef = GetItemSchema()->GetAttributeDefinitionByName( pszAttribName );
 		if ( !pDef )
 			return;
+
+		int iIndex = m_mapTimedAttributes.Find( pszAttribName );
+		if ( iIndex != m_mapTimedAttributes.InvalidIndex() )
+		{
+			m_mapTimedAttributes.RemoveAt( iIndex );
+		}
 
 		GetAttributeList()->RemoveAttribute( pDef );
 		GetAttributeManager()->OnAttributeValuesChanged();
