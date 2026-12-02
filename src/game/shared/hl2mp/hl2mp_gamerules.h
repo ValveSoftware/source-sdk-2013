@@ -23,9 +23,6 @@
 #include "hl2mp_player.h"
 #endif
 
-#define VEC_CROUCH_TRACE_MIN	HL2MPRules()->GetHL2MPViewVectors()->m_vCrouchTraceMin
-#define VEC_CROUCH_TRACE_MAX	HL2MPRules()->GetHL2MPViewVectors()->m_vCrouchTraceMax
-
 enum
 {
 	TEAM_COMBINE = 2,
@@ -57,9 +54,7 @@ public:
 		Vector vDuckView,
 		Vector vObsHullMin,
 		Vector vObsHullMax,
-		Vector vDeadViewHeight,
-		Vector vCrouchTraceMin,
-		Vector vCrouchTraceMax ) :
+		Vector vDeadViewHeight ) :
 			CViewVectors( 
 				vView,
 				vHullMin,
@@ -71,12 +66,7 @@ public:
 				vObsHullMax,
 				vDeadViewHeight )
 	{
-		m_vCrouchTraceMin = vCrouchTraceMin;
-		m_vCrouchTraceMax = vCrouchTraceMax;
 	}
-
-	Vector m_vCrouchTraceMin;
-	Vector m_vCrouchTraceMax;	
 };
 
 class CHL2MPRules : public CTeamplayRules
