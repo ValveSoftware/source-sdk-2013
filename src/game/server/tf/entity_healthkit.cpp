@@ -179,7 +179,7 @@ bool CHealthKit::MyTouch( CBasePlayer *pPlayer )
 
 				CTF_GameStats.Event_PlayerHealthkitPickup( pTFPlayer );
 			}
-			else if ( !m_bThrownSingleInstance )
+			else if ( !m_bThrownSingleInstance || m_bIsPlayerDropped )
 			{
 				if ( bIsAnyHeavyWithSandvichEquippedPickingUp )
 				{
