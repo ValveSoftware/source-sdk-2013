@@ -195,7 +195,7 @@ void CTFPlayerModelPanel::ApplySettings( KeyValues *inResourceData )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CTFPlayerModelPanel::SetToPlayerClass( int iClass, bool bForceRefresh /*= false*/, const char *pszPlayerModelOverride /*= NULL*/ )
+void CTFPlayerModelPanel::SetToPlayerClass( int iClass, bool bForceRefresh /*= false*/, const char *pszPlayerModelOverride /*= NULL*/, bool bOverrideUsesClassAnimations /*= false*/ )
 {
 	if ( !m_strPlayerModelOverride.IsEqual_CaseInsensitive( pszPlayerModelOverride ) )
 	{
@@ -219,6 +219,10 @@ void CTFPlayerModelPanel::SetToPlayerClass( int iClass, bool bForceRefresh /*= f
 		if ( !m_strPlayerModelOverride.IsEmpty() )
 		{
 			SetMDL( m_strPlayerModelOverride.Get() );
+			if ( bOverrideUsesClassAnimations )
+			{
+				HoldFirstValidItem( true );
+			}
 		}
 		else
 		{
@@ -255,7 +259,7 @@ void CTFPlayerModelPanel::SetToPlayerClass( int iClass, bool bForceRefresh /*= f
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CTFPlayerModelPanel::HoldFirstValidItem( void )
+void CTFPlayerModelPanel::HoldFirstValidItem( bool bPreserveModelOverride /*= false*/ )
 {
 	RemoveAdditionalModels();
 
@@ -283,7 +287,7 @@ void CTFPlayerModelPanel::HoldFirstValidItem( void )
 
 	if ( iDesiredSlot != -1 )
 	{
-		UpdateHeldItem( iDesiredSlot );
+		UpdateHeldItem( iDesiredSlot, bPreserveModelOverride );
 		return;
 	}
 
@@ -297,19 +301,19 @@ void CTFPlayerModelPanel::HoldFirstValidItem( void )
 
 	if ( pItem && pItem->IsValid() )
 	{
-		SwitchHeldItemTo( pItem );
+		SwitchHeldItemTo( pItem, bPreserveModelOverride );
 	}
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-bool CTFPlayerModelPanel::HoldItemInSlot( int iSlot )
+bool CTFPlayerModelPanel::HoldItemInSlot( int iSlot, bool bPreserveModelOverride /*= false*/ )
 {
 	if ( m_iCurrentClassIndex == TF_CLASS_UNDEFINED )
 		return false;
 
-	return UpdateHeldItem( iSlot );
+	return UpdateHeldItem( iSlot, bPreserveModelOverride );
 }
 
 //-----------------------------------------------------------------------------
@@ -351,7 +355,7 @@ bool CTFPlayerModelPanel::HoldItem( int iItemNumber )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-bool CTFPlayerModelPanel::UpdateHeldItem( int iDesiredSlot )
+bool CTFPlayerModelPanel::UpdateHeldItem( int iDesiredSlot, bool bPreserveModelOverride /*= false*/ )
 {
 	m_pHeldItem = NULL;
 
@@ -363,7 +367,7 @@ bool CTFPlayerModelPanel::UpdateHeldItem( int iDesiredSlot )
 		// Also ignore requests to equip non-wearables that are never actively equipped
 		if ( bIsTauntItem || ( !pItem->GetStaticData()->IsAWearable() && pItem->GetAnimationSlot() != -2 ) )
 		{
-			SwitchHeldItemTo( pItem );
+			SwitchHeldItemTo( pItem, bPreserveModelOverride );
 			return true;
 		}
 	}
@@ -371,12 +375,12 @@ bool CTFPlayerModelPanel::UpdateHeldItem( int iDesiredSlot )
 	// If we were trying to switch to a new item, and it's not valid, stick to our current
 	if ( iDesiredSlot != m_iCurrentSlotIndex )
 	{
-		UpdateHeldItem( m_iCurrentSlotIndex );
+		UpdateHeldItem( m_iCurrentSlotIndex, bPreserveModelOverride );
 		return false;
 	}
 
 	// We were trying to stay on the current weapon, and it's not valid. Find anything.
-	HoldFirstValidItem();
+	HoldFirstValidItem( bPreserveModelOverride );
 	return false;
 }
 
@@ -514,11 +518,14 @@ void CTFPlayerModelPanel::FireEvent( const char *pszEventName, const char *pszEv
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
+void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem, bool bPreserveModelOverride /*= false*/ )
 {
 	m_nBody = 0;
 
 	ClearScene();
+
+	//purge weapon attachments
+	m_AttachedModels.Purge();
 
 	m_pHeldItem = pItem;
 	// force yeti model for yeti taunt item
@@ -532,7 +539,7 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 		}
 		else
 		{
-			SetToPlayerClass( m_iCurrentClassIndex );
+			SetToPlayerClass( m_iCurrentClassIndex, false, bPreserveModelOverride ? m_strPlayerModelOverride.Get() : NULL, bPreserveModelOverride );
 		}
 	}
 
@@ -999,7 +1006,14 @@ void CTFPlayerModelPanel::EquipItem( CEconItemView *pItem )
 
 		if ( iAnimSlot == -1 )
 		{
-			iAnimSlot = pItemDef->GetLoadoutSlot( m_iCurrentClassIndex );
+			if ( strcmp( pItemDef->GetItemClass(), "tf_weapon_katana" ) == 0 && m_iCurrentClassIndex == TF_CLASS_DEMOMAN )
+			{
+				iAnimSlot = TF_WPN_TYPE_ITEM1;
+			}
+			else
+			{
+				iAnimSlot = pItemDef->GetLoadoutSlot(m_iCurrentClassIndex);
+			}
 		}
 
 		const CUtlVector<const char *>& vecWeaponTypeSubstrings = GetItemSchema()->GetWeaponTypeSubstrings();
@@ -1048,7 +1062,19 @@ void CTFPlayerModelPanel::EquipItem( CEconItemView *pItem )
 					continue;
 				}
 
-				LoadAndAttachAdditionalModel( pModel->m_pszModelName, pItem );
+				int iIndex = m_AttachedModels.AddToTail();
+				MDLHandle_t hMDL = mdlcache->FindMDL( pModel->m_pszModelName );
+				if ( mdlcache->IsErrorModel(hMDL) )
+				{
+					hMDL = MDLHANDLE_INVALID;
+				}
+				m_AttachedModels[iIndex].m_MDL.SetMDL( hMDL );
+				mdlcache->Release( hMDL ); // counterbalance addref from within FindMDL
+
+				m_AttachedModels[iIndex].m_MDL.m_pProxyData = static_cast<IClientRenderable*>( pItem );
+				m_AttachedModels[iIndex].m_bDisabled = false;
+				m_AttachedModels[iIndex].m_MDL.m_nSequence = ACT_IDLE;
+				SetIdentityMatrix( m_AttachedModels[iIndex].m_MDLToWorld );
 			}
 		}
 
@@ -1071,7 +1097,19 @@ void CTFPlayerModelPanel::EquipItem( CEconItemView *pItem )
 					continue;
 				}
 
-				LoadAndAttachAdditionalModel( pModel->m_pszModelName, pItem );
+				int iIndex = m_AttachedModels.AddToTail();
+				MDLHandle_t hMDL = mdlcache->FindMDL( pModel->m_pszModelName );
+				if ( mdlcache->IsErrorModel(hMDL) )
+				{
+					hMDL = MDLHANDLE_INVALID;
+				}
+				m_AttachedModels[iIndex].m_MDL.SetMDL( hMDL );
+				mdlcache->Release( hMDL ); // counterbalance addref from within FindMDL
+
+				m_AttachedModels[iIndex].m_MDL.m_pProxyData = static_cast<IClientRenderable*>( pItem );
+				m_AttachedModels[iIndex].m_bDisabled = false;
+				m_AttachedModels[iIndex].m_MDL.m_nSequence = ACT_IDLE;
+				SetIdentityMatrix( m_AttachedModels[iIndex].m_MDLToWorld );
 			}
 		}
 	}
@@ -1505,9 +1543,10 @@ void CTFPlayerModelPanel::RenderingMergedModel( IMatRenderContext *pRenderContex
 	// so we have to test each slot individually
 	UpdateCosmeticParticles( pRenderContext, pStudioHdr, mdlHandle, pWorldMatrix, iSystem, pEconItem );
 
-	if ( m_iCurrentSlotIndex == iPosition )
+	if ( m_iCurrentSlotIndex == iPosition || m_iCurrentSlotIndex >= LOADOUT_POSITION_TAUNT )
 	{
 		RenderStatTrack( pStudioHdr, pWorldMatrix );
+		RenderAttachedModels( pStudioHdr, pWorldMatrix );
 	}
 }
 
@@ -1578,6 +1617,29 @@ bool CTFPlayerModelPanel::RenderStatTrack( CStudioHdr *pStudioHdr, matrix3x4_t *
 	}
 
 	return false;
+}
+
+bool CTFPlayerModelPanel::RenderAttachedModels( CStudioHdr* pStudioHdr, matrix3x4_t* pWorldMatrix )
+{
+	// Draw the merge MDLs.
+	FOR_EACH_VEC( m_AttachedModels, iModel )
+	{
+		matrix3x4_t matMergeBoneToWorld[MAXSTUDIOBONES];
+
+		// Get the merge studio header.
+		studiohdr_t* pAttachedStudioHdr = m_AttachedModels[iModel].m_MDL.GetStudioHdr();
+		matrix3x4_t* pMergeBoneToWorld = &matMergeBoneToWorld[0];
+
+		// If we have a valid mesh, bonemerge it. If we have an invalid mesh we can't bonemerge because
+		// it'll crash trying to pull data from the missing header.
+		if ( pAttachedStudioHdr != NULL )
+		{
+			CStudioHdr mergeHdr( pAttachedStudioHdr, g_pMDLCache );
+			m_AttachedModels[iModel].m_MDL.SetupBonesWithBoneMerge( &mergeHdr, pMergeBoneToWorld, pStudioHdr, pWorldMatrix, m_AttachedModels[iModel].m_MDLToWorld );
+			m_AttachedModels[iModel].m_MDL.Draw( m_AttachedModels[iModel].m_MDLToWorld, pMergeBoneToWorld );
+		}
+	}
+	return true;
 }
 
 //-----------------------------------------------------------------------------
