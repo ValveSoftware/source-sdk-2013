@@ -61,6 +61,11 @@ public:
 	virtual const char *GetHealthKitName( void ) { return "medkit_large"; }
 
 	virtual float	GetRespawnDelay( void );
+
+	void    SetAsDroppedLunchbox() { m_bIsLunchbox = true; }
+
+private:
+	bool            m_bIsLunchbox;
 };
 
 class CHealthKitSmall : public CHealthKit
