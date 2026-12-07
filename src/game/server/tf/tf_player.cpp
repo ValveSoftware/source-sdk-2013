@@ -7739,6 +7739,19 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 
 		return true;
 	}
+	else if ( FStrEq( pcmd, "medigun_resist" ) )
+	{
+		CWeaponMedigun* pWeapon = dynamic_cast<CWeaponMedigun*>( GetActiveTFWeapon() );
+		if ( !pWeapon )
+			return true;
+
+		if ( args.ArgC() == 2 )
+		{
+			pWeapon->SetResistType( atoi( args[1] ) );
+		}
+
+		return true;
+	}
 	else if ( FStrEq( pcmd, "arena_changeclass" ) )
 	{
 		if ( ShouldRunRateLimitedCommand( args ) )
