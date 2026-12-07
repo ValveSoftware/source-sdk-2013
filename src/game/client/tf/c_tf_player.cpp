@@ -758,7 +758,7 @@ void C_TFRagdoll::CreateTFRagdoll()
 		{
 			Interp_Copy( pPlayer );
 			
-			Vector closestDist = ( ( ( pPlayer->GetRenderOrigin() - m_vecRagdollOrigin ).Length2D() <= 0 ) ? pPlayer->GetRenderOrigin() : m_vecRagdollOrigin );
+			Vector closestDist = ( ( ( pPlayer->GetRenderOrigin() - m_vecRagdollOrigin ).Length() <= 0 ) ? pPlayer->GetRenderOrigin() : m_vecRagdollOrigin );
 
 			SetNetworkOrigin( closestDist );
 			SetAbsOrigin( closestDist );
