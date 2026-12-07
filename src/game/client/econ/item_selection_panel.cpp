@@ -26,7 +26,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
-ConVar tf_item_selection_panel_sort_type( "tf_item_selection_panel_sort_type", 0, FCVAR_ARCHIVE, "0 - Sort by descending item ID, 1 - Sort alphabetically, 2 - Sort by backpack position" );
+ConVar tf_item_selection_panel_sort_type( "tf_item_selection_panel_sort_type", "0", FCVAR_ARCHIVE, "0 - Sort by descending item ID, 1 - Sort alphabetically, 2 - Sort by backpack position" );
 
 const char *g_szEquipSlotHeader[] = 
 {
