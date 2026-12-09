@@ -1206,6 +1206,7 @@ private:
 #ifdef GAME_DLL
 	float	m_flNextFlagAlarm;
 	float	m_flNextFlagAlert;
+	float	m_flNextAliveSecondTime;
 
 	float	m_flSafeToLeaveTimer;
 
