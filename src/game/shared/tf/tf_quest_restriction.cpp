@@ -16,6 +16,7 @@
 #else
 #include "tf_player.h"
 #include "iscorer.h"
+#include "bot/tf_bot.h"
 #endif // #ifdef CLIENT_DLL
 
 #include "tf_quest_restriction.h"
@@ -106,7 +107,7 @@ struct QuestConditionEntry_t
 
 #define REGISTER_QUEST_CONDITION_SUB_CLASS( derivedClass, condName, nCondReqFields ) QuestConditionEntry_t k_s##condName##RegisteredEntry( #condName, nCondReqFields, CreateCTFQuestConditionSubClass< derivedClass > );
 
-void IsValidServerForQuests( CSteamID steamIDQuestOwner, InvalidReasonsContainer_t& invalidReasons )
+void IsValidServerForQuests( CSteamID steamIDQuestOwner, InvalidReasonsContainer_t& invalidReasons, bool bAllowsMvM )
 {
 	// Check if we're on beta.  If so, allow it.
 	if ( ( engine->GetAppID() == 810 || engine->GetAppID() == 440 )
@@ -131,7 +132,7 @@ void IsValidServerForQuests( CSteamID steamIDQuestOwner, InvalidReasonsContainer
 		// Cannot do quests when not in a match or in a match that doesn't allow for quests 
 		auto pMatchDesc = GetMatchGroupDescription( eMatchGroup );
 
-		if ( !pMatchDesc || !pMatchDesc->BAllowsQuestProgress() )
+		if ( !pMatchDesc || !( pMatchDesc->BAllowsQuestProgress() || ( bAllowsMvM && TFGameRules()->IsMannVsMachineMode() ) ) )
 		{
 			invalidReasons.m_bits.Set( INVALID_QUEST_REASON_MATCH_TYPE );
 		}
@@ -372,8 +373,12 @@ bool CTFQuestCondition::IsValidForPlayer( const CTFPlayer *pOwner, InvalidReason
 		CSteamID steamIDOwner;
 		const_cast< CTFPlayer* >( pOwner )->GetSteamID( &steamIDOwner ); // Ugh
 
+		const CTFQuestCondition *pRoot = this;
+		while ( pRoot->GetParent() )
+			pRoot = pRoot->GetParent();
+
 		// Can only do quests on Valve servers
-		IsValidServerForQuests( steamIDOwner, invalidReasons );
+		IsValidServerForQuests( steamIDOwner, invalidReasons, pRoot->m_bAllowsMvM );
 	}
 
 	return true;
@@ -795,6 +800,15 @@ public:
 	}
 };
 
+class CTFValueThresholdRestriction : public CTFGenericStringRestriction
+{
+public:
+	virtual bool PassesRestrictions( IGameEvent *pEvent ) const OVERRIDE
+	{
+		return pEvent->GetInt( m_pszKeyName ) >= V_atoi( m_pszValue );
+	}
+};
+
 class CTFWeaponClassRestriction : public CTFGenericStringRestriction
 {
 public:
@@ -861,6 +875,7 @@ REGISTER_QUEST_CONDITION_SUB_CLASS( CTFGenericSubStringRestriction, deflected_pr
 REGISTER_QUEST_CONDITION_SUB_CLASS( CTFGenericStringRestriction, num_hit, FIELD_NUM_HIT );
 REGISTER_QUEST_CONDITION_SUB_CLASS( CTFGenericStringRestriction, num_direct_hit, FIELD_NUM_DIRECT_HIT );
 REGISTER_QUEST_CONDITION_SUB_CLASS( CTFGenericStringRestriction, var, FIELD_VAR );
+REGISTER_QUEST_CONDITION_SUB_CLASS( CTFValueThresholdRestriction, value_threshold, FIELD_VAR );
 
 //-----------------------------------------------------------------------------
 // Purpose: quest player restriction
@@ -1397,14 +1412,13 @@ private:
 
 	virtual bool BPlayerCheck( const CTFPlayer* pPlayer, IGameEvent *pEvent ) const OVERRIDE
 	{
-		Assert( pPlayer != GetQuestOwner() );
 		bool bSameTeam = pPlayer->GetTeamNumber() == GetQuestOwner()->GetTeamNumber();
 		return m_bIsEnemy == !bSameTeam;
 	}
 
 	bool m_bIsEnemy;
 };
-REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerIsOwnerRestriction, player_is_enemy, FIELD_PLAYER );
+REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerIsEnemyRestriction, player_is_enemy, FIELD_PLAYER );
 
 //-----------------------------------------------------------------------------
 // Purpose: quest class restriction
@@ -1492,6 +1506,84 @@ private:
 	int m_iClass;
 };
 REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerClassRestriction, player_class, FIELD_PLAYER );
+
+class CTFQuestPlayerIsBotRestriction : public CTFQuestBasePlayerRestriction
+{
+public:
+	virtual bool BInitFromKV( KeyValues *pKVItem, CUtlVector<CUtlString> *pVecErrors /* = NULL */ ) OVERRIDE
+	{
+		if ( !CTFQuestBasePlayerRestriction::BInitFromKV( pKVItem, pVecErrors ) )
+			return false;
+
+		m_bIsBot = pKVItem->GetBool( "is_bot" );
+
+		return true;
+	}
+
+private:
+
+	virtual bool BPlayerCheck( const CTFPlayer* pPlayer, IGameEvent *pEvent ) const OVERRIDE
+	{
+		return m_bIsBot == pPlayer->IsBot();
+	}
+
+	bool m_bIsBot;
+};
+REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerIsBotRestriction, player_is_bot, FIELD_PLAYER );
+
+class CTFQuestPlayerIsMiniBossRestriction : public CTFQuestBasePlayerRestriction
+{
+public:
+	virtual bool BInitFromKV( KeyValues *pKVItem, CUtlVector<CUtlString> *pVecErrors /* = NULL */ ) OVERRIDE
+	{
+		if ( !CTFQuestBasePlayerRestriction::BInitFromKV( pKVItem, pVecErrors ) )
+			return false;
+
+		m_bIsMiniBoss = pKVItem->GetBool( "is_miniboss" );
+
+		return true;
+	}
+
+private:
+
+	virtual bool BPlayerCheck( const CTFPlayer* pPlayer, IGameEvent *pEvent ) const OVERRIDE
+	{
+		return m_bIsMiniBoss == pPlayer->IsMiniBoss();
+	}
+
+	bool m_bIsMiniBoss;
+};
+REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerIsMiniBossRestriction, player_is_miniboss, FIELD_PLAYER );
+
+class CTFQuestPlayerBotTagRestriction : public CTFQuestBasePlayerRestriction
+{
+public:
+	virtual bool BInitFromKV( KeyValues *pKVItem, CUtlVector<CUtlString> *pVecErrors /* = NULL */ ) OVERRIDE
+	{
+		if ( !CTFQuestBasePlayerRestriction::BInitFromKV( pKVItem, pVecErrors ) )
+			return false;
+
+		m_pszTag = pKVItem->GetString( "tag", NULL );
+		SCHEMA_INIT_CHECK( m_pszTag != NULL, "Missing 'tag'" );
+
+		return true;
+	}
+
+private:
+
+	virtual bool BPlayerCheck( const CTFPlayer* pPlayer, IGameEvent *pEvent ) const OVERRIDE
+	{
+#ifdef GAME_DLL
+		CTFBot *pBot = const_cast< CTFBot* >( ToTFBot( pPlayer ) );
+		return pBot && pBot->HasTag( m_pszTag );
+#else
+		return false;
+#endif
+	}
+
+	const char *m_pszTag;
+};
+REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerBotTagRestriction, player_bot_tag, FIELD_PLAYER );
 
 //-----------------------------------------------------------------------------
 // Purpose: quest player condition restriction
@@ -2101,6 +2193,14 @@ public:
 		SCHEMA_INIT_CHECK( pszVal != NULL, "Missing game_type name." );
 		m_eGameType = GetGameTypeFromName( pszVal );
 		SCHEMA_INIT_CHECK( m_eGameType != TF_GAMETYPE_UNDEFINED, "Invalid game_type name." );
+
+		if ( m_eGameType == TF_GAMETYPE_MVM )
+		{
+			CTFQuestCondition *pRoot = this;
+			while ( pRoot->GetParent() )
+				pRoot = pRoot->GetParent();
+			pRoot->m_bAllowsMvM = true;
+		}
 
 		return true;
 	}

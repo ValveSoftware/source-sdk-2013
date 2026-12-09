@@ -11,6 +11,7 @@
 #include "tf_team.h"
 #include "tf_obj_sentrygun.h"
 #include "tf_objective_resource.h"
+#include "tf_item_schema.h"
 #include "eventqueue.h"
 #include "tf_tank_boss.h"
 #include "tf_gc_server.h"
@@ -2250,6 +2251,8 @@ void CWave::WaveCompleteUpdate( void )
 		if ( event )
 		{
 			event->SetString( "mission", GetManager()->GetPopulationFilename() );
+			int iChallenge = TFObjectiveResource() ? TFObjectiveResource()->GetMannVsMachineChallengeIndex() : -1;
+			event->SetInt( "difficulty", iChallenge >= 0 ? GetItemSchema()->GetMvmMissions()[ iChallenge ].m_eDifficulty : k_EMvMChallengeDifficulty_Invalid );
 			gameeventmanager->FireEvent( event );
 		}
 	}

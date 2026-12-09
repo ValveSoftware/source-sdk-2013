@@ -78,6 +78,7 @@ private:
 	bool m_isSmoking;
 
 	bool m_bIsPlayerKilled;
+	CHandle< CTFPlayer > m_hKiller;
 	bool m_bPlayedHalfwayAlert;
 	bool m_bPlayedNearAlert;
 

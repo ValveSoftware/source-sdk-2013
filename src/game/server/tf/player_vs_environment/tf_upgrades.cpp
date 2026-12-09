@@ -776,6 +776,9 @@ void CUpgrades::ReportUpgrade( CTFPlayer *pTFPlayer, int nItemDef, int nAttribut
 	IGameEvent *event = gameeventmanager->CreateEvent( "player_upgraded" );
 	if ( event )
 	{
+		event->SetInt( "userid", pTFPlayer->GetUserID() );
+		event->SetInt( "item_def", nItemDef );
+		event->SetInt( "attribute_def", nAttributeDef );
 		gameeventmanager->FireEvent( event );
 	}
 }
