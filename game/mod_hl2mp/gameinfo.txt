@@ -78,6 +78,11 @@
 			game				|appid_243750|hl2
 			platform			|appid_243750|platform
 
+			// Optional local-only content (e.g. mounted from other games you own).
+			// Searched after all HL2 content so it can only ADD files, never override them.
+			// This folder is gitignored and is not shipped with the mod.
+			game				|gameinfo_path|local_content/*
+
 			// Random files downloaded from gameservers go into a seperate directory, so
 			// that it's easy to keep those files segregated from the official game files
 			// or customizations intentially installed by the user.

@@ -502,3 +502,25 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+# ---- Mod-specific ----
+# Files the game writes when you run it
+game/mod_*/ServerConfig.vdf
+game/mod_*/cfg/server_blacklist.txt
+game/mod_*/cfg/settings.scr
+game/mod_*/maps/graphs/
+game/mod_*/stats.txt
+game/mod_*/videoconfig_*.cfg
+game/mod_*/voice_ban.dt
+game/mod_*/download/
+game/mod_*/custom/
+game/steam_appid.txt
+# Built launchers
+game/mod_*_linux64
+
+# Local-only content mounted from other games you own (e.g. CS:S). NEVER commit.
+game/mod_*/local_content/
+# Ninja / build products
+src/.ninja_deps
+src/.ninja_log
+src/compile_commands.json
+src/lib/public/linux64/*.a

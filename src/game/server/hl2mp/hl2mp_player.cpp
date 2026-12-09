@@ -46,6 +46,11 @@ LINK_ENTITY_TO_CLASS( player, CHL2MP_Player );
 LINK_ENTITY_TO_CLASS( info_player_combine, CPointEntity );
 LINK_ENTITY_TO_CLASS( info_player_rebel, CPointEntity );
 
+// Spawn points used by Counter-Strike: Source maps. Registering them lets those
+// maps load their spawns so EntSelectSpawnPoint() can fall back to them.
+LINK_ENTITY_TO_CLASS( info_player_terrorist, CPointEntity );
+LINK_ENTITY_TO_CLASS( info_player_counterterrorist, CPointEntity );
+
 // specific to the local player
 BEGIN_SEND_TABLE_NOBASE( CHL2MP_Player, DT_HL2MPLocalPlayerExclusive )
 	// send a hi-res origin to the local player for use in prediction
@@ -1414,6 +1419,28 @@ CBaseEntity* CHL2MP_Player::EntSelectSpawnPoint( void )
 		}
 	}
 
+	// Maps from other Source games (e.g. CS:S) have no HL2DM spawn points.
+	// Fall back to CS spawns: Combine -> CT, Rebels -> T, otherwise pick either at random.
+	if ( gEntList.FindEntityByClassname( NULL, pSpawnpointName ) == NULL )
+	{
+		const bool bHasT  = gEntList.FindEntityByClassname( NULL, "info_player_terrorist" ) != NULL;
+		const bool bHasCT = gEntList.FindEntityByClassname( NULL, "info_player_counterterrorist" ) != NULL;
+
+		bool bUseCT;
+		if ( HL2MPRules()->IsTeamplay() && GetTeamNumber() == TEAM_COMBINE )
+			bUseCT = bHasCT || !bHasT;
+		else if ( HL2MPRules()->IsTeamplay() && GetTeamNumber() == TEAM_REBELS )
+			bUseCT = !bHasT;
+		else
+			bUseCT = bHasCT && ( !bHasT || random->RandomInt( 0, 1 ) == 1 );
+
+		if ( bHasT || bHasCT )
+		{
+			pSpawnpointName = bUseCT ? "info_player_counterterrorist" : "info_player_terrorist";
+			pLastSpawnPoint = g_pLastSpawn;
+		}
+	}
+
 	pSpot = pLastSpawnPoint;
 	// Randomize the start spot
 	for ( int i = random->RandomInt(1,5); i > 0; i-- )
@@ -1463,6 +1490,14 @@ CBaseEntity* CHL2MP_Player::EntSelectSpawnPoint( void )
 
 		if ( pSpot )
 			goto ReturnSpot;
+	}
+
+	// No usable spawn point of any kind. Callers dereference the result,
+	// so return the world entity (spawns at the map origin) instead of crashing.
+	if ( !pSpot )
+	{
+		Warning( "EntSelectSpawnPoint: map has no spawn points, spawning at world origin.\n" );
+		pSpot = GetContainingEntity( INDEXENT( 0 ) );
 	}
 
 ReturnSpot:
