@@ -13,6 +13,7 @@
 
 #include "weapon_parse.h"
 #include "networkvar.h"
+#include "hl2mp_spray.h"
 
 
 //--------------------------------------------------------------------------------------------------------
@@ -30,6 +31,7 @@ public:
 
 	int m_iPlayerDamage;
 	float m_flMaxPlayerSpeed; // Mod: run speed while this is the active weapon ("max_player_speed")
+	HL2MPSpray::SprayData m_Spray; // Mod: spray pattern and accuracy ("Spray" block)
 };
 
 
