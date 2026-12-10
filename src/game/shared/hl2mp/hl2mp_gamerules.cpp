@@ -969,6 +969,8 @@ CAmmoDef *GetAmmoDef()
 		// Mod: ammo for weapon_flashbang and weapon_flashmob. Same settings as "Grenade".
 		def.AddAmmoType("Flashbang",		DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 		def.AddAmmoType("FlashMob",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
+		// Mod: AK-47, 90 in reserve like CS.
+		def.AddAmmoType("AK47",				DMG_BULLET,					TRACER_LINE_AND_WHIZ,	0,			0,			90,			BULLET_IMPULSE(200, 1225),	0 );
 	}
 
 	return &def;

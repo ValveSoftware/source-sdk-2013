@@ -1,0 +1,122 @@
+// AK-47 (Added for this mod; not part of Valve's Source SDK.)
+// Uses the AR2's models and the SMG's sounds until it has its own.
+
+WeaponData
+{
+	// Weapon data is loaded by both the Game and Client DLLs.
+	"printname"	"AK-47"
+	"viewmodel"			"models/weapons/v_irifle.mdl"
+	"playermodel"			"models/weapons/w_irifle.mdl"
+	"anim_prefix"			"ar2"
+	"bucket"			"2"
+	"bucket_position"		"2"
+	"max_player_speed"	"243"	// Mod: run speed with this weapon out (CS:S 221, +10%)
+
+	"clip_size"			"30"
+	"default_clip"			"120"	// 30 loaded + 90 reserve
+
+	"clip2_size"			"-1"
+	"default_clip2"			"-1"
+
+	"primary_ammo"			"AK47"
+	"secondary_ammo"		"None"
+
+	"weight"			"5"
+	"item_flags"			"0"
+	"damage"			"36"
+
+	// Spray pattern and accuracy. Angles in degrees; inaccuracy values are cone widths.
+	Spray
+	{
+		"cycle_time"		"0.1"	// 600 rounds per minute
+		"recovery_delay"	"0.25"	// seconds after a shot before the spray starts resetting
+		"recovery_rate"		"30"	// pattern shots undone per second after that
+		"view_kick"		"0.5"	// how much of the pattern the view follows
+
+		"inaccuracy_stand"	"0.3"
+		"inaccuracy_crouch"	"0.2"
+		"inaccuracy_move"	"9"	// at full run speed; none at crouch-walk speed
+		"inaccuracy_air"	"12"
+		"inaccuracy_fire"	"0.08"	// per shot into the spray
+
+		// Where each shot lands relative to the crosshair: "<up> <right>"
+		pattern
+		{
+			"1"	"0 0"
+			"2"	"0.4 0.05"
+			"3"	"1 0.1"
+			"4"	"1.8 0.1"
+			"5"	"2.7 0.05"
+			"6"	"3.6 0.15"
+			"7"	"4.5 0.3"
+			"8"	"5.2 0.2"
+			"9"	"5.8 0"
+			"10"	"6.2 -0.4"
+			"11"	"6.4 -0.9"
+			"12"	"6.5 -1.5"
+			"13"	"6.4 -2"
+			"14"	"6.6 -2.3"
+			"15"	"6.7 -2"
+			"16"	"6.6 -1.3"
+			"17"	"6.8 -0.5"
+			"18"	"6.9 0.3"
+			"19"	"7 1.1"
+			"20"	"7.1 1.8"
+			"21"	"7 2.3"
+			"22"	"7.2 2.4"
+			"23"	"7.3 2"
+			"24"	"7.2 1.5"
+			"25"	"7.4 1.6"
+			"26"	"7.5 2"
+			"27"	"7.4 2.5"
+			"28"	"7.6 2.8"
+			"29"	"7.7 2.6"
+			"30"	"7.8 2.2"
+		}
+	}
+
+	SoundData
+	{
+		"empty"			"Weapon_SMG1.Empty"
+		"reload"		"Weapon_AR2.Reload"
+		"single_shot"		"Weapon_SMG1.Single"
+	}
+
+	// Weapon Sprite data is loaded by the Client DLL.
+	TextureData
+	{
+		"weapon"
+		{
+				"font"		"WeaponIcons"
+				"character"	"l"
+		}
+		"weapon_s"
+		{
+				"font"		"WeaponIconsSelected"
+				"character"	"l"
+		}
+		"weapon_small"
+		{
+				"font"		"WeaponIconsSmall"
+				"character"	"l"
+		}
+		"ammo"
+		{
+				"font"		"WeaponIconsSmall"
+				"character"	"u"
+		}
+		"crosshair"
+		{
+				"font"		"Crosshairs"
+				"character"	"Q"
+		}
+		"autoaim"
+		{
+				"file"		"sprites/crosshairs"
+				"x"			"0"
+				"y"			"48"
+				"width"		"24"
+				"height"	"24"
+		}
+	}
+}
