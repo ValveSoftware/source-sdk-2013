@@ -43,7 +43,7 @@ ConVar mp_allowspectators(
 
 ConVar friendlyfire(
 	"mp_friendlyfire",
-	"0",
+	"1",	// Mod: on by default for Red vs Blue rounds, so team kills (-100) can happen
 	FCVAR_REPLICATED | FCVAR_NOTIFY,
 	"Allows team members to injure other members of their team"
 	);
