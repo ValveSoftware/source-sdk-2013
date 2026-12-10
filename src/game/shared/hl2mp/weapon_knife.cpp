@@ -13,10 +13,10 @@
 #include "weapon_hl2mpbasebasebludgeon.h"
 
 #include <algorithm>
-#include <iterator>
 
 #ifdef CLIENT_DLL
 	#include "c_hl2mp_player.h"
+	#include "hl2mp_weapon_inspect.h"
 #else
 	#include "hl2mp_player.h"
 	#include "ilagcompensationmanager.h"
@@ -65,14 +65,6 @@ namespace
 	}
 
 #ifdef CLIENT_DLL
-	/// One pose of the inspect animation, relative to the normal viewmodel position.
-	struct InspectKey
-	{
-		float flTime;
-		Vector vecOffset;	///< x forward, y left, z up
-		QAngle angRotation;	///< rotation about the hand
-	};
-
 	constexpr float INSPECT_DURATION = 3.2f;
 
 	const InspectKey INSPECT_KEYS[] =
@@ -91,6 +83,9 @@ namespace
 }
 
 class CWeaponKnife : public CBaseHL2MPBludgeonWeapon
+#ifdef CLIENT_DLL
+	, public IInspectableWeapon
+#endif
 {
 public:
 	DECLARE_CLASS( CWeaponKnife, CBaseHL2MPBludgeonWeapon );
@@ -105,12 +100,10 @@ public:
 
 	void PrimaryAttack() override;
 	void SecondaryAttack() override;
-	bool Deploy() override;
-	bool Holster( CBaseCombatWeapon *pSwitchingTo = nullptr ) override;
 
 #ifdef CLIENT_DLL
 	void AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles ) override;
-	void StartInspect();
+	void StartInspect() override { m_Inspect.Start( this ); }
 #endif
 
 private:
@@ -118,9 +111,7 @@ private:
 	bool TraceSwing( CBasePlayer *pOwner, float flRange, trace_t &tr );
 
 #ifdef CLIENT_DLL
-	void ApplyInspect( Vector &origin, QAngle &angles ) const;
-
-	float m_flInspectStart = -1.0f;
+	CWeaponInspect m_Inspect{ INSPECT_KEYS, INSPECT_PIVOT };
 #endif
 };
 
@@ -161,22 +152,6 @@ void CWeaponKnife::SecondaryAttack()
 	Attack( STAB, true );
 }
 
-bool CWeaponKnife::Deploy()
-{
-#ifdef CLIENT_DLL
-	m_flInspectStart = -1.0f;
-#endif
-	return BaseClass::Deploy();
-}
-
-bool CWeaponKnife::Holster( CBaseCombatWeapon *pSwitchingTo )
-{
-#ifdef CLIENT_DLL
-	m_flInspectStart = -1.0f;
-#endif
-	return BaseClass::Holster( pSwitchingTo );
-}
-
 // Traces a swing like the crowbar: a line first, then a box for near misses the player is roughly facing.
 bool CWeaponKnife::TraceSwing( CBasePlayer *pOwner, float flRange, trace_t &tr )
 {
@@ -206,9 +181,7 @@ void CWeaponKnife::Attack( const KnifeAttack &attack, bool bStab )
 	if ( !pOwner )
 		return;
 
-#ifdef CLIENT_DLL
-	m_flInspectStart = -1.0f;
-#else
+#ifndef CLIENT_DLL
 	lagcompensation->StartLagCompensation( pOwner, pOwner->GetCurrentCommand() );
 #endif
 
@@ -262,62 +235,9 @@ void CWeaponKnife::Attack( const KnifeAttack &attack, bool bStab )
 }
 
 #ifdef CLIENT_DLL
-void CWeaponKnife::StartInspect()
-{
-	if ( m_flNextPrimaryAttack > gpGlobals->curtime )
-		return;
-
-	m_flInspectStart = gpGlobals->curtime;
-}
-
 void CWeaponKnife::AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles )
 {
 	BaseClass::AddViewmodelBob( viewmodel, origin, angles );
-	ApplyInspect( origin, angles );
-}
-
-void CWeaponKnife::ApplyInspect( Vector &origin, QAngle &angles ) const
-{
-	if ( m_flInspectStart < 0.0f )
-		return;
-
-	const float flTime = gpGlobals->curtime - m_flInspectStart;
-	if ( flTime >= INSPECT_DURATION )
-		return;
-
-	// Find the two keys around this time and ease between them.
-	size_t i = 1;
-	while ( i + 1 < std::size( INSPECT_KEYS ) && INSPECT_KEYS[i].flTime <= flTime )
-		++i;
-	const InspectKey &from = INSPECT_KEYS[i - 1];
-	const InspectKey &to = INSPECT_KEYS[i];
-	const float t = SimpleSpline( clamp( ( flTime - from.flTime ) / ( to.flTime - from.flTime ), 0.0f, 1.0f ) );
-
-	const Vector vecOffset = Lerp( t, from.vecOffset, to.vecOffset );
-	const QAngle angRotation = Lerp( t, from.angRotation, to.angRotation );
-
-	// Rotate the viewmodel about the hand instead of about the camera.
-	matrix3x4_t matView, matInspect, matResult;
-	AngleMatrix( angles, matView );
-	AngleMatrix( angRotation, matInspect );
-	ConcatTransforms( matView, matInspect, matResult );
-
-	Vector vecRotatedPivot;
-	VectorRotate( INSPECT_PIVOT, matInspect, vecRotatedPivot );
-	Vector vecShift;
-	VectorRotate( INSPECT_PIVOT - vecRotatedPivot + vecOffset, matView, vecShift );
-
-	origin += vecShift;
-	MatrixAngles( matResult, angles );
-}
-
-CON_COMMAND_F( inspect, "Inspect the weapon in your hands.", FCVAR_CLIENTCMD_CAN_EXECUTE )
-{
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer || !pPlayer->IsAlive() )
-		return;
-
-	if ( auto *pKnife = dynamic_cast<C_WeaponKnife *>( pPlayer->GetActiveWeapon() ) )
-		pKnife->StartInspect();
+	m_Inspect.Apply( this, origin, angles );
 }
 #endif

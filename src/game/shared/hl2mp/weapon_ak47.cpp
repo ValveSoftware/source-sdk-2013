@@ -17,14 +17,38 @@
 
 #include "weapon_hl2mpbase_spray.h"
 
+#ifdef CLIENT_DLL
+	#include "hl2mp_weapon_inspect.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 #ifdef CLIENT_DLL
 	#define CWeaponAK47 C_WeaponAK47
+
+namespace
+{
+	/// Inspect (G): tilt the rifle to show its left side, then roll it to show the right.
+	const InspectKey AK_INSPECT_KEYS[] =
+	{
+		{ 0.00f, Vector( 0, 0, 0 ), QAngle( 0, 0, 0 ) },
+		{ 0.50f, Vector( -2, 3, 3 ), QAngle( -8, 25, -35 ) },
+		{ 1.40f, Vector( -2, 3, 3 ), QAngle( -10, 30, -38 ) },
+		{ 1.90f, Vector( 2, 2, 2 ), QAngle( -6, -15, 30 ) },
+		{ 2.80f, Vector( 2, 2, 2 ), QAngle( -8, -18, 33 ) },
+		{ 3.30f, Vector( 0, 0, 0 ), QAngle( 0, 0, 0 ) },
+	};
+
+	/// Where the hand holds the rifle in viewmodel space.
+	const Vector AK_INSPECT_PIVOT( 24.0f, -8.0f, -12.0f );
+}
 #endif
 
 class CWeaponAK47 : public CWeaponHL2MPSprayBase
+#ifdef CLIENT_DLL
+	, public IInspectableWeapon
+#endif
 {
 public:
 	DECLARE_CLASS( CWeaponAK47, CWeaponHL2MPSprayBase );
@@ -37,7 +61,21 @@ public:
 
 	CWeaponAK47() = default;
 
+#ifdef CLIENT_DLL
+	void AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles ) override
+	{
+		BaseClass::AddViewmodelBob( viewmodel, origin, angles );
+		m_Inspect.Apply( this, origin, angles );
+	}
+
+	void StartInspect() override { m_Inspect.Start( this ); }
+#endif
+
 private:
+#ifdef CLIENT_DLL
+	CWeaponInspect m_Inspect{ AK_INSPECT_KEYS, AK_INSPECT_PIVOT };
+#endif
+
 	CWeaponAK47( const CWeaponAK47 & );
 };
 
