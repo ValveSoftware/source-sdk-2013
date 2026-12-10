@@ -22,6 +22,10 @@
 	#include "hl_movedata.h"
 #endif
 
+#ifdef HL2MP
+	#include "hl2mp_movement.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2428,6 +2432,10 @@ bool CGameMovement::CheckJumpButton( void )
 	}
 
 	float flMul;
+#ifdef HL2MP
+	// Mod: CS:S jump strength (shared/hl2mp/hl2mp_movement.h).
+	flMul = HL2MPMovement::JUMP_IMPULSE;
+#else
 	if ( g_bMovementOptimizations )
 	{
 #if defined(HL2_DLL) || defined(HL2_CLIENT_DLL)
@@ -2443,6 +2451,7 @@ bool CGameMovement::CheckJumpButton( void )
 	{
 		flMul = sqrt(2 * GetCurrentGravity() * GAMEMOVEMENT_JUMP_HEIGHT);
 	}
+#endif
 
 	// Acclerate upward
 	// If we are ducking...

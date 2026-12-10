@@ -29,6 +29,7 @@ public:
 public:
 
 	int m_iPlayerDamage;
+	float m_flMaxPlayerSpeed; // Mod: run speed while this is the active weapon ("max_player_speed")
 };
 
 

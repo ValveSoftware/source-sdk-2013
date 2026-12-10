@@ -9,6 +9,7 @@ WeaponData
 	"anim_prefix"			"smg2"
 	"bucket"				"2"
 	"bucket_position"		"0"
+	"max_player_speed"	"275"	// Mod: run speed with this weapon out (CS:S style)
 
 	"clip_size"				"45"
 	"clip2_size"			"-1"

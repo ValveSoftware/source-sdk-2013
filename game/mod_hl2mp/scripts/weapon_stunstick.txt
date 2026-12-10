@@ -9,6 +9,7 @@ WeaponData
 	"anim_prefix"			"stunbaton"
 	"bucket"				"0"
 	"bucket_position"		"1"
+	"max_player_speed"	"275"	// Mod: run speed with this weapon out (CS:S style)
 
 	"clip_size"				"-1"
 	"primary_ammo"			"None"

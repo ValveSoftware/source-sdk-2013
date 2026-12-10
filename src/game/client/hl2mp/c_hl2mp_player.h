@@ -118,6 +118,14 @@ public:
 	void StopWalking( void );
 	bool IsWalking( void ) { return m_fIsWalking; }
 
+	// Mod: leaning and sliding (shared/hl2mp/hl2mp_movement.h).
+	float GetLeanAmount() const { return m_flLeanAmount; }	// -1 = full left, 1 = full right
+	void SetLeanAmount( float flLean ) { m_flLeanAmount = flLean; }
+	float GetLeanAngle() const;
+	bool IsSliding() const { return m_bSliding; }
+	void SetSliding( bool bSliding ) { m_bSliding = bSliding; }
+	Vector EyePosition() override;
+
 	virtual void PostThink( void );
 
 private:
@@ -161,6 +169,12 @@ private:
 	CNetworkVar( HL2MPPlayerState, m_iPlayerState );	
 
 	bool m_fIsWalking = false;
+
+	// Mod: leaning and sliding.
+	float m_flLeanAmount = 0.0f;
+	bool m_bSliding = false;
+	QAngle m_angLeanRender;		// Render angles with the lean's roll added.
+	float m_flSlideCameraRoll = 0.0f;
 };
 
 inline C_HL2MP_Player *ToHL2MPPlayer( CBaseEntity *pEntity )

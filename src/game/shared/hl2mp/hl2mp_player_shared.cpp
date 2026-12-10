@@ -16,6 +16,7 @@
 #endif
 
 #include "engine/IEngineSound.h"
+#include "hl2mp_movement.h"
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 
 extern ConVar sv_footsteps;
@@ -54,6 +55,21 @@ void CHL2MP_Player::PrecacheFootStepSounds( void )
 // the weapon, and the status of the target. Use this information to determine
 // how accurately to shoot at the target.
 //-----------------------------------------------------------------------------
+// Mod: lean angle in degrees (positive leans right).
+float CHL2MP_Player::GetLeanAngle() const
+{
+	return m_flLeanAmount * HL2MPMovement::LEAN_ANGLE;
+}
+
+// Mod: the eyes move with the lean, so you see and shoot from where your head is.
+Vector CHL2MP_Player::EyePosition()
+{
+	Vector vecEye = BaseClass::EyePosition();
+	if ( m_flLeanAmount != 0.0f )
+		vecEye += HL2MPMovement::LeanEyeOffset( GetViewOffset(), EyeAngles()[YAW], GetLeanAngle() );
+	return vecEye;
+}
+
 Vector CHL2MP_Player::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
 {
 	if ( pWeapon )
@@ -80,6 +96,10 @@ void CHL2MP_Player::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, f
 #endif
 
 	if ( GetFlags() & FL_DUCKING )
+		return;
+
+	// Mod: walking (Shift) is silent, like CS:S. Jump and hard landing sounds still play.
+	if ( !force && HL2MPMovement::IsWalking( this ) )
 		return;
 
 	m_Local.m_nStepside = !m_Local.m_nStepside;

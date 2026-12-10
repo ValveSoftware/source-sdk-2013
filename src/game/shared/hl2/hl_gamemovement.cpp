@@ -1194,7 +1194,8 @@ bool CHL2GameMovement::CanAccelerate()
 }
 
 
-#ifndef PORTAL	// Portal inherits from this but needs to declare it's own global interface
+// Mod: HL2MP exposes its own movement (shared/hl2mp/hl2mp_movement.cpp).
+#if !defined( PORTAL ) && !defined( HL2MP )	// Portal inherits from this but needs to declare it's own global interface
 	// Expose our interface.
 	static CHL2GameMovement g_GameMovement;
 	IGameMovement *g_pGameMovement = ( IGameMovement * )&g_GameMovement;

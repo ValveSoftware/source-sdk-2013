@@ -11,6 +11,7 @@
 #include "takedamageinfo.h"
 #include "hl2mp_gamerules.h"
 #include "in_buttons.h"
+#include "hl2mp_movement.h"
 #include "iviewrender_beams.h"			// flashlight beam
 #include "r_efx.h"
 #include "dlight.h"
@@ -55,10 +56,16 @@ IMPLEMENT_CLIENTCLASS_DT(C_HL2MP_Player, DT_HL2MP_Player, CHL2MP_Player)
 	RecvPropInt( RECVINFO( m_iPlayerSoundType) ),
 
 	RecvPropBool( RECVINFO( m_fIsWalking ) ),
+
+	// Mod: leaning and sliding.
+	RecvPropFloat( RECVINFO( m_flLeanAmount ) ),
+	RecvPropBool( RECVINFO( m_bSliding ) ),
 END_RECV_TABLE()
 
 BEGIN_PREDICTION_DATA( C_HL2MP_Player )
 	DEFINE_PRED_FIELD( m_fIsWalking, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flLeanAmount, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),	// Mod
+	DEFINE_PRED_FIELD( m_bSliding, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),		// Mod
 
 	// misyl: Ammo is server side entities in HL2MP. Not catastrophic to error about.
 	// Just let the server stomp all over us.
@@ -679,7 +686,10 @@ const QAngle& C_HL2MP_Player::GetRenderAngles()
 	}
 	else
 	{
-		return m_PlayerAnimState.GetRenderAngles();
+		// Mod: lean rolls the body on its feet.
+		m_angLeanRender = m_PlayerAnimState.GetRenderAngles();
+		m_angLeanRender[ROLL] = GetLeanAngle();
+		return m_angLeanRender;
 	}
 }
 
@@ -785,98 +795,15 @@ bool C_HL2MP_Player::CanSprint( void )
 
 extern ConVar sv_maxspeed;
 
+// Mod: CS:S-style movement. Speed comes from the active weapon, Shift walks, no sprint.
 void C_HL2MP_Player::HandleSpeedChanges( CMoveData *mv )
 {
-	int nChangedButtons = mv->m_nButtons ^ mv->m_nOldButtons;
-
-	bool bJustPressedSpeed = !!( nChangedButtons & IN_SPEED );
-
-	const bool bWantSprint = ( CanSprint() && IsSuitEquipped() && ( mv->m_nButtons & IN_SPEED ) );
-	const bool bWantsToChangeSprinting = ( m_HL2Local.m_bNewSprinting != bWantSprint ) && ( nChangedButtons & IN_SPEED ) != 0;
-
-	bool bSprinting = m_HL2Local.m_bNewSprinting;
-	if ( bWantsToChangeSprinting )
-	{
-		if ( bWantSprint )
-		{
-			if ( m_HL2Local.m_flSuitPower < 10.0f )
-			{
-				if ( bJustPressedSpeed )
-				{
-					CPASAttenuationFilter filter( this );
-					filter.UsePredictionRules();
-					EmitSound( filter, entindex(), "HL2Player.SprintNoPower" );
-				}
-			}
-			else
-			{
-				bSprinting = true;
-			}
-		}
-		else
-		{
-			bSprinting = false;
-		}
-	}
-
-	if ( m_HL2Local.m_flSuitPower < 0.01 )
-	{
-		bSprinting = false;
-	}
-
-	bool bWantWalking;
-
-	if ( IsSuitEquipped() )
-	{
-		bWantWalking = ( mv->m_nButtons & IN_WALK ) && !bSprinting && !( mv->m_nButtons & IN_DUCK );
-	}
-	else
-	{
-		bWantWalking = true;
-	}
-
-	if ( bWantWalking )
-	{
-		bSprinting = false;
-	}
-
-	m_HL2Local.m_bNewSprinting = bSprinting;
-
-	if ( bSprinting )
-	{
-		if ( bJustPressedSpeed )
-		{
-			CPASAttenuationFilter filter( this );
-			filter.UsePredictionRules();
-			EmitSound( filter, entindex(), "HL2Player.SprintStart" );
-		}
-		mv->m_flClientMaxSpeed = HL2_SPRINT_SPEED;
-	}
-	else if ( bWantWalking )
-	{
-		mv->m_flClientMaxSpeed = HL2_WALK_SPEED;
-	}
-	else
-	{
-		mv->m_flClientMaxSpeed = HL2_NORM_SPEED;
-	}
-
-	mv->m_flMaxSpeed = sv_maxspeed.GetFloat();
+	HL2MPMovement::HandleSpeedChanges( this, mv );
 }
 
+// Mod: movement no longer uses aux power; this only runs the flashlight and breather.
 void C_HL2MP_Player::ReduceTimers( CMoveData* mv )
 {
-	bool bSprinting = mv->m_flClientMaxSpeed == HL2_SPRINT_SPEED;
-
-	if ( bSprinting )
-	{
-		SuitPower_AddDevice( SuitDeviceSprint );
-	}
-	else
-	{
-		SuitPower_RemoveDevice( SuitDeviceSprint );
-	}
-
 	SuitPower_Update();
 }
 
@@ -968,6 +895,11 @@ void C_HL2MP_Player::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNea
 	}
 
 	BaseClass::CalcView( eyeOrigin, eyeAngles, zNear, zFar, fov );
+
+	// Mod: roll the camera with the lean, and a little while sliding.
+	const float flSlideRollTarget = IsSliding() ? HL2MPMovement::SLIDE_CAMERA_ROLL : 0.0f;
+	m_flSlideCameraRoll = Approach( flSlideRollTarget, m_flSlideCameraRoll, fabsf( HL2MPMovement::SLIDE_CAMERA_ROLL ) * gpGlobals->frametime / 0.15f );
+	eyeAngles[ROLL] += GetLeanAngle() + m_flSlideCameraRoll;
 }
 
 IRagdoll* C_HL2MP_Player::GetRepresentativeRagdoll() const

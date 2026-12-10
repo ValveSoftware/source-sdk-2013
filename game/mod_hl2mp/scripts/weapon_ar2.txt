@@ -9,6 +9,7 @@ WeaponData
 	"anim_prefix"			"ar2"
 	"bucket"			"2"
 	"bucket_position"		"1"
+	"max_player_speed"	"253"	// Mod: run speed with this weapon out (CS:S style)
 
 	"clip_size"			"30"
 	"default_clip"			"60"

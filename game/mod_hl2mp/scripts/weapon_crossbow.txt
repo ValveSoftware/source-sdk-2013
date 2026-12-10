@@ -9,6 +9,7 @@ WeaponData
 	"anim_prefix"	"bow"
 	"bucket"			"3"
 	"bucket_position"	"1"
+	"max_player_speed"	"231"	// Mod: run speed with this weapon out (CS:S style)
 
 	"clip_size"		"1"
 	"default_clip"		"5"

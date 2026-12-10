@@ -73,6 +73,20 @@ public:
 	virtual void ChangeTeam( int iTeam ) OVERRIDE;
 	virtual void PickupObject ( CBaseEntity *pObject, bool bLimitMassAndSize );
 	virtual void PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, float fvol, bool force );
+
+	// Mod: CS:S-style movement with no sprint (shared/hl2mp/hl2mp_movement.h). These replace
+	// CHL2_Player's versions; hl_gamemovement.cpp calls them through CHL2MP_Player.
+	void HandleSpeedChanges( CMoveData *mv );
+	void ReduceTimers( CMoveData *mv );
+
+	// Mod: leaning and sliding (shared/hl2mp/hl2mp_movement.h).
+	float GetLeanAmount() const { return m_flLeanAmount; }	// -1 = full left, 1 = full right
+	void SetLeanAmount( float flLean ) { m_flLeanAmount = flLean; }
+	float GetLeanAngle() const;
+	bool IsSliding() const { return m_bSliding; }
+	void SetSliding( bool bSliding ) { m_bSliding = bSliding; }
+	Vector EyePosition() override;
+	void SetupBones( matrix3x4_t *pBoneToWorld, int boneMask ) override;
 	virtual void Weapon_Drop( CBaseCombatWeapon *pWeapon, const Vector *pvecTarget = NULL, const Vector *pVelocity = NULL );
 	virtual void UpdateOnRemove( void );
 	virtual void DeathSound( const CTakeDamageInfo &info );
@@ -152,6 +166,9 @@ private:
 	int m_iModelType;
 	CNetworkVar( int, m_iSpawnInterpCounter );
 	CNetworkVar( int, m_iPlayerSoundType );
+
+	CNetworkVar( float, m_flLeanAmount );	// Mod
+	CNetworkVar( bool, m_bSliding );		// Mod
 
 	float m_flNextModelChangeTime;
 	float m_flNextTeamChangeTime;
