@@ -97,5 +97,8 @@ $Configuration
 		// mimalloc (by Microsoft) naively relies on this being set to the proper values, due to how poorly
 		// documented this terrible hack is -- which is important if we ever wanted to ship that on Windows.
 		$AdditionalOptions	"$BASE /Zc:__cplusplus" [$AT_LEAST_VS2017]
+
+		// Mod change: build as C++17 to match the Linux build (source_posix_ninja.vpc).
+		$LanguageStandard	"ISO C++17 Standard (/std:c++17)" [$AT_LEAST_VS2017]
 	}
 }

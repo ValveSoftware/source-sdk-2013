@@ -1,0 +1,58 @@
+# Builds the mod on Linux (Steam Runtime "sniper") and Windows for every pull
+# request into master. Mark both jobs as required status checks in the
+# repository's branch protection settings so PRs can't merge unless they pass.
+
+name: Build
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (sniper)
+    runs-on: ubuntu-latest
+    container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        working-directory: src
+        shell: bash
+        run: |
+          # buildallprojects normally re-launches itself inside the sniper container
+          # with podman. This job already runs in that container, so satisfy the
+          # script's "am I inside the container" check instead of nesting podman.
+          touch /run/.containerenv
+          env "$(sha256sum buildallprojects | cut -d ' ' -f 1)=buildallprojects" ./buildallprojects
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Generate projects
+        working-directory: src
+        shell: cmd
+        run: createallprojects.bat
+
+      - name: Build
+        working-directory: src
+        shell: pwsh
+        run: |
+          # Use whichever platform the generated solution defines for Release.
+          $platform = (Select-String -Path everything.sln -Pattern 'Release\|(\w+) = Release' |
+                       Select-Object -First 1).Matches[0].Groups[1].Value
+          Write-Host "Building Release|$platform"
+          msbuild everything.sln /m /p:Configuration=Release /p:Platform=$platform
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

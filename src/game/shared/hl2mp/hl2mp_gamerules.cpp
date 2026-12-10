@@ -963,6 +963,9 @@ CAmmoDef *GetAmmoDef()
 		def.AddAmmoType("SMG1_Grenade",		DMG_BURN,					TRACER_NONE,			0,			0,			3,			0,							0 );
 		def.AddAmmoType("Grenade",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 		def.AddAmmoType("slam",				DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
+
+		// Mod: ammo for weapon_ant_bomb. Same settings as "Grenade".
+		def.AddAmmoType("AntBomb",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 	}
 
 	return &def;

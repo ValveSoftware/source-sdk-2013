@@ -1,0 +1,13 @@
+// Sound scripts added by this mod (not part of Valve's game files).
+// Registered in scripts/game_sounds_manifest.txt.
+// Wave paths are relative to the sound/ folder.
+
+"antbombGrenade.Toss"
+{
+	"channel"		"CHAN_WEAPON"
+	"volume"		"0.8"
+	"soundlevel"	"SNDLVL_75dB"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"weapons/antbomb/toss.wav"
+}

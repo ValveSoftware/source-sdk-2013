@@ -224,6 +224,15 @@ void CHL2MPBotManager::MaintainBotQuota()
 	int nHL2MPBotsOnGameTeams = 0;
 	int nNonHL2MPBotsOnGameTeams = 0;
 	int nSpectators = 0;
+
+	// Mod: in deathmatch everyone plays on TEAM_UNASSIGNED, so count it as a game team.
+	// Without this, players never count as "playing" in deathmatch and quota bots never join.
+	const bool bTeamplay = HL2MPRules()->IsTeamplay();
+	auto IsOnGameTeam = [bTeamplay]( int iTeam )
+	{
+		return iTeam == TEAM_REBELS || iTeam == TEAM_COMBINE || ( !bTeamplay && iTeam == TEAM_UNASSIGNED );
+	};
+
 	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
 	{
 		CHL2MP_Player *pPlayer = ToHL2MPPlayer( UTIL_PlayerByIndex( i ) );
@@ -241,14 +250,14 @@ void CHL2MPBotManager::MaintainBotQuota()
 		if ( pBot && pBot->HasAttribute( CHL2MPBot::QUOTA_MANANGED ) )
 		{
 			nHL2MPBots++;
-			if ( pPlayer->GetTeamNumber() == TEAM_REBELS || pPlayer->GetTeamNumber() == TEAM_COMBINE )
+			if ( IsOnGameTeam( pPlayer->GetTeamNumber() ) )
 			{
 				nHL2MPBotsOnGameTeams++;
 			}
 		}
 		else
 		{
-			if ( pPlayer->GetTeamNumber() == TEAM_REBELS || pPlayer->GetTeamNumber() == TEAM_COMBINE )
+			if ( IsOnGameTeam( pPlayer->GetTeamNumber() ) )
 			{
 				nNonHL2MPBotsOnGameTeams++;
 			}
@@ -484,7 +493,10 @@ CHL2MPBot* CHL2MPBotManager::GetAvailableBotFromPool()
 		if ( ( pBot->GetFlags() & FL_FAKECLIENT ) == 0 )
 			continue;
 
-		if ( pBot->GetTeamNumber() == TEAM_SPECTATOR || pBot->GetTeamNumber() == TEAM_UNASSIGNED )
+		// Mod: in deathmatch TEAM_UNASSIGNED bots are playing, not idle in the pool.
+		const bool bIdle = pBot->GetTeamNumber() == TEAM_SPECTATOR ||
+		                   ( HL2MPRules()->IsTeamplay() && pBot->GetTeamNumber() == TEAM_UNASSIGNED );
+		if ( bIdle )
 		{
 			pBot->ClearAttribute( CHL2MPBot::QUOTA_MANANGED );
 			return pBot;
