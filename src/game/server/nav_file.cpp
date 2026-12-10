@@ -676,6 +676,14 @@ NavErrorType CNavArea::Load( CUtlBuffer &fileBuffer, unsigned int version, unsig
 	// read area from which we inherit visibility
 	m_inheritVisibilityFrom.id = fileBuffer.GetUnsignedInt();
 
+	// Mod: CS:S nav files (sub-version 1) save approach areas after each area: a count, then
+	// 14 bytes each. Skip them so CS:S maps' nav meshes load (ours are sub-version 0).
+	if ( subVersion == 1 )
+	{
+		const int nApproachAreas = fileBuffer.GetUnsignedChar();
+		fileBuffer.SeekGet( CUtlBuffer::SEEK_CURRENT, nApproachAreas * 14 );
+	}
+
 	return NAV_OK;
 }
 
@@ -1405,6 +1413,10 @@ NavErrorType CNavMesh::GetNavDataFromFile( CUtlBuffer &outBuffer, bool *pNavData
 			// Finally, check for the special embed name for in-BSP nav meshes only
 			if ( !filesystem->ReadFile( PATH_NAVFILE_EMBEDDED, "BSP", outBuffer ) )
 			{
+				// Mod: maps from other games' content (e.g. CS:S in local_content/) keep their .nav on the GAME path, not MOD.
+				if ( filesystem->ReadFile( filename, "GAME", outBuffer ) )
+					return NAV_OK;
+
 				return NAV_CANT_ACCESS_FILE;
 			}
 		}

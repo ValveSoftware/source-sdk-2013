@@ -124,6 +124,8 @@ public:
 	float GetLeanAngle() const;
 	bool IsSliding() const { return m_bSliding; }
 	void SetSliding( bool bSliding ) { m_bSliding = bSliding; }
+	float GetSlideTiltAngle() const;
+	void UpdateSlideTilt();
 	Vector EyePosition() override;
 
 	virtual void PostThink( void );
@@ -175,6 +177,7 @@ private:
 	bool m_bSliding = false;
 	QAngle m_angLeanRender;		// Render angles with the lean's roll added.
 	float m_flSlideCameraRoll = 0.0f;
+	float m_flSlideTilt = 0.0f;	// 0 = upright, 1 = fully leaned back into a slide.
 };
 
 inline C_HL2MP_Player *ToHL2MPPlayer( CBaseEntity *pEntity )

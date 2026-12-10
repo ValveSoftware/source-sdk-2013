@@ -40,6 +40,13 @@ namespace
 	constexpr float MAX_BLIND_TIME  = 5.0f;
 	constexpr float BLIND_HOLD_PART = 0.4f;  // fully white for this part of the time, then fades back
 
+	// Psychosis grenade: a short green flash, between these alphas depending on how well it was seen.
+	// Never fully opaque: it's a warning, not a flashbang.
+	constexpr int PSYCHOSIS_FLASH_MIN_ALPHA = 90;
+	constexpr int PSYCHOSIS_FLASH_MAX_ALPHA = 190;
+	constexpr float PSYCHOSIS_FLASH_HOLD_TIME = 0.1f;
+	constexpr float PSYCHOSIS_FLASH_FADE_TIME = 0.9f;
+
 	// Flash mob
 	constexpr float FLASH_MOB_DURATION = 15.0f;
 	constexpr const char *FLASH_MOB_DIFFICULTY = "Hard";
@@ -344,13 +351,19 @@ LINK_ENTITY_TO_CLASS( npc_psychosis, CPsychosisGrenade );
 void CPsychosisGrenade::Precache()
 {
 	PrecacheScriptSound( GetDetonateSound() );
-	for ( const char *pszModel : HL2MPPsychosis::MODELS )
-		PrecacheModel( pszModel );
+	for ( const HL2MPPsychosis::PhantomType &phantom : HL2MPPsychosis::PHANTOMS )
+		PrecacheModel( phantom.pszModel );
+	// Raw .wav files, not sound script entries, so precache them with the engine directly.
+	HL2MPPsychosis::ForEachSound( []( const char *pszSound ) { enginesound->PrecacheSound( pszSound, true ); } );
 	BaseClass::Precache();
 }
 
 void CPsychosisGrenade::AffectPlayer( CBasePlayer *pPlayer, float flStrength )
 {
+	// A brief green flash, stronger the better they saw it, so they know it got them.
+	const color32 green = { 40, 255, 60, static_cast<byte>( Lerp( flStrength, PSYCHOSIS_FLASH_MIN_ALPHA, PSYCHOSIS_FLASH_MAX_ALPHA ) ) };
+	UTIL_ScreenFade( pPlayer, green, PSYCHOSIS_FLASH_FADE_TIME, PSYCHOSIS_FLASH_HOLD_TIME, FFADE_IN | FFADE_PURGE );
+
 	// Anyone who sees it at all is affected. The client handles the rest.
 	CSingleUserRecipientFilter filter( pPlayer );
 	filter.MakeReliable();
