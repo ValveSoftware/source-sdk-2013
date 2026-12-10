@@ -20,6 +20,98 @@
 extern void SendProxy_StringT_To_String( const SendProp *pProp, const void *pStruct, const void *pVarData, DVariant *pOut, int iElement, int objectID );
 extern ISaveRestoreOps* ActivityDataOps();
 
+//-----------------------------------------------------------------------------
+// Returns the number of bytes remaining in the inline FIELD_CHARACTER array
+// which contains nOffset. SendPropString receives the real buffer size when the
+// SendTable is constructed, but SendProp does not retain it, so recover the
+// capacity from the entity's datamap instead.
+//-----------------------------------------------------------------------------
+static int GetInlineStringCapacity( datamap_t *pMap, int nOffset, int nBaseOffset = 0 )
+{
+	for ( ; pMap; pMap = pMap->baseMap )
+	{
+		for ( int field = 0; field < pMap->dataNumFields; ++field )
+		{
+			typedescription_t *pTypeDesc = &pMap->dataDesc[field];
+
+			// These entries do not describe inline object storage which can
+			// safely be reached from the entity base pointer.
+			if ( pTypeDesc->flags & ( FTYPEDESC_INPUT | FTYPEDESC_OUTPUT | FTYPEDESC_FUNCTIONTABLE | FTYPEDESC_PTR ) )
+				continue;
+
+			const int nFieldOffset = nBaseOffset + pTypeDesc->fieldOffset[TD_OFFSET_NORMAL];
+
+			if ( pTypeDesc->fieldType == FIELD_CHARACTER )
+			{
+				if ( pTypeDesc->fieldSize > 1 &&
+					 pTypeDesc->fieldSizeInBytes > 0 &&
+					 nOffset >= nFieldOffset &&
+					 nOffset < nFieldOffset + pTypeDesc->fieldSizeInBytes )
+				{
+					return nFieldOffset + pTypeDesc->fieldSizeInBytes - nOffset;
+				}
+			}
+			else if ( pTypeDesc->fieldType == FIELD_EMBEDDED &&
+					  pTypeDesc->td &&
+					  pTypeDesc->fieldSize > 0 &&
+					  pTypeDesc->fieldSizeInBytes > 0 )
+			{
+				// For embedded arrays fieldSizeInBytes is the stride of one
+				// embedded element, while fieldSize is the element count.
+				const int nElementStride = pTypeDesc->fieldSizeInBytes;
+				const int nFieldEnd = nFieldOffset + ( nElementStride * pTypeDesc->fieldSize );
+
+				if ( nOffset >= nFieldOffset && nOffset < nFieldEnd )
+				{
+					const int nElementOffset = nFieldOffset +
+						( ( nOffset - nFieldOffset ) / nElementStride ) * nElementStride;
+					const int nCapacity = GetInlineStringCapacity( pTypeDesc->td, nOffset, nElementOffset );
+
+					if ( nCapacity > 0 )
+						return nCapacity;
+				}
+			}
+		}
+	}
+
+	return 0;
+}
+
+
+//-----------------------------------------------------------------------------
+static int GetEntityInlineStringCapacity( CBaseEntity *pBaseEntity, int nOffset, bool bIsSendProp )
+{
+	if ( !pBaseEntity )
+		return 0;
+
+	// Reject raw SendProps on CGameRulesProxy because they are backed by the separate
+	// CGameRules object rather than the proxy entity. Dynamic cast covers derived types.
+	if ( bIsSendProp && dynamic_cast<CGameRulesProxy*>(pBaseEntity) )
+		return 0;
+
+	return GetInlineStringCapacity( pBaseEntity->GetDataDescMap(), nOffset );
+}
+
+
+//-----------------------------------------------------------------------------
+// A raw pointer must only be handed to the script VM when a terminator exists
+// inside the backing buffer.
+//-----------------------------------------------------------------------------
+static bool IsInlineStringTerminated( const char *pString, int nCapacity )
+{
+	if ( !pString || nCapacity <= 0 )
+		return false;
+
+	for ( int i = 0; i < nCapacity; ++i )
+	{
+		if ( pString[i] == '\0' )
+			return true;
+	}
+
+	return false;
+}
+
+
 const char *ArrayElementNameForIdx( size_t i )
 {
 	i = Clamp<size_t>( i, 0, MAX_ARRAY_ELEMENTS );
@@ -232,7 +324,7 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 		}
 	}
 
-	PropInfo_t  propInfo;
+	PropInfo_t propInfo = { 0 };
 	if ( pSendProp )
 	{
 		if ( element < 0 )
@@ -301,8 +393,12 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 		propInfo.m_nTransFlags = pSendProp->GetFlags();
 		propInfo.m_IsPropValid = true;
 
+		// Obtain the length of the underlying string buffer
 		if ( propInfo.m_eType == Type_String )
-			propInfo.m_nPropLen = DT_MAX_STRING_BUFFERSIZE;
+		{
+			const int nCapacity = GetEntityInlineStringCapacity( pBaseEntity, propInfo.m_nOffset, true );
+			propInfo.m_nPropLen = ( nCapacity < DT_MAX_STRING_BUFFERSIZE ) ? nCapacity : DT_MAX_STRING_BUFFERSIZE;
+		}
 	}
 	else if ( (pTypeDesc) && (!(pTypeDesc->flags & FTYPEDESC_INPUT) && !(pTypeDesc->flags & FTYPEDESC_OUTPUT) && !(pTypeDesc->flags & FTYPEDESC_FUNCTIONTABLE)) )
 	{
@@ -424,7 +520,10 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 			}
 		}
 
-		propInfo.m_nPropLen = pTypeDesc->fieldSize;
+		if ( propInfo.m_eType == Type_String )
+			propInfo.m_nPropLen = GetEntityInlineStringCapacity( pBaseEntity, propInfo.m_nOffset, false );
+		else
+			propInfo.m_nPropLen = pTypeDesc->fieldSize;
 	}
 	else
 	{
@@ -830,7 +929,7 @@ const char *CNetPropManager::GetPropStringArray( HSCRIPT hEnt, const char *pszPr
 
 	PropInfo_t propInfo = GetEntityPropInfo( pBaseEntity, pszProperty, element );
 
-	if ( (!propInfo.m_IsPropValid) || (propInfo.m_eType != Type_String && propInfo.m_eType != Type_String_t && propInfo.m_eType != Type_Int && propInfo.m_eType != Type_Std_String) )
+	if ( (!propInfo.m_IsPropValid) || (propInfo.m_eType != Type_String && propInfo.m_eType != Type_String_t && propInfo.m_eType != Type_Std_String) )
 		return "";
 
 	void *pBaseEntityOrGameRules = pBaseEntity;
@@ -853,10 +952,13 @@ const char *CNetPropManager::GetPropStringArray( HSCRIPT hEnt, const char *pszPr
 		string_t propString = *(string_t *)pEntityPropData;
 		return (propString == NULL_STRING) ? "" : STRING(propString);
 	}
-	else
+	else if ( propInfo.m_eType == Type_String )
 	{
-		return (const char *)pEntityPropData;
+		const char *pString = (const char *)pEntityPropData;
+		return IsInlineStringTerminated( pString, propInfo.m_nPropLen ) ? pString : "";
 	}
+
+	return "";
 }
 
 
@@ -900,6 +1002,14 @@ void CNetPropManager::SetPropStringArray( HSCRIPT hEnt, const char *pszProperty,
 	}
 	else
 	{
+		if ( propInfo.m_nPropLen <= 0 )
+		{
+			const char *pszClassName = pBaseEntity->GetClassname();
+			Warning( "NetProps.SetPropString: can't determine the buffer size of '%s' on %s, not setting it\n",
+				pszProperty, pszClassName ? pszClassName : "" );
+			return;
+		}
+
 		char* strDest = (char *)pEntityPropData;
 		V_strncpy( strDest, value, propInfo.m_nPropLen );
 	}
@@ -1157,7 +1267,14 @@ void CNetPropManager::StoreSendPropValue( SendProp *pSendProp, CBaseEntity *pBas
 				}
 			}
 
-			g_pScriptVM->SetValue( hTable, pszPropName, (const char *)(uint8 *)pEntityPropData );
+			const int nOffset = iOffset + pSendProp->GetOffset();
+			int nCapacity = GetEntityInlineStringCapacity( pBaseEntity, nOffset, true );
+			if ( nCapacity > DT_MAX_STRING_BUFFERSIZE )
+				nCapacity = DT_MAX_STRING_BUFFERSIZE;
+
+			const char *pString = (const char *)(uint8 *)pEntityPropData;
+			g_pScriptVM->SetValue( hTable, pszPropName,
+				IsInlineStringTerminated( pString, nCapacity ) ? pString : "" );
 			break;
 		}
 	}
@@ -1217,7 +1334,11 @@ void CNetPropManager::StoreDataPropValue( typedescription_t *pTypeDesc, CBaseEnt
 			}
 			else
 			{
-				g_pScriptVM->SetValue( hTable, pszPropName, (const char *)(uint8 *)pEntityPropData );
+				const int nOffset = iOffset + pTypeDesc->fieldOffset[TD_OFFSET_NORMAL];
+				const int nCapacity = GetEntityInlineStringCapacity( pBaseEntity, nOffset, false );
+				const char *pString = (const char *)(uint8 *)pEntityPropData;
+				g_pScriptVM->SetValue( hTable, pszPropName,
+					IsInlineStringTerminated( pString, nCapacity ) ? pString : "" );
 			}
 
 			break;
