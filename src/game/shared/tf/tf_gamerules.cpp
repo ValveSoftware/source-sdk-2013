@@ -3386,6 +3386,7 @@ CTFGameRules::CTFGameRules()
 	m_bMannVsMachineAlarmStatus = false;
 	m_flNextFlagAlarm = 0.0f;
 	m_flNextFlagAlert = 0.0f;
+	m_flNextAliveSecondTime = 0.0f;
 
 	m_doomsdaySetupTimer.Invalidate();
 	StopDoomsdayTicketsTimer();
@@ -8083,6 +8084,28 @@ void CTFGameRules::Think()
 	{
 		m_bMapCycleNeedsUpdate = false;
 		LoadMapCycleFile();
+	}
+
+	if ( m_flNextAliveSecondTime < gpGlobals->curtime )
+	{
+		m_flNextAliveSecondTime = gpGlobals->curtime + 1.0f;
+
+		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+		{
+			CTFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
+			if ( !pPlayer || !pPlayer->IsAlive() )
+				continue;
+
+			IGameEvent *event = gameeventmanager->CreateEvent( "player_alive_second" );
+			if ( !event )
+				break;
+
+			event->SetInt( "userid", pPlayer->GetUserID() );
+			event->SetBool( "capping", pPlayer->IsCapturingPoint() );
+			event->SetBool( "carrying_flag", pPlayer->HasTheFlag() );
+			event->SetBool( "underwater", pPlayer->GetWaterLevel() >= WL_Eyes );
+			gameeventmanager->FireEvent( event, true );
+		}
 	}
 
 	if ( g_fGameOver )
