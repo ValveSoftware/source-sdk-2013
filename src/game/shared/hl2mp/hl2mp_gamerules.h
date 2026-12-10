@@ -18,6 +18,7 @@
 #include "gamerules.h"
 #include "teamplay_gamerules.h"
 #include "gamevars_shared.h"
+#include "hl2mp_rounds.h"	// Mod
 
 #ifndef CLIENT_DLL
 #include "hl2mp_player.h"
@@ -30,6 +31,10 @@ enum
 {
 	TEAM_COMBINE = 2,
 	TEAM_REBELS,
+
+	// Mod: the teams are shown as Blue (Combine) and Red (Rebels).
+	TEAM_BLUE = TEAM_COMBINE,
+	TEAM_RED = TEAM_REBELS,
 };
 
 
@@ -149,6 +154,16 @@ public:
 
 	
 	bool	IsTeamplay( void ) { return m_bTeamPlayEnabled;	}
+
+	// Mod: rounds (hl2mp_rounds.cpp).
+	RoundState GetRoundState() const { return static_cast<RoundState>( m_iRoundState.Get() ); }
+	int GetRoundNumber() const { return m_iRoundNumber; }
+	float GetRoundStateTimeLeft() const;	///< Seconds until the round timer or the break runs out.
+	int GetRoundWins( int iTeam ) const;
+	int GetRoundWinner() const { return m_iRoundWinner; }	///< Winner of the last round (or match); TEAM_UNASSIGNED for a draw.
+#ifndef CLIENT_DLL
+	void AddTeamPoints( int iTeam, int iPoints );	///< Ignored outside of a round. Reaching the score limit wins the round.
+#endif
 	void	CheckAllPlayersReady( void );
 
 	virtual bool IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer );
@@ -157,6 +172,19 @@ private:
 	
 	CNetworkVar( bool, m_bTeamPlayEnabled );
 	CNetworkVar( float, m_flGameStartTime );
+
+	// Mod: rounds.
+#ifndef CLIENT_DLL
+	void RoundThink();
+	void StartRound( bool bNewMatch, bool bResetMap );
+	void EndRound( int iWinner );
+#endif
+	CNetworkVar( int, m_iRoundState );
+	CNetworkVar( float, m_flRoundStateEndTime );
+	CNetworkVar( int, m_iRoundNumber );
+	CNetworkVar( int, m_iRoundWinner );
+	CNetworkVar( int, m_iRedRoundWins );
+	CNetworkVar( int, m_iBlueRoundWins );
 	CUtlVector<EHANDLE> m_hRespawnableItemsAndWeapons;
 	float m_tmNextPeriodicThink;
 	float m_flRestartGameTime;

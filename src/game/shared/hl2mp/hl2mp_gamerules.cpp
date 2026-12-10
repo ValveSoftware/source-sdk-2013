@@ -58,8 +58,22 @@ BEGIN_NETWORK_TABLE_NOBASE( CHL2MPRules, DT_HL2MPRules )
 
 	#ifdef CLIENT_DLL
 		RecvPropBool( RECVINFO( m_bTeamPlayEnabled ) ),
+		// Mod: rounds.
+		RecvPropInt( RECVINFO( m_iRoundState ) ),
+		RecvPropFloat( RECVINFO( m_flRoundStateEndTime ) ),
+		RecvPropInt( RECVINFO( m_iRoundNumber ) ),
+		RecvPropInt( RECVINFO( m_iRoundWinner ) ),
+		RecvPropInt( RECVINFO( m_iRedRoundWins ) ),
+		RecvPropInt( RECVINFO( m_iBlueRoundWins ) ),
 	#else
 		SendPropBool( SENDINFO( m_bTeamPlayEnabled ) ),
+		// Mod: rounds.
+		SendPropInt( SENDINFO( m_iRoundState ), 3, SPROP_UNSIGNED ),
+		SendPropTime( SENDINFO( m_flRoundStateEndTime ) ),
+		SendPropInt( SENDINFO( m_iRoundNumber ), 8, SPROP_UNSIGNED ),
+		SendPropInt( SENDINFO( m_iRoundWinner ), 3, SPROP_UNSIGNED ),
+		SendPropInt( SENDINFO( m_iRedRoundWins ), 8, SPROP_UNSIGNED ),
+		SendPropInt( SENDINFO( m_iBlueRoundWins ), 8, SPROP_UNSIGNED ),
 	#endif
 
 END_NETWORK_TABLE()
@@ -176,8 +190,8 @@ char *sTeamNames[] =
 {
 	"Unassigned",
 	"Spectator",
-	"Combine",
-	"Rebels",
+	"Blue",	// Mod: was "Combine"
+	"Red",	// Mod: was "Rebels"
 };
 
 CHL2MPRules::CHL2MPRules()
@@ -192,7 +206,10 @@ CHL2MPRules::CHL2MPRules()
 		g_Teams.AddToTail( pTeam );
 	}
 
-	m_bTeamPlayEnabled = teamplay.GetBool();
+	// Mod: every map is Red vs Blue rounds.
+	teamplay.SetValue( 1 );
+	m_bTeamPlayEnabled = true;
+	m_iRoundState = static_cast<int>( RoundState::NotStarted );
 	m_flIntermissionEndTime = 0.0f;
 	m_flGameStartTime = 0;
 
@@ -271,6 +288,10 @@ float CHL2MPRules::FlWeaponRespawnTime( CBaseCombatWeapon *pWeapon )
 bool CHL2MPRules::IsIntermission( void )
 {
 #ifndef CLIENT_DLL
+	// Mod: the break between rounds counts too, so players are frozen and kills don't score.
+	if ( GetRoundState() == RoundState::RoundOver || GetRoundState() == RoundState::MatchOver )
+		return true;
+
 	return m_flIntermissionEndTime > gpGlobals->curtime;
 #endif
 
@@ -283,6 +304,14 @@ void CHL2MPRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo &inf
 	if ( IsIntermission() )
 		return;
 	BaseClass::PlayerKilled( pVictim, info );
+
+	// Mod: team points. Suicides and deaths to the world don't count.
+	CBasePlayer *pScorer = GetDeathScorer( info.GetAttacker(), info.GetInflictor(), pVictim );
+	if ( pScorer && pScorer != pVictim )
+	{
+		const bool bEnemy = pScorer->GetTeamNumber() != pVictim->GetTeamNumber();
+		AddTeamPoints( pScorer->GetTeamNumber(), bEnemy ? HL2MPPoints::ENEMY_KILL : HL2MPPoints::TEAM_KILL );
+	}
 #endif
 }
 
@@ -309,43 +338,10 @@ void CHL2MPRules::Think( void )
 		return;
 	}
 
-//	float flTimeLimit = mp_timelimit.GetFloat() * 60;
-	float flFragLimit = fraglimit.GetFloat();
-	
-	if ( GetMapRemainingTime() < 0 )
-	{
-		GoToIntermission();
+	// Mod: rounds replace the map time limit (mp_timelimit) and frag limit (mp_fraglimit).
+	RoundThink();
+	if ( g_fGameOver )
 		return;
-	}
-
-	if ( flFragLimit )
-	{
-		if( IsTeamplay() == true )
-		{
-			CTeam *pCombine = g_Teams[TEAM_COMBINE];
-			CTeam *pRebels = g_Teams[TEAM_REBELS];
-
-			if ( pCombine->GetScore() >= flFragLimit || pRebels->GetScore() >= flFragLimit )
-			{
-				GoToIntermission();
-				return;
-			}
-		}
-		else
-		{
-			// check if any player is over the frag limit
-			for ( int i = 1; i <= gpGlobals->maxClients; i++ )
-			{
-				CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
-
-				if ( pPlayer && pPlayer->FragCount() >= flFragLimit )
-				{
-					GoToIntermission();
-					return;
-				}
-			}
-		}
-	}
 
 	if ( gpGlobals->curtime > m_tmNextPeriodicThink )
 	{		
@@ -356,7 +352,7 @@ void CHL2MPRules::Think( void )
 
 	if ( m_flRestartGameTime > 0.0f && m_flRestartGameTime <= gpGlobals->curtime )
 	{
-		RestartGame();
+		StartRound( true, true );	// Mod: mp_restartgame restarts the match
 	}
 
 	if( m_bAwaitingReadyRestart && m_bHeardAllPlayersReady )
