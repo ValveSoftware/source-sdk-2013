@@ -35,8 +35,9 @@ namespace HL2MPPoints
 	// Every second (hl2mp_team_bonuses.cpp).
 	constexpr int HIGHEST_FPS = 2;	///< Team of the fastest player.
 	constexpr int LOWEST_FPS = 3;	///< Team of the slowest player.
-	constexpr int LOW_FPS_THRESHOLD = 60;	///< Plus 1 per frame a player is below this.
-	constexpr int HYSTERIA = -1;	///< Per team member in psychosis.
+	constexpr int LOW_FPS_THRESHOLD = 60;	///< Plus 1 per frame a player is below this,
+	constexpr int LOW_FPS_MAX = 10;			///< up to this many per player.
+	constexpr int HYSTERIA = -1;	///< Per human team member in psychosis.
 
 	/// User message to everyone when a team's score changes: byte team, long points, string label.
 	constexpr const char *MESSAGE = "TeamPoints";

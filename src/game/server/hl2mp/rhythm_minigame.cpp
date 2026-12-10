@@ -11,6 +11,10 @@
 #include "player.h"
 #include "recipientfilter.h"
 #include "tier1/utlstring.h"
+#include "hl2mp_gamerules.h"
+
+#include <algorithm>
+#include <cmath>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -24,6 +28,7 @@ namespace
 		CUtlString difficulty;
 		bool bFrozen = false;
 		float flBotReleaseTime = 0.0f; ///< Bots can't play, so the server unfreezes them at this time.
+		const char *pszPenaltyLabel = nullptr; ///< See RhythmMinigameOptions.
 	};
 
 	CUtlVector<ActiveMinigame> s_activeMinigames;
@@ -77,6 +82,7 @@ void StartRhythmMinigame( CBasePlayer *pPlayer, const char *pszSong, const char 
 	game.song = pszSong[0] ? pszSong : "(random)";
 	game.difficulty = pszDifficulty;
 	game.bFrozen = options.bFreeze;
+	game.pszPenaltyLabel = options.pszPenaltyLabel;
 	game.flBotReleaseTime = bBot ? gpGlobals->curtime + options.flDuration : 0.0f;
 
 	if ( options.bFreeze )
@@ -163,6 +169,15 @@ CON_COMMAND( rhythm_score, "Sent by the client when the rhythm minigame ends." )
 		pPlayer->GetPlayerName(), game.song.Get(), game.difficulty.Get(),
 		atof( args.Arg( 1 ) ), atoi( args.Arg( 2 ) ), atoi( args.Arg( 3 ) ), atoi( args.Arg( 4 ) ), atoi( args.Arg( 5 ) ),
 		atoi( args.Arg( 6 ) ), atoi( args.Arg( 6 ) ) + atoi( args.Arg( 7 ) ), atoi( args.Arg( 8 ) ) );
+
+	// The team pays for the part of the song the player missed.
+	if ( game.pszPenaltyLabel )
+	{
+		const float flPercent = std::clamp( static_cast<float>( atof( args.Arg( 1 ) ) ), 0.0f, 100.0f );
+		const int iPenalty = static_cast<int>( std::lround( 100.0f - flPercent ) );
+		if ( iPenalty > 0 )
+			HL2MPRules()->AddTeamPoints( pPlayer->GetTeamNumber(), -iPenalty, game.pszPenaltyLabel );
+	}
 }
 
 // Sent by the client when the song can't be loaded, so the player doesn't stay frozen.
