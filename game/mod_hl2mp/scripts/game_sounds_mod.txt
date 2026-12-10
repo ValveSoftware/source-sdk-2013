@@ -34,6 +34,17 @@
 	"wave"			"^weapons/explode3.wav"
 }
 
+// Placeholder: the frag's explosion until there's a real psychosis grenade sound.
+"PsychosisGrenade.Detonate"
+{
+	"channel"		"CHAN_WEAPON"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_140dB"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"^weapons/explode3.wav"
+}
+
 // Placeholder: HL2's body scrape loop while sliding. Stopped when the slide ends.
 "Player.Slide"
 {

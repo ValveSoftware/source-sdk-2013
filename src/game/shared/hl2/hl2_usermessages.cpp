@@ -49,6 +49,9 @@ void RegisterUserMessages( void )
 	// Mod: starts the rhythm minigame on a client (song name, difficulty).
 	usermessages->Register( "RhythmStart", -1 );
 
+	// Mod: tells a client it saw a psychosis grenade go off. No payload.
+	usermessages->Register( "Psychosis", 0 );
+
 #ifndef _X360
 	// NVNT register haptic user messages
 	RegisterHapticMessages();

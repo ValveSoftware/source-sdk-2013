@@ -966,11 +966,12 @@ CAmmoDef *GetAmmoDef()
 
 		// Mod: ammo for weapon_ant_bomb. Same settings as "Grenade".
 		def.AddAmmoType("AntBomb",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
-		// Mod: ammo for weapon_flashbang and weapon_flashmob. Same settings as "Grenade".
+		// Mod: ammo for weapon_flashbang, weapon_flashmob, and weapon_psychosis. Same settings as "Grenade".
 		def.AddAmmoType("Flashbang",		DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 		def.AddAmmoType("FlashMob",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 		// Mod: AK-47, 90 in reserve like CS.
 		def.AddAmmoType("AK47",				DMG_BULLET,					TRACER_LINE_AND_WHIZ,	0,			0,			90,			BULLET_IMPULSE(200, 1225),	0 );
+		def.AddAmmoType("Psychosis",		DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 	}
 
 	return &def;
