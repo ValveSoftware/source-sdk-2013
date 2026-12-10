@@ -10610,6 +10610,16 @@ void EconEntity_OnOwnerKillEaterEvent( CEconEntity *pEconEntity, CTFPlayer *pOwn
 //-----------------------------------------------------------------------------
 void EconItemInterface_OnOwnerKillEaterEvent( IEconItemInterface *pEconEntity, CTFPlayer *pOwner, CTFPlayer *pVictim, kill_eater_event_t eEventType, int nIncrementValue /*= 1*/ )
 {
+	IGameEvent *event = gameeventmanager->CreateEvent( "kill_eater_event" );
+	if ( event )
+	{
+		event->SetInt( "userid", pOwner->GetUserID() );
+		event->SetInt( "type", eEventType );
+		event->SetInt( "amount", nIncrementValue );
+		event->SetInt( "item_def", pEconEntity ? pEconEntity->GetItemDefIndex() : INVALID_ITEM_DEF_INDEX );
+		gameeventmanager->FireEvent( event, true );
+	}
+
 	bool bEconEntityHandled = false;
 
 	// Fire the kill eater event on all wearables
