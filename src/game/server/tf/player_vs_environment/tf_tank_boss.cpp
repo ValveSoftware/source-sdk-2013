@@ -579,6 +579,7 @@ int CTFTankBoss::OnTakeDamage_Alive( const CTakeDamageInfo &rawInfo )
 void CTFTankBoss::Event_Killed( const CTakeDamageInfo &info )
 {
 	m_bIsPlayerKilled = ( info.GetDamageType() & DMG_CRUSH ) == 0;
+	m_hKiller = ToTFPlayer( info.GetAttacker() );
 
 	Explode();
 
@@ -1008,6 +1009,7 @@ void CTFTankBoss::Explode( void )
 		IGameEvent *event = gameeventmanager->CreateEvent( "mvm_tank_destroyed_by_players" );
 		if ( event )
 		{
+			event->SetInt( "attacker", m_hKiller ? m_hKiller->GetUserID() : 0 );
 			gameeventmanager->FireEvent( event );
 		}
 
