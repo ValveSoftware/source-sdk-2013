@@ -24,6 +24,26 @@
 
 #ifdef CLIENT_DLL
 #define CWeaponPistol C_WeaponPistol
+
+// Mod: inspect (G), see hl2mp_weapon_inspect.h.
+#include "hl2mp_weapon_inspect.h"
+
+namespace
+{
+	/// Tilt the pistol to show its left side, then turn it to show the right.
+	const InspectKey PISTOL_INSPECT_KEYS[] =
+	{
+		{ 0.00f, Vector( 0, 0, 0 ), QAngle( 0, 0, 0 ) },
+		{ 0.40f, Vector( -1, 3, 3 ), QAngle( -10, 30, -40 ) },
+		{ 1.20f, Vector( -1, 3, 3 ), QAngle( -12, 35, -42 ) },
+		{ 1.60f, Vector( -1, 2, 3 ), QAngle( -8, -25, 30 ) },
+		{ 2.40f, Vector( -1, 2, 3 ), QAngle( -10, -28, 33 ) },
+		{ 2.80f, Vector( 0, 0, 0 ), QAngle( 0, 0, 0 ) },
+	};
+
+	/// Where the hand holds the pistol in viewmodel space.
+	const Vector PISTOL_INSPECT_PIVOT( 18.0f, -6.0f, -10.0f );
+}
 #endif
 
 //-----------------------------------------------------------------------------
@@ -31,6 +51,9 @@
 //-----------------------------------------------------------------------------
 
 class CWeaponPistol : public CBaseHL2MPCombatWeapon
+#ifdef CLIENT_DLL
+	, public IInspectableWeapon	// Mod
+#endif
 {
 public:
 	DECLARE_CLASS( CWeaponPistol, CBaseHL2MPCombatWeapon );
@@ -87,6 +110,20 @@ public:
 	
 #ifndef CLIENT_DLL
 	DECLARE_ACTTABLE();
+#endif
+
+#ifdef CLIENT_DLL
+	// Mod: inspect.
+	void AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles ) override
+	{
+		BaseClass::AddViewmodelBob( viewmodel, origin, angles );
+		m_Inspect.Apply( this, origin, angles );
+	}
+
+	void StartInspect() override { m_Inspect.Start( this ); }
+
+private:
+	CWeaponInspect m_Inspect{ PISTOL_INSPECT_KEYS, PISTOL_INSPECT_PIVOT };
 #endif
 
 private:
