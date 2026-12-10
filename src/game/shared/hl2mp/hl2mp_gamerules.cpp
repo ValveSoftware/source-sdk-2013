@@ -33,6 +33,7 @@
 	#include "voice_gamemgr.h"
 	#include "hl2mp_gameinterface.h"
 	#include "hl2mp_cvars.h"
+	#include "hl2mp_fps_leaderboard.h"
 
 extern void respawn(CBaseEntity *pEdict, bool fCopyCorpse);
 
@@ -929,6 +930,17 @@ bool CHL2MPRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 
 	return false;
 }
+
+#ifndef CLIENT_DLL
+// Mod: FPS leaderboard reports come in as KeyValues commands.
+void CHL2MPRules::ClientCommandKeyValues( edict_t *pEntity, KeyValues *pKeyValues )
+{
+	if ( FPSLeaderboard_HandleKeyValues( ToBasePlayer( CBaseEntity::Instance( pEntity ) ), pKeyValues ) )
+		return;
+
+	BaseClass::ClientCommandKeyValues( pEntity, pKeyValues );
+}
+#endif
 
 // shared ammo definition
 // JAY: Trying to make a more physical bullet response

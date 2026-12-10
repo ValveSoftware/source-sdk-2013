@@ -18,6 +18,7 @@
 #include "hl2mpclientscoreboard.h"
 #include "hl2mptextwindow.h"
 #include "ienginevgui.h"
+#include "hl2mp_fps_leaderboard.h"	// Mod
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -64,7 +65,8 @@ protected:
 
 int ClientModeHL2MPNormal::GetDeathMessageStartHeight( void )
 {
-	return m_pViewport->GetDeathMessageStartHeight();
+	// Mod: the kill feed starts below the FPS leaderboard, which has the top-right corner.
+	return MAX( m_pViewport->GetDeathMessageStartHeight(), FPSLeaderboard_GetBottom() );
 }
 
 IViewPortPanel* CHudViewport::CreatePanelByName( const char *szPanelName )
