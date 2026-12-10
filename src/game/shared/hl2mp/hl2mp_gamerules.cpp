@@ -126,6 +126,8 @@ static const char *s_PreserveEnts[] =
 	"info_player_deathmatch",
 	"info_player_combine",
 	"info_player_rebel",
+	"info_player_terrorist",		// Mod: CS:S spawn points; recreating them leaves g_pLastSpawn dangling
+	"info_player_counterterrorist",
 	"info_map_parameters",
 	"keyframe_rope",
 	"move_rope",
