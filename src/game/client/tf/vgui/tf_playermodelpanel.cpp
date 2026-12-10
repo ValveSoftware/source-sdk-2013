@@ -1064,11 +1064,12 @@ void CTFPlayerModelPanel::EquipItem( CEconItemView *pItem )
 
 				int iIndex = m_AttachedModels.AddToTail();
 				MDLHandle_t hMDL = mdlcache->FindMDL( pModel->m_pszModelName );
-				if ( mdlcache->IsErrorModel(hMDL) )
+				if ( mdlcache->IsErrorModel( hMDL ) )
 				{
 					hMDL = MDLHANDLE_INVALID;
 				}
 				m_AttachedModels[iIndex].m_MDL.SetMDL( hMDL );
+				m_AttachedModels[iIndex].m_MDL.m_nSkin = ( pItem->GetSkin( m_iTeam ) != -1 ? pItem->GetSkin( m_iTeam ) : ( m_iTeam == TF_TEAM_RED ? 0 : 1 ) );
 				mdlcache->Release( hMDL ); // counterbalance addref from within FindMDL
 
 				m_AttachedModels[iIndex].m_MDL.m_pProxyData = static_cast<IClientRenderable*>( pItem );
@@ -1099,11 +1100,12 @@ void CTFPlayerModelPanel::EquipItem( CEconItemView *pItem )
 
 				int iIndex = m_AttachedModels.AddToTail();
 				MDLHandle_t hMDL = mdlcache->FindMDL( pModel->m_pszModelName );
-				if ( mdlcache->IsErrorModel(hMDL) )
+				if ( mdlcache->IsErrorModel( hMDL ) )
 				{
 					hMDL = MDLHANDLE_INVALID;
 				}
 				m_AttachedModels[iIndex].m_MDL.SetMDL( hMDL );
+				m_AttachedModels[iIndex].m_MDL.m_nSkin = ( pItem->GetSkin( m_iTeam ) != -1 ? pItem->GetSkin( m_iTeam ) : ( m_iTeam == TF_TEAM_RED ? 0 : 1 ) );
 				mdlcache->Release( hMDL ); // counterbalance addref from within FindMDL
 
 				m_AttachedModels[iIndex].m_MDL.m_pProxyData = static_cast<IClientRenderable*>( pItem );
@@ -1475,7 +1477,7 @@ CEconItemView *CTFPlayerModelPanel::GetLoadoutItemFromMDLHandle( loadout_positio
 		CEconItemView *pItem = m_ItemsToCarry[i];
 		int iLoadoutSlot = pItem->GetStaticData()->GetLoadoutSlot( m_iCurrentClassIndex );
 		if ( ( IsMiscSlot( iLoadoutSlot ) && IsMiscSlot( iPosition ) ) ||
-			 ( iLoadoutSlot <= LOADOUT_POSITION_PDA2 && iLoadoutSlot == iPosition ) )
+			 ( iLoadoutSlot == iPosition && iLoadoutSlot <= LOADOUT_POSITION_PDA2 && iLoadoutSlot >= LOADOUT_POSITION_PRIMARY ) )
 		{
 			const char * pDisplayModel = pItem->GetPlayerDisplayModel( m_iCurrentClassIndex, m_iTeam );
 			if ( pDisplayModel )
@@ -1545,7 +1547,8 @@ void CTFPlayerModelPanel::RenderingMergedModel( IMatRenderContext *pRenderContex
 	// so we have to test each slot individually
 	UpdateCosmeticParticles( pRenderContext, pStudioHdr, mdlHandle, pWorldMatrix, iSystem, pEconItem );
 
-	if ( m_iCurrentSlotIndex == iPosition || m_iCurrentSlotIndex >= LOADOUT_POSITION_TAUNT )
+	//render the attached models ONLY if the current slot is the position for this item, OR if the current slot is a taunt AND this item is a weapon
+	if ( m_iCurrentSlotIndex == iPosition || ( m_iCurrentSlotIndex >= LOADOUT_POSITION_TAUNT && iSystem == SYSTEM_WEAPON ) )
 	{
 		RenderStatTrack( pStudioHdr, pWorldMatrix );
 		RenderAttachedModels( pStudioHdr, pWorldMatrix );
