@@ -1475,7 +1475,7 @@ CEconItemView *CTFPlayerModelPanel::GetLoadoutItemFromMDLHandle( loadout_positio
 		CEconItemView *pItem = m_ItemsToCarry[i];
 		int iLoadoutSlot = pItem->GetStaticData()->GetLoadoutSlot( m_iCurrentClassIndex );
 		if ( ( IsMiscSlot( iLoadoutSlot ) && IsMiscSlot( iPosition ) ) ||
-			 ( IsValidPickupWeaponSlot( iLoadoutSlot ) && iLoadoutSlot == iPosition ) )
+			 ( iLoadoutSlot <= LOADOUT_POSITION_PDA2 && iLoadoutSlot == iPosition ) )
 		{
 			const char * pDisplayModel = pItem->GetPlayerDisplayModel( m_iCurrentClassIndex, m_iTeam );
 			if ( pDisplayModel )
@@ -1511,6 +1511,8 @@ void CTFPlayerModelPanel::RenderingMergedModel( IMatRenderContext *pRenderContex
 		{ LOADOUT_POSITION_PRIMARY, SYSTEM_WEAPON },
 		{ LOADOUT_POSITION_SECONDARY, SYSTEM_WEAPON },
 		{ LOADOUT_POSITION_MELEE, SYSTEM_WEAPON },
+		{ LOADOUT_POSITION_BUILDING, SYSTEM_WEAPON },
+		{ LOADOUT_POSITION_PDA, SYSTEM_WEAPON },
 	};
 
 	modelpanel_particle_system_t iSystem = SYSTEM_HEAD;
