@@ -18,6 +18,9 @@ namespace HL2MPPsychosis
 	/// User message sent to a player who saw a psychosis grenade go off. No payload.
 	constexpr const char *MESSAGE = "Psychosis";
 
+	/// User message sent to everyone when the round ends: psychosis wears off. No payload.
+	constexpr const char *CURE_MESSAGE = "PsychosisCure";
+
 	/// How a phantom gets around.
 	enum class Gait
 	{
@@ -159,5 +162,15 @@ namespace HL2MPPsychosis
 			f( pszSound );
 	}
 }
+
+#ifndef CLIENT_DLL
+class CBasePlayer;
+
+/// True if the player has been hit by a psychosis grenade this round.
+bool Psychosis_IsAffected( CBasePlayer *pPlayer );
+
+/// Ends everyone's psychosis (at the end of a round).
+void Psychosis_CureAll();
+#endif
 
 #endif // HL2MP_PSYCHOSIS_H

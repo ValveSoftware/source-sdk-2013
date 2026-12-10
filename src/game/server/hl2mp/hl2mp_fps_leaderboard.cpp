@@ -84,3 +84,9 @@ bool FPSLeaderboard_HandleKeyValues( CBasePlayer *pPlayer, KeyValues *pKeyValues
 	}
 	return true;
 }
+
+int FPSLeaderboard_GetFPS( CBasePlayer *pPlayer )
+{
+	const Report &report = s_Reports[pPlayer->entindex()];
+	return report.iUserID == pPlayer->GetUserID() ? report.iFPS : -1;
+}

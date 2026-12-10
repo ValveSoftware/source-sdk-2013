@@ -5,7 +5,7 @@
  *
  * To change a team's score from anywhere on the server:
  *     HL2MPRules()->AddTeamPoints( TEAM_RED, 50 );
- *     HL2MPRules()->AddTeamPoints( TEAM_BLUE, -25 );
+ *     HL2MPRules()->AddTeamPoints( TEAM_BLUE, -25, "PENALTY" );	// with a popup under the team's score
  *
  * Added for this mod; not part of Valve's Source SDK.
  */
@@ -30,7 +30,16 @@ enum class RoundState
 namespace HL2MPPoints
 {
 	constexpr int ENEMY_KILL = 100;
-	constexpr int TEAM_KILL = -100;
+	constexpr int TEAM_KILL = -100;	///< "Cain tax"
+
+	// Every second (hl2mp_team_bonuses.cpp).
+	constexpr int HIGHEST_FPS = 2;	///< Team of the fastest player.
+	constexpr int LOWEST_FPS = 3;	///< Team of the slowest player.
+	constexpr int LOW_FPS_THRESHOLD = 60;	///< Plus 1 per frame a player is below this.
+	constexpr int HYSTERIA = -1;	///< Per team member in psychosis.
+
+	/// User message to everyone when a team's score changes: byte team, long points, string label.
+	constexpr const char *MESSAGE = "TeamPoints";
 }
 
 extern ConVar mp_round_time;		///< Minutes per round.

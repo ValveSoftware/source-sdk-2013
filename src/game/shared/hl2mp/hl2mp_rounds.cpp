@@ -46,13 +46,24 @@ int CHL2MPRules::GetRoundWins( int iTeam ) const
 
 #ifndef CLIENT_DLL
 
-void CHL2MPRules::AddTeamPoints( int iTeam, int iPoints )
+void CHL2MPRules::AddTeamPoints( int iTeam, int iPoints, const char *pszLabel )
 {
 	if ( GetRoundState() != RoundState::Playing || ( iTeam != TEAM_RED && iTeam != TEAM_BLUE ) )
 		return;
 
 	CTeam *pTeam = GetGlobalTeam( iTeam );
 	pTeam->AddScore( iPoints );
+
+	if ( pszLabel )
+	{
+		CBroadcastRecipientFilter filter;
+		UserMessageBegin( filter, HL2MPPoints::MESSAGE );
+			WRITE_BYTE( iTeam );
+			WRITE_LONG( iPoints );
+			WRITE_STRING( pszLabel );
+		MessageEnd();
+	}
+
 	if ( pTeam->GetScore() >= mp_round_scorelimit.GetInt() )
 		EndRound( iTeam );
 }

@@ -313,7 +313,10 @@ void CHL2MPRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo &inf
 	if ( pScorer && pScorer != pVictim )
 	{
 		const bool bEnemy = pScorer->GetTeamNumber() != pVictim->GetTeamNumber();
-		AddTeamPoints( pScorer->GetTeamNumber(), bEnemy ? HL2MPPoints::ENEMY_KILL : HL2MPPoints::TEAM_KILL );
+		if ( bEnemy )
+			AddTeamPoints( pScorer->GetTeamNumber(), HL2MPPoints::ENEMY_KILL, "ENEMY KILL" );
+		else
+			AddTeamPoints( pScorer->GetTeamNumber(), HL2MPPoints::TEAM_KILL, "CAIN TAX" );	// friendly fire
 	}
 #endif
 }

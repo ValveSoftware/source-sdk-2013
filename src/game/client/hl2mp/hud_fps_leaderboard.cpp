@@ -2,7 +2,8 @@
  * @file hud_fps_leaderboard.cpp
  * @brief Client side of the FPS leaderboard: measures this client's frame rate
  * and reports it to the server once a second, and draws every human player's
- * name and FPS, highest first, in the top-right corner of the HUD.
+ * name and FPS, highest first, in the top-right corner of the HUD. During a
+ * round, each team's FPS points per second show underneath.
  * See hl2mp_fps_leaderboard.h.
  *
  * Added for this mod; not part of Valve's Source SDK.
@@ -14,6 +15,7 @@
 #include "hud_macros.h"
 #include "iclientmode.h"
 #include "c_playerresource.h"
+#include "hl2mp_gamerules.h"
 #include <KeyValues.h>
 #include <vgui/ILocalize.h>
 #include <vgui/ISurface.h>
@@ -31,6 +33,9 @@ namespace
 	constexpr int SCREEN_MARGIN = 8;
 	constexpr int PADDING = 4;
 	constexpr int COLUMN_GAP = 12;
+
+	/// The FPS points lines hide this long after the last update (e.g. between rounds).
+	constexpr float POINTS_SHOW_TIME = 2.5f;
 
 	/// Counts frames and reports the frame rate to the server once a second.
 	class CFPSReporter : public CAutoGameSystemPerFrame
@@ -88,6 +93,7 @@ public:
 	void VidInit() override;
 	bool ShouldDraw() override;
 	void MsgFunc_FPSLeaderboard( bf_read &msg );
+	void MsgFunc_FPSPoints( bf_read &msg );
 
 protected:
 	void ApplySchemeSettings( vgui::IScheme *pScheme ) override;
@@ -104,13 +110,18 @@ private:
 	struct Row
 	{
 		wchar_t szName[MAX_PLAYER_NAME_LENGTH];
-		wchar_t szFPS[8];
+		wchar_t szFPS[16];
+		Color color;
 	};
 
 	void BuildRows();
+	bool ShowPoints() const { return gpGlobals->curtime - m_flPointsTime < POINTS_SHOW_TIME; }
+	void AllRows( std::vector<const Row *> &rows ) const;
 
 	std::vector<Entry> m_Entries;
 	std::vector<Row> m_Rows;
+	Row m_PointsRows[2];	///< Red, Blue
+	float m_flPointsTime = -1000.0f;
 	vgui::HFont m_hFont = vgui::INVALID_FONT;
 	Color m_TextColor;
 	Color m_BgColor;
@@ -118,6 +129,7 @@ private:
 
 DECLARE_HUDELEMENT( CHudFPSLeaderboard );
 DECLARE_HUD_MESSAGE( CHudFPSLeaderboard, FPSLeaderboard );
+DECLARE_HUD_MESSAGE( CHudFPSLeaderboard, FPSPoints );
 
 CHudFPSLeaderboard::CHudFPSLeaderboard( const char *pElementName ) : CHudElement( pElementName ), BaseClass( nullptr, "HudFPSLeaderboard" )
 {
@@ -128,12 +140,14 @@ CHudFPSLeaderboard::CHudFPSLeaderboard( const char *pElementName ) : CHudElement
 void CHudFPSLeaderboard::Init()
 {
 	HOOK_HUD_MESSAGE( CHudFPSLeaderboard, FPSLeaderboard );
+	HOOK_HUD_MESSAGE( CHudFPSLeaderboard, FPSPoints );
 }
 
 void CHudFPSLeaderboard::VidInit()
 {
 	m_Entries.clear();
 	m_Rows.clear();
+	m_flPointsTime = -1000.0f;
 }
 
 void CHudFPSLeaderboard::ApplySchemeSettings( vgui::IScheme *pScheme )
@@ -159,6 +173,34 @@ void CHudFPSLeaderboard::MsgFunc_FPSLeaderboard( bf_read &msg )
 	BuildRows();
 }
 
+void CHudFPSLeaderboard::MsgFunc_FPSPoints( bf_read &msg )
+{
+	const int iPoints[2] = { msg.ReadShort(), msg.ReadShort() };
+	const wchar_t *pszNames[2] = { L"RED FPS POINTS", L"BLUE FPS POINTS" };
+	const int iTeams[2] = { TEAM_RED, TEAM_BLUE };
+	for ( int i = 0; i < 2; ++i )
+	{
+		Row &row = m_PointsRows[i];
+		V_wcsncpy( row.szName, pszNames[i], sizeof( row.szName ) );
+		V_snwprintf( row.szFPS, ARRAYSIZE( row.szFPS ), L"+%d/s", iPoints[i] );
+		row.color = GameResources() ? GameResources()->GetTeamColor( iTeams[i] ) : m_TextColor;
+	}
+	m_flPointsTime = gpGlobals->curtime;
+}
+
+// The player rows, then the FPS points rows while they're current.
+void CHudFPSLeaderboard::AllRows( std::vector<const Row *> &rows ) const
+{
+	rows.clear();
+	for ( const Row &row : m_Rows )
+		rows.push_back( &row );
+	if ( ShowPoints() )
+	{
+		rows.push_back( &m_PointsRows[0] );
+		rows.push_back( &m_PointsRows[1] );
+	}
+}
+
 bool CHudFPSLeaderboard::ShouldDraw()
 {
 	const bool bDraw = CHudElement::ShouldDraw() && !m_Rows.empty();
@@ -182,6 +224,7 @@ void CHudFPSLeaderboard::BuildRows()
 		Row row;
 		g_pVGuiLocalize->ConvertANSIToUnicode( g_PR->GetPlayerName( entry.iPlayer ), row.szName, sizeof( row.szName ) );
 		V_snwprintf( row.szFPS, ARRAYSIZE( row.szFPS ), L"%d", entry.iFPS );
+		row.color = m_TextColor;
 		m_Rows.push_back( row );
 	}
 }
@@ -192,18 +235,21 @@ void CHudFPSLeaderboard::OnThink()
 	if ( m_hFont == vgui::INVALID_FONT )
 		return;
 
+	std::vector<const Row *> rows;
+	AllRows( rows );
+
 	int iNameWide = 0;
 	int iFPSWide = 0;
-	for ( const Row &row : m_Rows )
+	for ( const Row *pRow : rows )
 	{
-		iNameWide = std::max( iNameWide, UTIL_ComputeStringWidth( m_hFont, row.szName ) );
-		iFPSWide = std::max( iFPSWide, UTIL_ComputeStringWidth( m_hFont, row.szFPS ) );
+		iNameWide = std::max( iNameWide, UTIL_ComputeStringWidth( m_hFont, pRow->szName ) );
+		iFPSWide = std::max( iFPSWide, UTIL_ComputeStringWidth( m_hFont, pRow->szFPS ) );
 	}
 
 	const int iPadding = vgui::scheme()->GetProportionalScaledValue( PADDING );
 	const int iMargin = vgui::scheme()->GetProportionalScaledValue( SCREEN_MARGIN );
 	const int iWide = iPadding * 2 + iNameWide + vgui::scheme()->GetProportionalScaledValue( COLUMN_GAP ) + iFPSWide;
-	const int iTall = iPadding * 2 + vgui::surface()->GetFontTall( m_hFont ) * m_Rows.size();
+	const int iTall = iPadding * 2 + vgui::surface()->GetFontTall( m_hFont ) * rows.size();
 	SetBounds( ScreenWidth() - iWide - iMargin, iMargin, iWide, iTall );
 
 	g_iLeaderboardBottom = iMargin + iTall + iMargin;
@@ -216,17 +262,20 @@ void CHudFPSLeaderboard::Paint()
 	const int iPadding = vgui::scheme()->GetProportionalScaledValue( PADDING );
 	const int iLineTall = vgui::surface()->GetFontTall( m_hFont );
 	vgui::surface()->DrawSetTextFont( m_hFont );
-	vgui::surface()->DrawSetTextColor( m_TextColor );
+
+	std::vector<const Row *> rows;
+	AllRows( rows );
 
 	int y = iPadding;
-	for ( const Row &row : m_Rows )
+	for ( const Row *pRow : rows )
 	{
 		// Name on the left, FPS right-aligned.
+		vgui::surface()->DrawSetTextColor( pRow->color );
 		vgui::surface()->DrawSetTextPos( iPadding, y );
-		vgui::surface()->DrawPrintText( row.szName, wcslen( row.szName ) );
+		vgui::surface()->DrawPrintText( pRow->szName, wcslen( pRow->szName ) );
 
-		vgui::surface()->DrawSetTextPos( GetWide() - iPadding - UTIL_ComputeStringWidth( m_hFont, row.szFPS ), y );
-		vgui::surface()->DrawPrintText( row.szFPS, wcslen( row.szFPS ) );
+		vgui::surface()->DrawSetTextPos( GetWide() - iPadding - UTIL_ComputeStringWidth( m_hFont, pRow->szFPS ), y );
+		vgui::surface()->DrawPrintText( pRow->szFPS, wcslen( pRow->szFPS ) );
 
 		y += iLineTall;
 	}
