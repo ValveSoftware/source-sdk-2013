@@ -1,10 +1,12 @@
 /**
  * @file item_luckybox.cpp
- * @brief Lucky boxes: crates that appear at random player spawn points and give
+ * @brief Lucky boxes: crates that appear at random places on the map and give
  * whoever touches them a random item from scripts/luckybox_items.txt.
  *
  * The server keeps sv_luckybox_count boxes on the map. A box that's picked up
- * comes back at a different spawn point 30 seconds later.
+ * comes back somewhere else 30 seconds later. Boxes go anywhere on the
+ * navigation mesh when the map has one (CS:S maps ship them), otherwise at
+ * player spawn points.
  *
  * Added for this mod; not part of Valve's Source SDK.
  */
@@ -13,6 +15,7 @@
 #include "filesystem.h"
 #include "ammodef.h"
 #include "weapon_parse.h"
+#include "nav_mesh.h"
 
 #include <algorithm>
 #include <string>
@@ -37,7 +40,23 @@ namespace
 	/// How far the pickup area reaches past the crate's own box.
 	constexpr float PICKUP_BLOAT = 24.0f;
 
-	const char *const SPAWN_POINT_CLASSES[] = { "info_player_deathmatch", "info_player_combine", "info_player_rebel" };
+	/// Boxes placed on the nav mesh stay at least this far apart.
+	constexpr float NAV_BOX_SPACING = 512.0f;
+
+	/// Nav areas narrower than this are skipped so the crate doesn't hang off a ledge.
+	constexpr float NAV_MIN_AREA_SIZE = 48.0f;
+
+	/// Random nav spots tried per box before falling back to spawn points.
+	constexpr int NAV_ATTEMPTS = 20;
+
+	/// Nav areas with any of these are awkward to reach.
+	constexpr int NAV_SKIP_ATTRIBUTES = NAV_MESH_CROUCH | NAV_MESH_JUMP | NAV_MESH_AVOID;
+
+	const char *const SPAWN_POINT_CLASSES[] =
+	{
+		"info_player_deathmatch", "info_player_combine", "info_player_rebel",
+		"info_player_terrorist", "info_player_counterterrorist",
+	};
 }
 
 class CLuckyBox : public CBaseAnimating
@@ -80,6 +99,9 @@ namespace
 	private:
 		void LoadItems();
 		bool SpawnBox();
+		bool FindNavSpot( Vector &vecSpot ) const;
+		bool FindSpawnPointSpot( Vector &vecSpot, QAngle &angles ) const;
+		bool IsNearBox( const Vector &vecSpot, float flDistance ) const;
 
 		std::vector<std::string> m_Items;
 		std::vector<EHANDLE> m_Boxes;
@@ -162,19 +184,71 @@ namespace
 		}
 	}
 
-	// Puts a box at a random spawn point that doesn't already have one.
-	bool CLuckyBoxSystem::SpawnBox()
+	bool CLuckyBoxSystem::IsNearBox( const Vector &vecSpot, float flDistance ) const
+	{
+		return std::any_of( m_Boxes.begin(), m_Boxes.end(), [&]( const EHANDLE &hBox )
+		{
+			return hBox && ( hBox->GetAbsOrigin() - vecSpot ).Length2D() < flDistance;
+		} );
+	}
+
+	// Picks a random walkable spot anywhere on the nav mesh, away from other boxes.
+	// Bigger areas are picked more often so boxes spread over the map's floor space.
+	bool CLuckyBoxSystem::FindNavSpot( Vector &vecSpot ) const
+	{
+		if ( !TheNavMesh->IsLoaded() )
+			return false;
+
+		std::vector<const CNavArea *> areas;
+		std::vector<float> cumulativeSize;
+		float flTotal = 0.0f;
+		FOR_EACH_VEC( TheNavAreas, i )
+		{
+			const CNavArea *pArea = TheNavAreas[i];
+			if ( pArea->IsUnderwater() || ( pArea->GetAttributes() & NAV_SKIP_ATTRIBUTES ) )
+				continue;
+			if ( pArea->GetSizeX() < NAV_MIN_AREA_SIZE || pArea->GetSizeY() < NAV_MIN_AREA_SIZE )
+				continue;
+
+			flTotal += pArea->GetSizeX() * pArea->GetSizeY();
+			areas.push_back( pArea );
+			cumulativeSize.push_back( flTotal );
+		}
+		if ( areas.empty() )
+			return false;
+
+		for ( int i = 0; i < NAV_ATTEMPTS; ++i )
+		{
+			const auto itPick = std::lower_bound( cumulativeSize.begin(), cumulativeSize.end(), RandomFloat( 0.0f, flTotal ) );
+			const CNavArea *pArea = areas[std::min<size_t>( itPick - cumulativeSize.begin(), areas.size() - 1 )];
+
+			// Keep clear of the area's edges, then find the real floor (nav areas are approximate).
+			Vector vecPoint = pArea->GetRandomPoint();
+			vecPoint.x = clamp( vecPoint.x, pArea->GetCorner( NORTH_WEST ).x + 16.0f, pArea->GetCorner( SOUTH_EAST ).x - 16.0f );
+			vecPoint.y = clamp( vecPoint.y, pArea->GetCorner( NORTH_WEST ).y + 16.0f, pArea->GetCorner( SOUTH_EAST ).y - 16.0f );
+			if ( IsNearBox( vecPoint, NAV_BOX_SPACING ) )
+				continue;
+
+			trace_t tr;
+			UTIL_TraceLine( vecPoint + Vector( 0, 0, 32 ), vecPoint - Vector( 0, 0, 64 ), MASK_SOLID_BRUSHONLY, nullptr, COLLISION_GROUP_NONE, &tr );
+			if ( tr.startsolid || tr.fraction == 1.0f )
+				continue;
+
+			vecSpot = tr.endpos;
+			return true;
+		}
+		return false;
+	}
+
+	// Picks a random spawn point that doesn't already have a box.
+	bool CLuckyBoxSystem::FindSpawnPointSpot( Vector &vecSpot, QAngle &angles ) const
 	{
 		std::vector<CBaseEntity *> freePoints;
 		for ( const char *pszClass : SPAWN_POINT_CLASSES )
 		{
 			for ( CBaseEntity *pPoint = gEntList.FindEntityByClassname( nullptr, pszClass ); pPoint; pPoint = gEntList.FindEntityByClassname( pPoint, pszClass ) )
 			{
-				const bool bTaken = std::any_of( m_Boxes.begin(), m_Boxes.end(), [pPoint]( const EHANDLE &hBox )
-				{
-					return hBox && ( hBox->GetAbsOrigin() - pPoint->GetAbsOrigin() ).Length2D() < SPAWN_POINT_TAKEN_DISTANCE;
-				} );
-				if ( !bTaken )
+				if ( !IsNearBox( pPoint->GetAbsOrigin(), SPAWN_POINT_TAKEN_DISTANCE ) )
 					freePoints.push_back( pPoint );
 			}
 		}
@@ -186,8 +260,19 @@ namespace
 		// Sit on the floor under the spawn point.
 		trace_t tr;
 		UTIL_TraceLine( pPoint->GetAbsOrigin(), pPoint->GetAbsOrigin() - Vector( 0, 0, 256 ), MASK_SOLID_BRUSHONLY, nullptr, COLLISION_GROUP_NONE, &tr );
+		vecSpot = tr.endpos;
+		angles = QAngle( 0, pPoint->GetAbsAngles()[YAW], 0 );
+		return true;
+	}
 
-		CBaseEntity *pBox = CBaseEntity::Create( "item_luckybox", tr.endpos, QAngle( 0, pPoint->GetAbsAngles()[YAW], 0 ) );
+	bool CLuckyBoxSystem::SpawnBox()
+	{
+		Vector vecSpot;
+		QAngle angles( 0, RandomFloat( 0.0f, 360.0f ), 0 );
+		if ( !FindNavSpot( vecSpot ) && !FindSpawnPointSpot( vecSpot, angles ) )
+			return false;
+
+		CBaseEntity *pBox = CBaseEntity::Create( "item_luckybox", vecSpot, angles );
 		if ( !pBox )
 			return false;
 
