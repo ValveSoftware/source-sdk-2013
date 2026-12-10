@@ -45,6 +45,7 @@ void RegisterUserMessages( void )
 	usermessages->Register( "LogoTimeMsg", 4 );
 	usermessages->Register( "AchievementEvent", -1 );
 	usermessages->Register( "UpdateJalopyRadar", -1 );
+	usermessages->Register( "FPSLeaderboard", -1 );	// Mod: everyone's frame rate (hl2mp_fps_leaderboard.h)
 
 #ifndef _X360
 	// NVNT register haptic user messages
