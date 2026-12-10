@@ -1,7 +1,8 @@
 /**
  * @file item_luckybox.cpp
- * @brief Lucky boxes: crates that appear at random places on the map and give
- * whoever touches them a random item from scripts/luckybox_items.txt.
+ * @brief Lucky boxes: crates that float just above the floor, spinning, at random
+ * places on the map, and give whoever touches them a random item from
+ * scripts/luckybox_items.txt.
  *
  * The server keeps sv_luckybox_count boxes on the map. A box that's picked up
  * comes back somewhere else 30 seconds later. Boxes go anywhere on the
@@ -39,6 +40,10 @@ namespace
 
 	/// How far the pickup area reaches past the crate's own box.
 	constexpr float PICKUP_BLOAT = 24.0f;
+
+	/// Boxes float this high above the floor, spinning at this many degrees a second.
+	constexpr float FLOAT_HEIGHT = 40.0f;
+	constexpr float SPIN_SPEED = 90.0f;
 
 	/// Boxes placed on the nav mesh stay at least this far apart.
 	constexpr float NAV_BOX_SPACING = 512.0f;
@@ -324,7 +329,12 @@ void CLuckyBox::Spawn()
 {
 	Precache();
 	SetModel( BOX_MODEL );
-	SetMoveType( MOVETYPE_NONE );
+
+	// Float above the floor and spin, so it stands out from the map's own crates.
+	SetAbsOrigin( GetAbsOrigin() + Vector( 0, 0, FLOAT_HEIGHT ) );
+	SetMoveType( MOVETYPE_NOCLIP );
+	SetLocalAngularVelocity( QAngle( 0, SPIN_SPEED, 0 ) );
+
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
 	CollisionProp()->UseTriggerBounds( true, PICKUP_BLOAT );
