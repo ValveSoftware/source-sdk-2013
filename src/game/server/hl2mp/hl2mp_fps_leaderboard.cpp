@@ -9,6 +9,7 @@
 
 #include "cbase.h"
 #include "hl2mp_fps_leaderboard.h"
+#include <KeyValues.h>
 
 #include <algorithm>
 #include <array>
@@ -71,11 +72,15 @@ namespace
 	CFPSLeaderboardSystem g_FPSLeaderboardSystem;
 }
 
-CON_COMMAND( fps_report, "Sent by clients once a second with their frame rate, for the FPS leaderboard." )
+bool FPSLeaderboard_HandleKeyValues( CBasePlayer *pPlayer, KeyValues *pKeyValues )
 {
-	CBasePlayer *pPlayer = UTIL_GetCommandClient();
-	if ( !pPlayer || args.ArgC() < 2 )
-		return;
+	if ( !FStrEq( pKeyValues->GetName(), HL2MPFPSLeaderboard::REPORT_COMMAND ) )
+		return false;
 
-	s_Reports[pPlayer->entindex()] = { pPlayer->GetUserID(), std::clamp( atoi( args.Arg( 1 ) ), 0, HL2MPFPSLeaderboard::MAX_FPS ) };
+	if ( pPlayer )
+	{
+		const int iFPS = std::clamp( pKeyValues->GetInt( HL2MPFPSLeaderboard::REPORT_KEY_FPS ), 0, HL2MPFPSLeaderboard::MAX_FPS );
+		s_Reports[pPlayer->entindex()] = { pPlayer->GetUserID(), iFPS };
+	}
+	return true;
 }

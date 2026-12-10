@@ -14,6 +14,7 @@
 #include "hud_macros.h"
 #include "iclientmode.h"
 #include "c_playerresource.h"
+#include <KeyValues.h>
 #include <vgui/ILocalize.h>
 #include <vgui/ISurface.h>
 #include <vgui_controls/Panel.h>
@@ -53,7 +54,10 @@ namespace
 				return;
 
 			const int iFPS = static_cast<int>( m_nFrames / flElapsed + 0.5 );
-			engine->ServerCmd( VarArgs( "%s %d\n", HL2MPFPSLeaderboard::REPORT_COMMAND, iFPS ) );
+			// Sent as KeyValues rather than a console command so players can't type in a fake number.
+			KeyValues *pReport = new KeyValues( HL2MPFPSLeaderboard::REPORT_COMMAND );
+			pReport->SetInt( HL2MPFPSLeaderboard::REPORT_KEY_FPS, iFPS );
+			engine->ServerCmdKeyValues( pReport );
 			m_nFrames = 0;
 			m_flStart = flNow;
 		}

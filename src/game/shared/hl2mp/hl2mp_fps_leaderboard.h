@@ -1,8 +1,8 @@
 /**
  * @file hl2mp_fps_leaderboard.h
  * @brief Shared names for the FPS leaderboard. Each client measures its own
- * frame rate and reports it to the server once a second with the fps_report
- * command; the server sends everyone's numbers to all clients with the
+ * frame rate and reports it to the server once a second as a KeyValues
+ * command, which players can't send from the console; the server sends everyone's numbers to all clients with the
  * FPSLeaderboard user message, and the HUD shows them in the top-right corner.
  *
  * Added for this mod; not part of Valve's Source SDK.
@@ -16,8 +16,9 @@
 
 namespace HL2MPFPSLeaderboard
 {
-	/// Client -> server: "fps_report <fps>".
-	constexpr const char *REPORT_COMMAND = "fps_report";
+	/// Client -> server KeyValues command, holding the frame rate in REPORT_KEY_FPS.
+	constexpr const char *REPORT_COMMAND = "FPSReport";
+	constexpr const char *REPORT_KEY_FPS = "fps";
 
 	/// Server -> clients: byte count, then per player a byte entity index and a short FPS.
 	constexpr const char *MESSAGE = "FPSLeaderboard";
@@ -28,6 +29,14 @@ namespace HL2MPFPSLeaderboard
 	/// Reported numbers are clamped to this.
 	constexpr int MAX_FPS = 9999;
 }
+
+#ifndef CLIENT_DLL
+class CBasePlayer;
+class KeyValues;
+
+/// Stores the player's report if this is an FPS report. Returns false for other commands.
+bool FPSLeaderboard_HandleKeyValues( CBasePlayer *pPlayer, KeyValues *pKeyValues );
+#endif
 
 #ifdef CLIENT_DLL
 /// Screen y just below the leaderboard, or 0 when it isn't showing. The kill feed starts below this.
