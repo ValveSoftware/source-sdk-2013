@@ -28,6 +28,10 @@
 #include "tf_quickplay_shared.h"
 #include "econ_wearable.h"
 
+#ifdef GAME_DLL
+#include "func_achievement.h"
+#endif
+
 static const int s_nMinConnectedPlayersForQuestProgress = 2;
 static const int s_nMaxInputCount = 100;
 static const char *g_skQuestEventsFile = "tf/scripts/items/unencrypted/_quest_events.txt";
@@ -1570,6 +1574,35 @@ private:
 	bool m_bOwnerMustBeProvider;
 };
 REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerConditionRestriction, player_condition, FIELD_PLAYER );
+
+class CTFQuestPlayerInZoneRestriction : public CTFQuestBasePlayerRestriction
+{
+public:
+	virtual bool BInitFromKV( KeyValues *pKVItem, CUtlVector<CUtlString> *pVecErrors /* = NULL */ ) OVERRIDE
+	{
+		if ( !CTFQuestBasePlayerRestriction::BInitFromKV( pKVItem, pVecErrors ) )
+			return false;
+
+		m_nZoneID = pKVItem->GetInt( "zone_id" );
+
+		return true;
+	}
+
+private:
+
+	virtual bool BPlayerCheck( const CTFPlayer* pPlayer, IGameEvent *pEvent ) const OVERRIDE
+	{
+#ifdef GAME_DLL
+		CAchievementZone *pZone = InAchievementZone( const_cast< CTFPlayer* >( pPlayer ) );
+		return pZone && pZone->GetZoneID() == m_nZoneID;
+#else
+		return false;
+#endif
+	}
+
+	int m_nZoneID;
+};
+REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerInZoneRestriction, player_in_zone, FIELD_PLAYER );
 
 //-----------------------------------------------------------------------------
 // Purpose: quest player condition restriction

@@ -11164,6 +11164,19 @@ void CTFPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamageInfo &
 			}
 		}
 
+		CAchievementZone *pKillZone = ( pTFVictim && pTFVictim->GetTeamNumber() != GetTeamNumber() ) ? InAchievementZone( pTFVictim ) : NULL;
+		if ( pKillZone )
+		{
+			IGameEvent *event = gameeventmanager->CreateEvent( "player_killed_achievement_zone" );
+			if ( event )
+			{
+				event->SetInt( "attacker", entindex() );
+				event->SetInt( "victim", pTFVictim->entindex() );
+				event->SetInt( "zone_id", pKillZone->GetZoneID() );
+				gameeventmanager->FireEvent( event );
+			}
+		}
+
 		// Check for CP_Foundry achievements
 		if ( FStrEq( "cp_foundry", STRING( gpGlobals->mapname ) ) )
 		{
@@ -11174,17 +11187,6 @@ void CTFPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamageInfo &
 					if ( info.GetDamageType() & DMG_CRITICAL )
 					{
 						AwardAchievement( ACHIEVEMENT_TF_MAPS_FOUNDRY_KILL_CAPPING_ENEMY );
-					}
-				}
-
-				if ( InAchievementZone( pTFVictim ) )
-				{
-					IGameEvent *event = gameeventmanager->CreateEvent( "player_killed_achievement_zone" );
-					if ( event )
-					{
-						event->SetInt( "attacker", entindex() );
-						event->SetInt( "victim", pTFVictim->entindex() );
-						gameeventmanager->FireEvent( event );
 					}
 				}
 			}
@@ -11206,29 +11208,9 @@ void CTFPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamageInfo &
 					}
 				}
 
-				// was the victim in an achievement zone?
-				CAchievementZone *pZone = InAchievementZone( pTFVictim );
-				if ( pZone )
+				if ( pKillZone && pKillZone->GetZoneID() == 0 && pFlag && pFlag->IsHome() )
 				{
-					int iZoneID = pZone->GetZoneID();
-					if ( iZoneID == 0 )
-					{
-						if ( pFlag && pFlag->IsHome() )
-						{
-							AwardAchievement( ACHIEVEMENT_TF_MAPS_DOOMSDAY_DENY_NEUTRAL_PICKUP );
-						}
-					}
-					else
-					{
-						IGameEvent *event = gameeventmanager->CreateEvent( "player_killed_achievement_zone" );
-						if ( event )
-						{
-							event->SetInt( "attacker", entindex() );
-							event->SetInt( "victim", pTFVictim->entindex() );
-							event->SetInt( "zone_id", iZoneID );
-							gameeventmanager->FireEvent( event );
-						}
-					}
+					AwardAchievement( ACHIEVEMENT_TF_MAPS_DOOMSDAY_DENY_NEUTRAL_PICKUP );
 				}
 
 				// check the flag carrier to see if the victim has recently damaged them
@@ -11242,24 +11224,6 @@ void CTFPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamageInfo &
 						{
 							AwardAchievement( ACHIEVEMENT_TF_MAPS_DOOMSDAY_DEFEND_CARRIER );
 						}
-					}
-				}
-			}
-		}
-
-		// Check for CP_Snakewater achievement
-		if ( FStrEq( "cp_snakewater_final1", STRING( gpGlobals->mapname ) ) )
-		{
-			if ( pTFVictim && ( pTFVictim->GetTeamNumber() != GetTeamNumber() ) )
-			{
-				if ( InAchievementZone( pTFVictim ) )
-				{
-					IGameEvent *event = gameeventmanager->CreateEvent( "player_killed_achievement_zone" );
-					if ( event )
-					{
-						event->SetInt( "attacker", entindex() );
-						event->SetInt( "victim", pTFVictim->entindex() );
-						gameeventmanager->FireEvent( event );
 					}
 				}
 			}
