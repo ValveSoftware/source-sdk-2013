@@ -29,7 +29,10 @@ namespace
 		bool bFrozen = false;
 		float flBotReleaseTime = 0.0f; ///< Bots can't play, so the server unfreezes them at this time.
 		const char *pszPenaltyLabel = nullptr; ///< See RhythmMinigameOptions.
+		int iTeam = TEAM_UNASSIGNED;           ///< Charged if the player disconnects first.
 	};
+
+	constexpr int FULL_SCORE = 100;
 
 	CUtlVector<ActiveMinigame> s_activeMinigames;
 
@@ -82,7 +85,8 @@ void StartRhythmMinigame( CBasePlayer *pPlayer, const char *pszSong, const char 
 	game.song = pszSong[0] ? pszSong : "(random)";
 	game.difficulty = pszDifficulty;
 	game.bFrozen = options.bFreeze;
-	game.pszPenaltyLabel = options.pszPenaltyLabel;
+	game.pszPenaltyLabel = bBot ? nullptr : options.pszPenaltyLabel;	// bots never play, so never score
+	game.iTeam = pPlayer->GetTeamNumber();
 	game.flBotReleaseTime = bBot ? gpGlobals->curtime + options.flDuration : 0.0f;
 
 	if ( options.bFreeze )
@@ -119,7 +123,10 @@ namespace
 
 				if ( !pPlayer )
 				{
-					s_activeMinigames.FastRemove( i ); // disconnected
+					// Disconnected: leaving early costs the full penalty.
+					if ( game.pszPenaltyLabel )
+						HL2MPRules()->AddTeamPoints( game.iTeam, -FULL_SCORE, game.pszPenaltyLabel );
+					s_activeMinigames.FastRemove( i );
 				}
 				else if ( game.flBotReleaseTime > 0.0f && gpGlobals->curtime >= game.flBotReleaseTime )
 				{
@@ -170,13 +177,13 @@ CON_COMMAND( rhythm_score, "Sent by the client when the rhythm minigame ends." )
 		atof( args.Arg( 1 ) ), atoi( args.Arg( 2 ) ), atoi( args.Arg( 3 ) ), atoi( args.Arg( 4 ) ), atoi( args.Arg( 5 ) ),
 		atoi( args.Arg( 6 ) ), atoi( args.Arg( 6 ) ) + atoi( args.Arg( 7 ) ), atoi( args.Arg( 8 ) ) );
 
-	// The team pays for the part of the song the player missed.
+	// The team pays for the part of the song the player missed, and gains for extra credit.
 	if ( game.pszPenaltyLabel )
 	{
-		const float flPercent = std::clamp( static_cast<float>( atof( args.Arg( 1 ) ) ), 0.0f, 100.0f );
-		const int iPenalty = static_cast<int>( std::lround( 100.0f - flPercent ) );
-		if ( iPenalty > 0 )
-			HL2MPRules()->AddTeamPoints( pPlayer->GetTeamNumber(), -iPenalty, game.pszPenaltyLabel );
+		const float flPercent = std::max( static_cast<float>( atof( args.Arg( 1 ) ) ), 0.0f );
+		const int iPoints = static_cast<int>( std::lround( flPercent ) ) - FULL_SCORE;
+		if ( iPoints != 0 )
+			HL2MPRules()->AddTeamPoints( pPlayer->GetTeamNumber(), iPoints, game.pszPenaltyLabel );
 	}
 }
 

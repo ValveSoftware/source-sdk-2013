@@ -336,7 +336,7 @@ void CFlashMobGrenade::AffectPlayer( CBasePlayer *pPlayer, float flStrength )
 	options.bLocked = true;
 	options.bFlashIn = true;
 	options.bFreeze = rhythm_flashmob_freeze.GetBool();
-	options.pszPenaltyLabel = "FLASH MOB";	// team loses (100 - score%) points when it ends
+	options.pszPenaltyLabel = "FLASH MOB";	// team gets (score% - 100) points when it ends
 	StartRhythmMinigame( pPlayer, "", FLASH_MOB_DIFFICULTY, options );
 }
 
