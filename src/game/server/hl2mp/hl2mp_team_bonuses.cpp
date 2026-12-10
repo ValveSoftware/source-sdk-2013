@@ -3,9 +3,9 @@
  * @brief Points given every second of a round:
  *  - +2 to the team of the human player with the highest FPS,
  *  - +3 to the team of the human player with the lowest FPS,
- *  - +1 per frame each human player is below 60 FPS, to their team,
- *  - "hysteria": -1 per team member in psychosis.
- * Bots report no FPS, so only humans count for the FPS points. A tie between
+ *  - +1 per frame each human player is below 60 FPS (at most 10 each), to their team,
+ *  - "hysteria": -1 per human team member in psychosis.
+ * Bots don't count: they report no FPS and don't actually hallucinate. A tie between
  * players on different teams for highest (or lowest) gives nobody those points.
  * Psychosis wears off when the round ends. Hysteria pops up under the team's
  * score; the FPS points show under the FPS leaderboard instead.
@@ -106,6 +106,9 @@ namespace
 				if ( iTeam != TEAM_RED && iTeam != TEAM_BLUE )
 					continue;
 
+				if ( pPlayer->IsFakeClient() )
+					continue;
+
 				if ( Psychosis_IsAffected( pPlayer ) )
 					++inPsychosis[iTeam];
 
@@ -115,7 +118,7 @@ namespace
 
 				fastest.Consider( iFPS, iTeam, true );
 				slowest.Consider( iFPS, iTeam, false );
-				fpsPoints[iTeam] += std::max( 0, HL2MPPoints::LOW_FPS_THRESHOLD - iFPS );
+				fpsPoints[iTeam] += std::clamp( HL2MPPoints::LOW_FPS_THRESHOLD - iFPS, 0, HL2MPPoints::LOW_FPS_MAX );
 			}
 
 			if ( fastest.Winner() != TEAM_UNASSIGNED )
