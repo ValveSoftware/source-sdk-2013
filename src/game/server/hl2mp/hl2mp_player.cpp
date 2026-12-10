@@ -476,6 +476,14 @@ void CHL2MP_Player::SetPlayerTeamModel( void )
 	SetupPlayerSoundsByModel( szModelName );
 
 	m_flNextModelChangeTime = gpGlobals->curtime + MODEL_CHANGE_INTERVAL;
+
+	// Mod: tint the model in the team's color.
+	if ( GetTeamNumber() == TEAM_RED )
+		SetRenderColor( 255, 70, 70 );
+	else if ( GetTeamNumber() == TEAM_BLUE )
+		SetRenderColor( 70, 110, 255 );
+	else
+		SetRenderColor( 255, 255, 255 );
 }
 
 void CHL2MP_Player::SetPlayerModel( void )
@@ -1341,19 +1349,7 @@ void CHL2MP_Player::Event_Killed( const CTakeDamageInfo &info )
 		}
 	}
 
-	CBaseEntity *pAttacker = info.GetAttacker();
-
-	if ( pAttacker )
-	{
-		int iScoreToAdd = 1;
-
-		if ( pAttacker == this )
-		{
-			iScoreToAdd = -1;
-		}
-
-		GetGlobalTeam( pAttacker->GetTeamNumber() )->AddScore( iScoreToAdd );
-	}
+	// Mod: team points for kills are given in CHL2MPRules::PlayerKilled.
 
 	FlashlightTurnOff();
 
