@@ -9,6 +9,7 @@ WeaponData
 	"anim_prefix"		"gauss"
 	"bucket"			"0"
 	"bucket_position"	"2"
+	"max_player_speed"	"275"	// Mod: run speed with this weapon out (CS:S style)
 	"clip_size"			"0"
 	"clip2_size"		"0"
 	"primary_ammo"		"None"

@@ -9,6 +9,7 @@ WeaponData
 	"anim_prefix"			"shotgun"
 	"bucket"				"3"
 	"bucket_position"		"0"
+	"max_player_speed"	"242"	// Mod: run speed with this weapon out (CS:S style)
 
 	"clip_size"				"6"
 	"primary_ammo"			"Buckshot"

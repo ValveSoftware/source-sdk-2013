@@ -8,6 +8,7 @@
 #include <KeyValues.h>
 #include "hl2mp_weapon_parse.h"
 #include "ammodef.h"
+#include "hl2mp_movement.h"
 
 FileWeaponInfo_t* CreateWeaponInfo()
 {
@@ -19,6 +20,7 @@ FileWeaponInfo_t* CreateWeaponInfo()
 CHL2MPSWeaponInfo::CHL2MPSWeaponInfo()
 {
 	m_iPlayerDamage = 0;
+	m_flMaxPlayerSpeed = HL2MPMovement::DEFAULT_RUN_SPEED;
 }
 
 
@@ -27,6 +29,7 @@ void CHL2MPSWeaponInfo::Parse( KeyValues *pKeyValuesData, const char *szWeaponNa
 	BaseClass::Parse( pKeyValuesData, szWeaponName );
 
 	m_iPlayerDamage = pKeyValuesData->GetInt( "damage", 0 );
+	m_flMaxPlayerSpeed = pKeyValuesData->GetFloat( "max_player_speed", HL2MPMovement::DEFAULT_RUN_SPEED ); // Mod
 }
 
 

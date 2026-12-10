@@ -14,6 +14,10 @@
 #include "BaseAnimatingOverlay.h"
 #include "tier0/vprof.h"
 
+#ifdef HL2MP
+#include "hl2mp_player.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -79,6 +83,7 @@ public:
 		m_flSimulationTime = -1;
 		m_masterSequence = 0;
 		m_masterCycle = 0;
+		m_flLean = 0;
 
 		for( int i=0; i<MAXSTUDIOPOSEPARAM; i++ )
 		{
@@ -100,6 +105,7 @@ public:
 		}
 		m_masterSequence = src.m_masterSequence;
 		m_masterCycle = src.m_masterCycle;
+		m_flLean = src.m_flLean;
 
 		for( int i=0; i<MAXSTUDIOPOSEPARAM; i++ )
 		{
@@ -124,6 +130,9 @@ public:
 	float					m_masterCycle;
 
 	float					m_flPoseParameters[MAXSTUDIOPOSEPARAM];
+
+	float					m_flLean;	// Mod: HL2MP lean, which tilts the hitboxes
+
 };
 
 
@@ -335,6 +344,10 @@ void CLagCompensationManager::FrameUpdatePostEntityThink()
 		{
 			record.m_flPoseParameters[i] = pPlayer->GetPoseParameter(i);
 		}
+
+#ifdef HL2MP
+		record.m_flLean = ToHL2MPPlayer( pPlayer )->GetLeanAmount();
+#endif
 	}
 
 	//Clear the current player.
@@ -645,6 +658,13 @@ void CLagCompensationManager::BacktrackPlayer( CBasePlayer *pPlayer, float flTar
 	restore->m_masterSequence = pPlayer->GetSequence();
 	restore->m_masterCycle = pPlayer->GetCycle();
 
+#ifdef HL2MP
+	// Mod: rewind the lean along with the animation.
+	CHL2MP_Player *pHL2MPPlayer = ToHL2MPPlayer( pPlayer );
+	restore->m_flLean = pHL2MPPlayer->GetLeanAmount();
+	pHL2MPPlayer->SetLeanAmount( ( prevRecord && frac > 0.0f ) ? Lerp( frac, record->m_flLean, prevRecord->m_flLean ) : record->m_flLean );
+#endif
+
 	bool interpolationAllowed = false;
 	if( prevRecord && (record->m_masterSequence == prevRecord->m_masterSequence) )
 	{
@@ -861,6 +881,10 @@ void CLagCompensationManager::FinishLagCompensation( CBasePlayer *player )
 			{
 				pPlayer->SetPoseParameter( i, restore->m_flPoseParameters[i] );
 			}
+
+#ifdef HL2MP
+			ToHL2MPPlayer( pPlayer )->SetLeanAmount( restore->m_flLean );	// Mod
+#endif
 		}
 
 		if ( restoreSimulationTime )

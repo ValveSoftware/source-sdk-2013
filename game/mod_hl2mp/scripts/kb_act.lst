@@ -8,6 +8,8 @@
 "+speed"             	"#Valve_Sprint"
 "+jump"					"#Valve_Jump"
 "+duck"					"#Valve_Duck"
+"+leanleft"				"Lean left"
+"+leanright"				"Lean right"
 "blank"			"=========================="
 "blank"			"#Valve_Combat_Title"
 "blank"			"=========================="

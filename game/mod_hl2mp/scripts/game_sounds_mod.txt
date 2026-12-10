@@ -11,3 +11,47 @@
 
 	"wave"			"weapons/antbomb/toss.wav"
 }
+
+// Placeholder: the frag's explosion until there's a real flashbang sound.
+"FlashbangGrenade.Detonate"
+{
+	"channel"		"CHAN_WEAPON"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_140dB"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"^weapons/explode3.wav"
+}
+
+// Placeholder: the frag's explosion until there's a real flash mob sound.
+"FlashMobGrenade.Detonate"
+{
+	"channel"		"CHAN_WEAPON"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_140dB"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"^weapons/explode3.wav"
+}
+
+// Placeholder: the frag's explosion until there's a real psychosis grenade sound.
+"PsychosisGrenade.Detonate"
+{
+	"channel"		"CHAN_WEAPON"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_140dB"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"^weapons/explode3.wav"
+}
+
+// Placeholder: HL2's body scrape loop while sliding. Stopped when the slide ends.
+"Player.Slide"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"0.7"
+	"soundlevel"	"SNDLVL_75dB"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"physics/body/body_medium_scrape_smooth_loop1.wav"
+}

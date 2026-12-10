@@ -27,6 +27,7 @@
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 
 #include "ilagcompensationmanager.h"
+#include "hl2mp_movement.h"
 
 int g_iLastCitizenModel = 0;
 int g_iLastCombineModel = 0;
@@ -95,6 +96,10 @@ IMPLEMENT_SERVERCLASS_ST(CHL2MP_Player, DT_HL2MP_Player)
 	SendPropEHandle( SENDINFO( m_hRagdoll ) ),
 	SendPropInt( SENDINFO( m_iSpawnInterpCounter), 4 ),
 	SendPropInt( SENDINFO( m_iPlayerSoundType), 3 ),
+
+	// Mod: leaning and sliding. Full precision so the client's prediction matches exactly.
+	SendPropFloat( SENDINFO( m_flLeanAmount ), 0, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_bSliding ) ),
 	
 	SendPropExclude( "DT_BaseAnimating", "m_flPoseParameter" ),
 	SendPropExclude( "DT_BaseFlex", "m_viewtarget" ),
@@ -339,6 +344,11 @@ void CHL2MP_Player::Spawn(void)
 {
 	m_flNextModelChangeTime = 0.0f;
 	m_flNextTeamChangeTime = 0.0f;
+
+	// Mod: stand upright and stop any slide.
+	m_flLeanAmount = 0.0f;
+	m_bSliding = false;
+	StopSound( HL2MPMovement::SLIDE_SOUND );
 
 	PickDefaultSpawnTeam();
 
@@ -1311,6 +1321,10 @@ void CHL2MP_Player::DetonateTripmines( void )
 
 void CHL2MP_Player::Event_Killed( const CTakeDamageInfo &info )
 {
+	// Mod: stop the slide sound, which loops.
+	m_bSliding = false;
+	StopSound( HL2MPMovement::SLIDE_SOUND );
+
 	//update damage info with our accumulated physics force
 	CTakeDamageInfo subinfo = info;
 	subinfo.SetDamageForce( m_vecTotalBulletForce );
@@ -1775,4 +1789,42 @@ bool CHL2MP_Player::IsThreatFiringAtMe( CBaseEntity* threat ) const
 	}
 
 	return false;
+}
+
+//-----------------------------------------------------------------------------
+// Mod: CS:S-style movement. Speed comes from the active weapon, Shift walks, no sprint.
+//-----------------------------------------------------------------------------
+void CHL2MP_Player::HandleSpeedChanges( CMoveData *mv )
+{
+	HL2MPMovement::HandleSpeedChanges( this, mv );
+}
+
+//-----------------------------------------------------------------------------
+// Mod: movement no longer uses aux power; this only runs the flashlight and breather.
+//-----------------------------------------------------------------------------
+void CHL2MP_Player::ReduceTimers( CMoveData *mv )
+{
+	SuitPower_Update();
+}
+
+//-----------------------------------------------------------------------------
+// Mod: lean tilts the whole body on its feet, so tilt the bones (and with them the hitboxes).
+//-----------------------------------------------------------------------------
+void CHL2MP_Player::SetupBones( matrix3x4_t *pBoneToWorld, int boneMask )
+{
+	BaseClass::SetupBones( pBoneToWorld, boneMask );
+
+	CStudioHdr *pStudioHdr = GetModelPtr();
+	if ( m_flLeanAmount == 0.0f || !pStudioHdr )
+		return;
+
+	const matrix3x4_t tilt = HL2MPMovement::LeanTransform( GetAbsOrigin(), GetAbsAngles()[YAW], GetLeanAngle() );
+	for ( int i = 0; i < pStudioHdr->numbones(); ++i )
+	{
+		if ( !( pStudioHdr->boneFlags( i ) & boneMask ) )
+			continue;
+
+		const matrix3x4_t bone = pBoneToWorld[i];
+		ConcatTransforms( tilt, bone, pBoneToWorld[i] );
+	}
 }

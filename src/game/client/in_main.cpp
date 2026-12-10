@@ -47,6 +47,10 @@ extern ConVar cam_idealyaw;
 // Need this for steam controller
 #include "clientsteamcontext.h"
 
+#ifdef HL2MP
+#include "hl2mp/c_hl2mp_lean_input.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -1480,6 +1484,11 @@ int CInput::GetButtonBits( int bResetState )
 	{
 		bits |= IN_DUCK;
 	}
+
+#ifdef HL2MP
+	// Mod: lean keys (client/hl2mp/c_hl2mp_lean_input.cpp).
+	bits |= HL2MPLeanInput::GetButtonBits();
+#endif
 
 	// Cancel is a special flag
 	if (in_cancel)

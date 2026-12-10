@@ -7,6 +7,7 @@ WeaponData
 	"anim_prefix"			"Grenade"
 	"bucket"				"4"
 	"bucket_position"		"0"
+	"max_player_speed"	"275"	// Mod: run speed with this weapon out (CS:S style)
 
 	"clip_size"				"-1"
 	"clip2_size"			"-1"

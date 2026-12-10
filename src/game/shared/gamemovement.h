@@ -96,7 +96,7 @@ protected:
 	void			WaterJump( void );
 
 	// Handles both ground friction and water friction
-	void			Friction( void );
+	virtual void	Friction( void );	// Mod: virtual so HL2MP sliding can replace it
 
 	virtual void	AirAccelerate( Vector& wishdir, float wishspeed, float accel );
 
