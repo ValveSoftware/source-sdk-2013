@@ -85,6 +85,8 @@ public:
 	float GetLeanAngle() const;
 	bool IsSliding() const { return m_bSliding; }
 	void SetSliding( bool bSliding ) { m_bSliding = bSliding; }
+	float GetSlideTiltAngle() const;
+	void UpdateSlideTilt();
 	Vector EyePosition() override;
 	void SetupBones( matrix3x4_t *pBoneToWorld, int boneMask ) override;
 	virtual void Weapon_Drop( CBaseCombatWeapon *pWeapon, const Vector *pvecTarget = NULL, const Vector *pVelocity = NULL );
@@ -169,6 +171,7 @@ private:
 
 	CNetworkVar( float, m_flLeanAmount );	// Mod
 	CNetworkVar( bool, m_bSliding );		// Mod
+	float m_flSlideTilt = 0.0f;				// Mod: 0 = upright, 1 = fully leaned back into a slide.
 
 	float m_flNextModelChangeTime;
 	float m_flNextTeamChangeTime;

@@ -54,11 +54,11 @@ void HandleSpeedChanges( CBasePlayer *pPlayer, CMoveData *mv )
 	mv->m_flMaxSpeed = sv_maxspeed.GetFloat();
 }
 
-matrix3x4_t LeanTransform( const Vector &origin, float flYaw, float flLeanAngle )
+matrix3x4_t LeanTransform( const Vector &origin, float flYaw, float flLeanAngle, float flTiltBack )
 {
 	matrix3x4_t upright, tilted, fromUpright, rotation;
 	AngleMatrix( QAngle( 0.0f, flYaw, 0.0f ), upright );
-	AngleMatrix( QAngle( 0.0f, flYaw, flLeanAngle ), tilted );
+	AngleMatrix( QAngle( -flTiltBack, flYaw, flLeanAngle ), tilted );
 	MatrixInvert( upright, fromUpright );
 	ConcatTransforms( tilted, fromUpright, rotation );
 

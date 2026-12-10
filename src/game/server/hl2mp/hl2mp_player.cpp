@@ -635,6 +635,7 @@ void CHL2MP_Player::PostThink( void )
 	}
 
 	m_PlayerAnimState.Update();
+	UpdateSlideTilt();	// Mod
 
 	// Store the eye angles pitch so the client can compute its animation state correctly.
 	m_angEyeAngles = EyeAngles();
@@ -827,9 +828,10 @@ void CHL2MP_Player::SetAnimation( PLAYER_ANIM playerAnim )
 		*/
 		else
 		{
-			if ( GetFlags() & FL_DUCKING )
+			// Mod: sliding uses the still crouch pose (leaned back in SetupBones), not crouch-walking.
+			if ( ( GetFlags() & FL_DUCKING ) || IsSliding() )
 			{
-				if ( speed > 0 )
+				if ( speed > 0 && !IsSliding() )
 				{
 					idealActivity = ACT_HL2MP_WALK_CROUCH;
 				}
@@ -1812,17 +1814,17 @@ void CHL2MP_Player::ReduceTimers( CMoveData *mv )
 }
 
 //-----------------------------------------------------------------------------
-// Mod: lean tilts the whole body on its feet, so tilt the bones (and with them the hitboxes).
+// Mod: lean and slide tilt the whole body on its feet, so tilt the bones (and with them the hitboxes).
 //-----------------------------------------------------------------------------
 void CHL2MP_Player::SetupBones( matrix3x4_t *pBoneToWorld, int boneMask )
 {
 	BaseClass::SetupBones( pBoneToWorld, boneMask );
 
 	CStudioHdr *pStudioHdr = GetModelPtr();
-	if ( m_flLeanAmount == 0.0f || !pStudioHdr )
+	if ( ( m_flLeanAmount == 0.0f && m_flSlideTilt == 0.0f ) || !pStudioHdr )
 		return;
 
-	const matrix3x4_t tilt = HL2MPMovement::LeanTransform( GetAbsOrigin(), GetAbsAngles()[YAW], GetLeanAngle() );
+	const matrix3x4_t tilt = HL2MPMovement::LeanTransform( GetAbsOrigin(), GetAbsAngles()[YAW], GetLeanAngle(), GetSlideTiltAngle() );
 	for ( int i = 0; i < pStudioHdr->numbones(); ++i )
 	{
 		if ( !( pStudioHdr->boneFlags( i ) & boneMask ) )

@@ -61,11 +61,18 @@ namespace HL2MPMovement
 	/// Camera roll in degrees when sliding straight sideways; it tilts toward the slide and is level when sliding straight ahead.
 	constexpr float SLIDE_CAMERA_ROLL = 4.0f;
 
+	/// Degrees the body leans back while sliding, pivoting on its feet, for a feet-first slide.
+	constexpr float SLIDE_BODY_TILT = 30.0f;
+
+	/// Seconds for the body to lean back into (and come up out of) a slide.
+	constexpr float SLIDE_BODY_TILT_TIME = 0.15f;
+
 	/// Sound played while sliding.
 	constexpr const char *SLIDE_SOUND = "Player.Slide";
 
-	/// Transform that tilts a body standing at origin, facing flYaw, by flLeanAngle degrees (positive leans right).
-	matrix3x4_t LeanTransform( const Vector &origin, float flYaw, float flLeanAngle );
+	/// Transform that tilts a body standing at origin, facing flYaw, by flLeanAngle degrees (positive leans right)
+	/// and flTiltBack degrees backward, pivoting on its feet.
+	matrix3x4_t LeanTransform( const Vector &origin, float flYaw, float flLeanAngle, float flTiltBack = 0.0f );
 
 	/// How far the eyes move when leaning.
 	Vector LeanEyeOffset( const Vector &viewOffset, float flYaw, float flLeanAngle );

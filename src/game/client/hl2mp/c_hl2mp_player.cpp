@@ -287,6 +287,8 @@ void C_HL2MP_Player::UpdateLookAt( void )
 
 void C_HL2MP_Player::ClientThink( void )
 {
+	UpdateSlideTilt();	// Mod
+
 	bool bFoundViewTarget = false;
 	
 	Vector vForward;
@@ -686,8 +688,9 @@ const QAngle& C_HL2MP_Player::GetRenderAngles()
 	}
 	else
 	{
-		// Mod: lean rolls the body on its feet.
+		// Mod: lean rolls the body on its feet, and a slide leans it back.
 		m_angLeanRender = m_PlayerAnimState.GetRenderAngles();
+		m_angLeanRender[PITCH] = -GetSlideTiltAngle();
 		m_angLeanRender[ROLL] = GetLeanAngle();
 		return m_angLeanRender;
 	}

@@ -61,6 +61,20 @@ float CHL2MP_Player::GetLeanAngle() const
 	return m_flLeanAmount * HL2MPMovement::LEAN_ANGLE;
 }
 
+// Mod: how far the body leans back while sliding, in degrees.
+float CHL2MP_Player::GetSlideTiltAngle() const
+{
+	return m_flSlideTilt * HL2MPMovement::SLIDE_BODY_TILT;
+}
+
+// Mod: eases the body back into a slide and up out of it. Runs once per tick on the
+// server and once per frame on the client, so both sides tilt the same way.
+void CHL2MP_Player::UpdateSlideTilt()
+{
+	const float flTarget = IsSliding() && IsAlive() ? 1.0f : 0.0f;
+	m_flSlideTilt = Approach( flTarget, m_flSlideTilt, gpGlobals->frametime / HL2MPMovement::SLIDE_BODY_TILT_TIME );
+}
+
 // Mod: the eyes move with the lean, so you see and shoot from where your head is.
 Vector CHL2MP_Player::EyePosition()
 {
