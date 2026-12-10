@@ -163,7 +163,9 @@ public:
 	int GetRoundWins( int iTeam ) const;
 	int GetRoundWinner() const { return m_iRoundWinner; }	///< Winner of the last round (or match); TEAM_UNASSIGNED for a draw.
 #ifndef CLIENT_DLL
-	void AddTeamPoints( int iTeam, int iPoints );	///< Ignored outside of a round. Reaching the score limit wins the round.
+	/// Ignored outside of a round. Reaching the score limit wins the round. A label shows in a popup
+	/// under the team's score; without one the score just changes.
+	void AddTeamPoints( int iTeam, int iPoints, const char *pszLabel = nullptr );
 #endif
 	void	CheckAllPlayersReady( void );
 

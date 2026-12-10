@@ -46,12 +46,15 @@ void RegisterUserMessages( void )
 	usermessages->Register( "AchievementEvent", -1 );
 	usermessages->Register( "UpdateJalopyRadar", -1 );
 	usermessages->Register( "FPSLeaderboard", -1 );	// Mod: everyone's frame rate (hl2mp_fps_leaderboard.h)
+	usermessages->Register( "FPSPoints", 4 );		// Mod: each team's FPS points this second
 
 	// Mod: starts the rhythm minigame on a client (song name, difficulty).
 	usermessages->Register( "RhythmStart", -1 );
 
 	// Mod: tells a client it saw a psychosis grenade go off. No payload.
 	usermessages->Register( "Psychosis", 0 );
+	usermessages->Register( "PsychosisCure", 0 );	// Mod: psychosis wears off at round end
+	usermessages->Register( "TeamPoints", -1 );		// Mod: a team's score changed (popup), see hl2mp_rounds.h
 
 #ifndef _X360
 	// NVNT register haptic user messages

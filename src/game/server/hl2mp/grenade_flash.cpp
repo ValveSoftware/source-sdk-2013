@@ -15,6 +15,9 @@
 #include "rhythm_minigame.h"
 #include "shake.h"
 
+#include <algorithm>
+#include <array>
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -358,6 +361,44 @@ void CPsychosisGrenade::Precache()
 	BaseClass::Precache();
 }
 
+namespace
+{
+	/// User ID of the player in each slot who is in psychosis, or -1. The user ID tells a
+	/// new player in the same slot from the one who was hit.
+	std::array<int, MAX_PLAYERS + 1> s_PsychosisUserIDs = []
+	{
+		std::array<int, MAX_PLAYERS + 1> ids;
+		ids.fill( -1 );
+		return ids;
+	}();
+
+	/// Clients drop psychosis on a map change, so the server forgets it too.
+	class CPsychosisTracker : public CAutoGameSystem
+	{
+	public:
+		CPsychosisTracker() : CAutoGameSystem( "CPsychosisTracker" ) {}
+		void LevelInitPreEntity() override { s_PsychosisUserIDs.fill( -1 ); }
+	};
+	CPsychosisTracker g_PsychosisTracker;
+}
+
+bool Psychosis_IsAffected( CBasePlayer *pPlayer )
+{
+	return s_PsychosisUserIDs[pPlayer->entindex()] == pPlayer->GetUserID();
+}
+
+void Psychosis_CureAll()
+{
+	if ( std::all_of( s_PsychosisUserIDs.begin(), s_PsychosisUserIDs.end(), []( int id ) { return id == -1; } ) )
+		return;
+
+	s_PsychosisUserIDs.fill( -1 );
+
+	CReliableBroadcastRecipientFilter filter;
+	UserMessageBegin( filter, HL2MPPsychosis::CURE_MESSAGE );
+	MessageEnd();
+}
+
 void CPsychosisGrenade::AffectPlayer( CBasePlayer *pPlayer, float flStrength )
 {
 	// A brief green flash, stronger the better they saw it, so they know it got them.
@@ -365,6 +406,8 @@ void CPsychosisGrenade::AffectPlayer( CBasePlayer *pPlayer, float flStrength )
 	UTIL_ScreenFade( pPlayer, green, PSYCHOSIS_FLASH_FADE_TIME, PSYCHOSIS_FLASH_HOLD_TIME, FFADE_IN | FFADE_PURGE );
 
 	// Anyone who sees it at all is affected. The client handles the rest.
+	s_PsychosisUserIDs[pPlayer->entindex()] = pPlayer->GetUserID();
+
 	CSingleUserRecipientFilter filter( pPlayer );
 	filter.MakeReliable();
 	UserMessageBegin( filter, HL2MPPsychosis::MESSAGE );

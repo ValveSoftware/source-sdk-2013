@@ -26,6 +26,10 @@ namespace HL2MPFPSLeaderboard
 	/// Seconds between reports, and between leaderboard updates.
 	constexpr float UPDATE_INTERVAL = 1.0f;
 
+	/// Server -> clients each second of a round: short Red's FPS points, short Blue's
+	/// (hl2mp_team_bonuses.cpp). Shown under the leaderboard instead of as popups.
+	constexpr const char *POINTS_MESSAGE = "FPSPoints";
+
 	/// Reported numbers are clamped to this.
 	constexpr int MAX_FPS = 9999;
 }
@@ -36,6 +40,9 @@ class KeyValues;
 
 /// Stores the player's report if this is an FPS report. Returns false for other commands.
 bool FPSLeaderboard_HandleKeyValues( CBasePlayer *pPlayer, KeyValues *pKeyValues );
+
+/// The player's last reported frame rate, or -1 if they haven't reported one (e.g. bots).
+int FPSLeaderboard_GetFPS( CBasePlayer *pPlayer );
 #endif
 
 #ifdef CLIENT_DLL

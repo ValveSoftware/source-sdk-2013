@@ -98,6 +98,7 @@ namespace
 	};
 
 	void __MsgFunc_Psychosis( bf_read &msg );
+	void __MsgFunc_PsychosisCure( bf_read &msg );
 
 	Vector PointAround( const Vector &vecCenter, float flYaw, float flDistance )
 	{
@@ -120,14 +121,13 @@ namespace
 		bool Init() override
 		{
 			HOOK_MESSAGE( Psychosis );
+			HOOK_MESSAGE( PsychosisCure );
 			return true;
 		}
 
 		void LevelShutdownPreEntity() override
 		{
-			RemoveAll();
-			m_Sounds.clear();
-			m_bActive = false;
+			Stop();
 		}
 
 		void Shutdown() override
@@ -145,6 +145,14 @@ namespace
 			m_bActive = true;
 			m_flNextSpawn = gpGlobals->curtime + RandomFloat( FIRST_DELAY_MIN, FIRST_DELAY_MAX );
 			m_flNextSound = gpGlobals->curtime + RandomFloat( SOUND_FIRST_DELAY_MIN, SOUND_FIRST_DELAY_MAX );
+		}
+
+		/// Ends the hallucinations (map change, or the round ending).
+		void Stop()
+		{
+			RemoveAll();
+			m_Sounds.clear();
+			m_bActive = false;
 		}
 
 	private:
@@ -191,6 +199,11 @@ namespace
 	void __MsgFunc_Psychosis( bf_read &msg )
 	{
 		g_PsychosisSystem.Start();
+	}
+
+	void __MsgFunc_PsychosisCure( bf_read &msg )
+	{
+		g_PsychosisSystem.Stop();
 	}
 
 	//-------------------------------------------------------------------------
