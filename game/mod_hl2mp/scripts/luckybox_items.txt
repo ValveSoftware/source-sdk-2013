@@ -1,0 +1,16 @@
+// Items a lucky box can give (item_luckybox, see sv_luckybox_count).
+// Added for this mod; not part of Valve's Source SDK.
+//
+// One "item" line per weapon classname. Each pickup gives a random item the
+// player doesn't have yet. Names that don't exist in the current build are
+// skipped. Changes take effect on the next map load.
+
+"LuckyBox"
+{
+	"item"	"weapon_ak47"
+	"item"	"weapon_ant_bomb"
+	"item"	"weapon_flashbang"
+	"item"	"weapon_flashmob"
+	"item"	"weapon_psychosis"
+	"item"	"weapon_knife"
+}
