@@ -19,7 +19,9 @@ struct RhythmMinigameOptions
 	bool bLocked = false;     ///< The player can't quit with Escape, and the score screen closes by itself.
 	bool bFlashIn = false;    ///< The screen flashes white and fades into the minigame.
 	bool bFreeze = true;      ///< Freeze the player and block game input. Otherwise they can still move and look around.
-	const char *pszPenaltyLabel = nullptr;  ///< If set, the player's team loses (100 - score%) points when it ends, with this popup label.
+	/// If set, the player's team gets (score% - 100) points when it ends (so usually a loss), with
+	/// this popup label. Disconnecting before the end costs the full 100.
+	const char *pszPenaltyLabel = nullptr;
 };
 
 /**
