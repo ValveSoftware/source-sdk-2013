@@ -32,6 +32,10 @@ public:
 
 	virtual void	Init();
 	virtual int		GetDeathMessageStartHeight( void );
+
+	// Mod: the rhythm minigame takes over keyboard and mouse while it's up.
+	virtual int		KeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
+	virtual void	OverrideMouseInput( float *x, float *y );
 };
 
 extern IClientMode *GetClientModeNormal();

@@ -46,6 +46,9 @@ void RegisterUserMessages( void )
 	usermessages->Register( "AchievementEvent", -1 );
 	usermessages->Register( "UpdateJalopyRadar", -1 );
 
+	// Mod: starts the rhythm minigame on a client (song name, difficulty).
+	usermessages->Register( "RhythmStart", -1 );
+
 #ifndef _X360
 	// NVNT register haptic user messages
 	RegisterHapticMessages();

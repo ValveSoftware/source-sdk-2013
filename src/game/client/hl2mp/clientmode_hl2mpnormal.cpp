@@ -18,6 +18,7 @@
 #include "hl2mpclientscoreboard.h"
 #include "hl2mptextwindow.h"
 #include "ienginevgui.h"
+#include "c_rhythm_minigame.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -125,4 +126,28 @@ void ClientModeHL2MPNormal::Init()
 }
 
 
+//-----------------------------------------------------------------------------
+// Mod: while the rhythm minigame is up, it gets every key and game binds don't run.
+//-----------------------------------------------------------------------------
+int ClientModeHL2MPNormal::KeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding )
+{
+	if ( !engine->Con_IsVisible() && Rhythm::IsMinigameActive() )
+		return Rhythm::MinigameKeyInput( down, keynum, pszCurrentBinding );
 
+	return BaseClass::KeyInput( down, keynum, pszCurrentBinding );
+}
+
+//-----------------------------------------------------------------------------
+// Mod: keep the view still while the rhythm minigame is up.
+//-----------------------------------------------------------------------------
+void ClientModeHL2MPNormal::OverrideMouseInput( float *x, float *y )
+{
+	if ( Rhythm::IsMinigameActive() )
+	{
+		*x = 0.0f;
+		*y = 0.0f;
+		return;
+	}
+
+	BaseClass::OverrideMouseInput( x, y );
+}

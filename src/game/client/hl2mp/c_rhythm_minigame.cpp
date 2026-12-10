@@ -1,0 +1,555 @@
+/**
+ * @file c_rhythm_minigame.cpp
+ * @brief Client side of the rhythm minigame: the fullscreen overlay, input, audio, and score screen.
+ *
+ * Added for this mod; not part of Valve's Source SDK.
+ *
+ * The server sends the "RhythmStart" user message. This loads songs/<song>/<song>.sm,
+ * plays the song from sound/songs/<song>/, and shows a fullscreen overlay. When the
+ * player closes the score screen, the score is sent back with "rhythm_score".
+ */
+
+#include "cbase.h"
+#include "c_rhythm_minigame.h"
+#include "rhythm_game.h"
+
+#include "engine/IEngineSound.h"
+#include "filesystem.h"
+#include "hud_macros.h"
+#include "ienginevgui.h"
+#include "iinput.h"
+#include "igamesystem.h"
+#include "tier1/fmtstr.h"
+#include "tier1/utlbuffer.h"
+#include <vgui/ISurface.h>
+#include <vgui/IVGui.h>
+#include <vgui_controls/Panel.h>
+
+#include "tier0/valve_minmax_off.h"
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <string>
+#include "tier0/valve_minmax_on.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+static ConVar rhythm_scroll_speed( "rhythm_scroll_speed", "1.0", FCVAR_ARCHIVE, "Rhythm minigame arrow speed, in screen heights per second." );
+static ConVar rhythm_audio_offset( "rhythm_audio_offset", "0", FCVAR_ARCHIVE, "Rhythm minigame calibration in milliseconds. Raise it if notes feel early compared to the music." );
+
+namespace Rhythm
+{
+namespace
+{
+	/// Seconds of scrolling before the music starts, so the first arrows can be seen coming.
+	constexpr double LEAD_IN = 2.0;
+
+	/// How long a judgment stays on screen.
+	constexpr double JUDGMENT_DISPLAY_TIME = 0.6;
+
+	/// Keys for Left, Down, Up, Right.
+	constexpr ButtonCode_t COLUMN_KEYS[NUM_COLUMNS] = { KEY_A, KEY_S, KEY_W, KEY_D };
+
+	const Color COLUMN_COLORS[NUM_COLUMNS] =
+	{
+		Color( 255, 80, 170, 255 ),
+		Color( 80, 200, 255, 255 ),
+		Color( 120, 255, 120, 255 ),
+		Color( 255, 200, 60, 255 ),
+	};
+
+	enum class Phase
+	{
+		Hidden,
+		Playing,
+		Results,
+	};
+
+	const char *JudgmentText( Judgment judgment )
+	{
+		switch ( judgment )
+		{
+		case Judgment::Perfect: return "PERFECT";
+		case Judgment::Great:   return "GREAT";
+		case Judgment::Good:    return "GOOD";
+		case Judgment::Miss:    return "MISS";
+		case Judgment::None:    break;
+		}
+		return "";
+	}
+
+	Color JudgmentColor( Judgment judgment )
+	{
+		switch ( judgment )
+		{
+		case Judgment::Perfect: return Color( 255, 255, 140, 255 );
+		case Judgment::Great:   return Color( 100, 255, 100, 255 );
+		case Judgment::Good:    return Color( 100, 180, 255, 255 );
+		default:                return Color( 255, 70, 70, 255 );
+		}
+	}
+
+	/// Finds the music file in sound/songs/<song>/. #MUSIC usually names an .ogg, which Source
+	/// can't play, so the same name with .mp3 or .wav is also tried. Returns a path relative to sound/.
+	std::string ResolveMusic( const std::string &song, const std::string &musicTag )
+	{
+		std::string fileName = musicTag;
+		const size_t slash = fileName.find_last_of( "/\\" );
+		if ( slash != std::string::npos )
+			fileName.erase( 0, slash + 1 );
+
+		const size_t dot = fileName.find_last_of( '.' );
+		const std::string stem = ( dot == std::string::npos ) ? fileName : fileName.substr( 0, dot );
+
+		const std::string folder = "songs/" + song + "/";
+		for ( const std::string &candidate : { fileName, stem + ".mp3", stem + ".wav" } )
+		{
+			if ( !candidate.empty() && g_pFullFileSystem->FileExists( ( "sound/" + folder + candidate ).c_str(), "GAME" ) )
+				return folder + candidate;
+		}
+		return std::string();
+	}
+
+	//-----------------------------------------------------------------------------
+	// The fullscreen overlay. It doesn't take VGUI input; keys arrive through
+	// MinigameKeyInput() from the client mode, so game binds never fire.
+	//-----------------------------------------------------------------------------
+	class CRhythmPanel : public vgui::Panel
+	{
+		DECLARE_CLASS_SIMPLE( CRhythmPanel, vgui::Panel );
+
+	public:
+		CRhythmPanel( vgui::VPANEL parent );
+
+		void Start( const std::string &song, const std::string &difficulty );
+		void Stop();
+		bool IsActive() const { return m_phase != Phase::Hidden; }
+		int KeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
+
+	protected:
+		void ApplySchemeSettings( vgui::IScheme *pScheme ) override;
+		void OnThink() override;
+		void Paint() override;
+
+	private:
+		double SongTime() const;
+		void StopMusic();
+		void ShowResults();
+		void Close();
+		void FailToLoad( const std::string &reason );
+
+		void DrawArrow( float cx, float cy, float size, int column, const Color &color );
+		void DrawCenteredText( vgui::HFont font, int x, int y, const Color &color, const char *text );
+		void PaintPlaying();
+		void PaintResults();
+
+		Phase m_phase = Phase::Hidden;
+		std::unique_ptr<Game> m_game;
+		std::string m_song;
+		std::string m_musicPath;
+
+		double m_startTime = 0.0;   ///< Plat_FloatTime() when the music started (or will start).
+		bool m_musicStarted = false;
+		int m_musicGuid = 0;
+
+		int m_whiteTexture = -1;
+		vgui::HFont m_fontLarge = vgui::INVALID_FONT;
+		vgui::HFont m_fontSmall = vgui::INVALID_FONT;
+	};
+
+	CRhythmPanel::CRhythmPanel( vgui::VPANEL parent )
+		: BaseClass( nullptr, "RhythmPanel" )
+	{
+		SetParent( parent );
+		SetVisible( false );
+		SetKeyBoardInputEnabled( false );
+		SetMouseInputEnabled( false );
+		SetPaintBackgroundEnabled( false );
+		SetZPos( 1000 );
+
+		m_whiteTexture = vgui::surface()->CreateNewTextureID();
+		vgui::surface()->DrawSetTextureFile( m_whiteTexture, "vgui/white", true, false );
+
+		m_fontLarge = vgui::surface()->CreateFont();
+		m_fontSmall = vgui::surface()->CreateFont();
+	}
+
+	void CRhythmPanel::ApplySchemeSettings( vgui::IScheme *pScheme )
+	{
+		BaseClass::ApplySchemeSettings( pScheme );
+
+		int screenWide, screenTall;
+		vgui::surface()->GetScreenSize( screenWide, screenTall );
+		SetBounds( 0, 0, screenWide, screenTall );
+
+		vgui::surface()->SetFontGlyphSet( m_fontLarge, "Verdana", screenTall / 12, 900, 0, 0, vgui::ISurface::FONTFLAG_ANTIALIAS );
+		vgui::surface()->SetFontGlyphSet( m_fontSmall, "Verdana", screenTall / 30, 700, 0, 0, vgui::ISurface::FONTFLAG_ANTIALIAS );
+	}
+
+	void CRhythmPanel::Start( const std::string &song, const std::string &difficulty )
+	{
+		Stop();
+
+		const std::string smPath = "songs/" + song + "/" + song + ".sm";
+		CUtlBuffer buffer( 0, 0, CUtlBuffer::TEXT_BUFFER );
+		if ( !g_pFullFileSystem->ReadFile( smPath.c_str(), "GAME", buffer ) )
+		{
+			FailToLoad( "couldn't read " + smPath );
+			return;
+		}
+
+		Chart chart;
+		std::string error;
+		const std::string text( static_cast<const char *>( buffer.Base() ), buffer.TellPut() );
+		if ( !LoadChart( text, difficulty, chart, error ) )
+		{
+			FailToLoad( smPath + ": " + error );
+			return;
+		}
+
+		m_musicPath = ResolveMusic( song, chart.musicFile );
+		if ( m_musicPath.empty() )
+			Warning( "Rhythm: no playable music for '%s' in sound/songs/%s/ (#MUSIC is '%s'). Playing without music.\n",
+				song.c_str(), song.c_str(), chart.musicFile.c_str() );
+		else
+			enginesound->PrecacheSound( m_musicPath.c_str(), true, true );
+
+		m_song = song;
+		m_game = std::make_unique<Game>( std::move( chart ) );
+		m_startTime = Plat_FloatTime() + LEAD_IN;
+		m_musicStarted = false;
+		m_phase = Phase::Playing;
+
+		// Forget keys held when the minigame started, so their releases aren't missed by the game.
+		input->ClearStates();
+
+		InvalidateLayout( true, true );
+		SetVisible( true );
+		MoveToFront();
+	}
+
+	void CRhythmPanel::Stop()
+	{
+		StopMusic();
+		m_game.reset();
+		m_phase = Phase::Hidden;
+		SetVisible( false );
+	}
+
+	void CRhythmPanel::FailToLoad( const std::string &reason )
+	{
+		Warning( "Rhythm: %s\n", reason.c_str() );
+		engine->ServerCmd( ( "rhythm_error " + reason ).c_str() );
+	}
+
+	double CRhythmPanel::SongTime() const
+	{
+		return Plat_FloatTime() - m_startTime - rhythm_audio_offset.GetFloat() / 1000.0;
+	}
+
+	void CRhythmPanel::StopMusic()
+	{
+		if ( m_musicStarted && m_musicGuid != 0 && enginesound->IsSoundStillPlaying( m_musicGuid ) )
+			enginesound->StopSoundByGuid( m_musicGuid );
+
+		m_musicGuid = 0;
+	}
+
+	void CRhythmPanel::ShowResults()
+	{
+		StopMusic();
+		m_game->MissRemaining();
+		m_phase = Phase::Results;
+	}
+
+	void CRhythmPanel::Close()
+	{
+		const Results results = m_game->GetResults();
+		engine->ServerCmd( CFmtStr( "rhythm_score %.2f %d %d %d %d %d %d %d", results.percent, results.perfect, results.great,
+			results.good, results.miss, results.holdsOk, results.holdsDropped, results.maxCombo ) );
+
+		Stop();
+	}
+
+	void CRhythmPanel::OnThink()
+	{
+		if ( m_phase != Phase::Playing )
+			return;
+
+		if ( !m_musicStarted && Plat_FloatTime() >= m_startTime )
+		{
+			m_musicStarted = true;
+			m_startTime = Plat_FloatTime(); // re-anchor to when the sound was actually started
+
+			if ( !m_musicPath.empty() )
+			{
+				enginesound->EmitAmbientSound( m_musicPath.c_str(), 1.0f );
+				m_musicGuid = enginesound->GetGuidForLastSoundEmitted();
+			}
+		}
+
+		const double songTime = SongTime();
+		m_game->Update( songTime );
+
+		// Play the entire song: finish once the notes are done and the music has stopped.
+		const bool notesDone = songTime > m_game->GetLastNoteTime() + WINDOW_GOOD;
+		const bool musicDone = m_musicGuid == 0 || !enginesound->IsSoundStillPlaying( m_musicGuid );
+		if ( m_musicStarted && notesDone && musicDone )
+			ShowResults();
+	}
+
+	int CRhythmPanel::KeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding )
+	{
+		// Leave the console reachable.
+		if ( pszCurrentBinding && !Q_stricmp( pszCurrentBinding, "toggleconsole" ) )
+			return 1;
+
+		if ( keynum == KEY_ESCAPE )
+		{
+			if ( down )
+			{
+				if ( m_phase == Phase::Playing )
+					ShowResults();
+				else if ( m_phase == Phase::Results )
+					Close();
+			}
+			return 0;
+		}
+
+		if ( m_phase == Phase::Playing )
+		{
+			for ( int column = 0; column < NUM_COLUMNS; ++column )
+			{
+				if ( keynum != COLUMN_KEYS[column] )
+					continue;
+
+				if ( down )
+					m_game->Press( column, SongTime() );
+				else
+					m_game->Release( column, SongTime() );
+			}
+		}
+
+		return 0;
+	}
+
+	void CRhythmPanel::Paint()
+	{
+		if ( !m_game )
+			return;
+
+		vgui::surface()->DrawSetColor( 0, 0, 0, 210 );
+		vgui::surface()->DrawFilledRect( 0, 0, GetWide(), GetTall() );
+
+		if ( m_phase == Phase::Playing )
+			PaintPlaying();
+		else if ( m_phase == Phase::Results )
+			PaintResults();
+	}
+
+	void CRhythmPanel::PaintPlaying()
+	{
+		const float screenWide = GetWide();
+		const float screenTall = GetTall();
+		const float arrowSize = screenTall * 0.09f;
+		const float laneSpacing = arrowSize * 1.15f;
+		const float firstLaneX = ( screenWide - laneSpacing * ( NUM_COLUMNS - 1 ) ) * 0.5f;
+		const float receptorY = screenTall * 0.15f;
+		const float pixelsPerSecond = rhythm_scroll_speed.GetFloat() * screenTall;
+		const double songTime = SongTime();
+
+		const auto LaneX = [&]( int column ) { return firstLaneX + laneSpacing * column; };
+		const auto NoteY = [&]( double time ) { return receptorY + float( time - songTime ) * pixelsPerSecond; };
+
+		// Receptors: a gray outline that lights up while its key is held.
+		for ( int column = 0; column < NUM_COLUMNS; ++column )
+		{
+			const bool held = m_game->IsColumnHeld( column );
+			DrawArrow( LaneX( column ), receptorY, arrowSize, column, held ? Color( 230, 230, 230, 255 ) : Color( 120, 120, 120, 255 ) );
+			DrawArrow( LaneX( column ), receptorY, arrowSize * 0.75f, column, Color( 0, 0, 0, 255 ) );
+		}
+
+		const auto &notes = m_game->GetChart().notes;
+		const auto &states = m_game->GetStates();
+		for ( size_t i = 0; i < notes.size(); ++i )
+		{
+			const Note &note = notes[i];
+			const NoteState &state = states[i];
+
+			float headY = NoteY( note.time );
+			if ( headY > screenTall + arrowSize )
+				break; // sorted by time, so the rest are below the screen too
+
+			const bool hit = state.judgment != Judgment::None && state.judgment != Judgment::Miss;
+			if ( hit && !state.holdActive )
+				continue;
+
+			if ( state.holdActive )
+				headY = receptorY;
+
+			Color color = COLUMN_COLORS[note.column];
+			if ( state.judgment == Judgment::Miss || state.holdDropped )
+				color = Color( 90, 90, 90, 255 );
+
+			if ( note.isHold )
+			{
+				const float tailY = NoteY( note.endTime );
+				if ( tailY < -arrowSize )
+					continue;
+
+				const float halfBody = arrowSize * 0.3f;
+				vgui::surface()->DrawSetColor( color[0] / 2, color[1] / 2, color[2] / 2, 255 );
+				vgui::surface()->DrawFilledRect( int( LaneX( note.column ) - halfBody ), int( headY ), int( LaneX( note.column ) + halfBody ), int( tailY ) );
+			}
+			else if ( headY < -arrowSize )
+			{
+				continue;
+			}
+
+			DrawArrow( LaneX( note.column ), headY, arrowSize, note.column, color );
+		}
+
+		if ( songTime - m_game->GetLastJudgmentTime() < JUDGMENT_DISPLAY_TIME && m_game->GetLastJudgment() != Judgment::None )
+		{
+			const int centerY = int( screenTall * 0.45f );
+			DrawCenteredText( m_fontLarge, int( screenWide / 2 ), centerY, JudgmentColor( m_game->GetLastJudgment() ), JudgmentText( m_game->GetLastJudgment() ) );
+
+			if ( m_game->GetCombo() > 1 )
+				DrawCenteredText( m_fontSmall, int( screenWide / 2 ), centerY + int( screenTall / 10 ), Color( 255, 255, 255, 255 ), CFmtStr( "%d combo", m_game->GetCombo() ) );
+		}
+	}
+
+	void CRhythmPanel::PaintResults()
+	{
+		const Results results = m_game->GetResults();
+		const Chart &chart = m_game->GetChart();
+		const int centerX = GetWide() / 2;
+		const int lineTall = GetTall() / 18;
+		int y = GetTall() / 8;
+
+		const Color white( 255, 255, 255, 255 );
+		DrawCenteredText( m_fontSmall, centerX, y, white, CFmtStr( "%s (%s)", chart.title.empty() ? m_song.c_str() : chart.title.c_str(), chart.difficulty.c_str() ) );
+		y += lineTall;
+		DrawCenteredText( m_fontLarge, centerX, y, Color( 255, 255, 140, 255 ), CFmtStr( "%.2f%%", results.percent ) );
+		y += lineTall * 2;
+
+		DrawCenteredText( m_fontSmall, centerX, y, JudgmentColor( Judgment::Perfect ), CFmtStr( "Perfect  %d", results.perfect ) );
+		y += lineTall;
+		DrawCenteredText( m_fontSmall, centerX, y, JudgmentColor( Judgment::Great ), CFmtStr( "Great  %d", results.great ) );
+		y += lineTall;
+		DrawCenteredText( m_fontSmall, centerX, y, JudgmentColor( Judgment::Good ), CFmtStr( "Good  %d", results.good ) );
+		y += lineTall;
+		DrawCenteredText( m_fontSmall, centerX, y, JudgmentColor( Judgment::Miss ), CFmtStr( "Miss  %d", results.miss ) );
+		y += lineTall;
+		DrawCenteredText( m_fontSmall, centerX, y, white, CFmtStr( "Holds  %d / %d", results.holdsOk, results.holdsOk + results.holdsDropped ) );
+		y += lineTall;
+		DrawCenteredText( m_fontSmall, centerX, y, white, CFmtStr( "Max combo  %d", results.maxCombo ) );
+		y += lineTall * 2;
+
+		DrawCenteredText( m_fontSmall, centerX, y, Color( 160, 160, 160, 255 ), "Press Escape to close" );
+	}
+
+	/// Temporary arrow: a triangle head on a rectangular stem, rotated to face the column's direction.
+	void CRhythmPanel::DrawArrow( float cx, float cy, float size, int column, const Color &color )
+	{
+		// Unit arrow pointing up, centered on the origin. Two convex pieces, since polygons are drawn as fans.
+		static const Vector2D HEAD[] = { { 0.0f, -0.5f }, { 0.5f, 0.0f }, { -0.5f, 0.0f } };
+		static const Vector2D STEM[] = { { -0.2f, 0.0f }, { 0.2f, 0.0f }, { 0.2f, 0.5f }, { -0.2f, 0.5f } };
+
+		const auto Transform = [&]( const Vector2D &point )
+		{
+			Vector2D rotated;
+			switch ( column )
+			{
+			case 0:  rotated = Vector2D( point.y, -point.x ); break;  // left
+			case 1:  rotated = Vector2D( -point.x, -point.y ); break; // down
+			case 3:  rotated = Vector2D( -point.y, point.x ); break;  // right
+			default: rotated = point; break;                          // up
+			}
+			return Vector2D( cx + rotated.x * size, cy + rotated.y * size );
+		};
+
+		vgui::surface()->DrawSetTexture( m_whiteTexture );
+		vgui::surface()->DrawSetColor( color );
+
+		vgui::Vertex_t verts[4];
+		for ( int i = 0; i < 3; ++i )
+			verts[i].Init( Transform( HEAD[i] ) );
+		vgui::surface()->DrawTexturedPolygon( 3, verts );
+
+		for ( int i = 0; i < 4; ++i )
+			verts[i].Init( Transform( STEM[i] ) );
+		vgui::surface()->DrawTexturedPolygon( 4, verts );
+	}
+
+	/// Draws UTF-8 text horizontally centered on x.
+	void CRhythmPanel::DrawCenteredText( vgui::HFont font, int x, int y, const Color &color, const char *text )
+	{
+		wchar_t wide[256];
+		V_UTF8ToUnicode( text, wide, sizeof( wide ) );
+
+		int textWide, textTall;
+		vgui::surface()->GetTextSize( font, wide, textWide, textTall );
+
+		vgui::surface()->DrawSetTextFont( font );
+		vgui::surface()->DrawSetTextColor( color );
+		vgui::surface()->DrawSetTextPos( x - textWide / 2, y );
+		vgui::surface()->DrawPrintText( wide, V_wcslen( wide ) );
+	}
+
+	CRhythmPanel *s_pPanel = nullptr;
+
+	void __MsgFunc_RhythmStart( bf_read &msg )
+	{
+		char song[256];
+		char difficulty[64];
+		msg.ReadString( song, sizeof( song ) );
+		msg.ReadString( difficulty, sizeof( difficulty ) );
+
+		if ( !s_pPanel )
+			s_pPanel = new CRhythmPanel( enginevgui->GetPanel( PANEL_CLIENTDLL ) );
+
+		s_pPanel->Start( song, difficulty );
+	}
+
+	class CRhythmSystem : public CAutoGameSystem
+	{
+	public:
+		CRhythmSystem() : CAutoGameSystem( "CRhythmSystem" ) {}
+
+		bool Init() override
+		{
+			HOOK_MESSAGE( RhythmStart );
+			return true;
+		}
+
+		void LevelShutdownPreEntity() override
+		{
+			if ( s_pPanel )
+				s_pPanel->Stop();
+		}
+
+		void Shutdown() override
+		{
+			if ( s_pPanel )
+			{
+				s_pPanel->MarkForDeletion();
+				s_pPanel = nullptr;
+			}
+		}
+	};
+
+	CRhythmSystem s_rhythmSystem;
+}
+
+bool IsMinigameActive()
+{
+	return s_pPanel && s_pPanel->IsActive();
+}
+
+int MinigameKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding )
+{
+	return s_pPanel ? s_pPanel->KeyInput( down, keynum, pszCurrentBinding ) : 1;
+}
+}

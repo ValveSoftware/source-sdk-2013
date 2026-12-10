@@ -1,0 +1,118 @@
+/**
+ * @file rhythm_minigame.cpp
+ * @brief Server side of the rhythm minigame: starts it on a player's client and receives the score.
+ *
+ * Added for this mod; not part of Valve's Source SDK.
+ */
+
+#include "cbase.h"
+#include "rhythm_minigame.h"
+#include "player.h"
+#include "recipientfilter.h"
+#include "tier1/utlstring.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+namespace
+{
+	struct ActiveMinigame
+	{
+		CHandle<CBasePlayer> hPlayer;
+		CUtlString song;
+		CUtlString difficulty;
+	};
+
+	CUtlVector<ActiveMinigame> s_activeMinigames;
+
+	int FindActive( CBasePlayer *pPlayer )
+	{
+		FOR_EACH_VEC( s_activeMinigames, i )
+		{
+			if ( s_activeMinigames[i].hPlayer == pPlayer )
+				return i;
+		}
+		return -1;
+	}
+
+	/// Removes the player from the active list and unfreezes them. Returns false if they weren't playing.
+	bool EndMinigame( CBasePlayer *pPlayer, ActiveMinigame &ended )
+	{
+		const int index = FindActive( pPlayer );
+		if ( index < 0 )
+			return false;
+
+		ended = s_activeMinigames[index];
+		s_activeMinigames.FastRemove( index );
+		pPlayer->RemoveFlag( FL_FROZEN );
+		return true;
+	}
+}
+
+void StartRhythmMinigame( CBasePlayer *pPlayer, const char *pszSong, const char *pszDifficulty )
+{
+	if ( !pPlayer )
+		return;
+
+	int index = FindActive( pPlayer );
+	if ( index < 0 )
+		index = s_activeMinigames.AddToTail();
+
+	ActiveMinigame &game = s_activeMinigames[index];
+	game.hPlayer = pPlayer;
+	game.song = pszSong;
+	game.difficulty = pszDifficulty;
+
+	pPlayer->AddFlag( FL_FROZEN );
+
+	CSingleUserRecipientFilter filter( pPlayer );
+	filter.MakeReliable();
+	UserMessageBegin( filter, "RhythmStart" );
+		WRITE_STRING( pszSong );
+		WRITE_STRING( pszDifficulty );
+	MessageEnd();
+}
+
+CON_COMMAND_F( rhythm_start, "Start the rhythm minigame on yourself. Usage: rhythm_start <song> [difficulty]", FCVAR_CHEAT )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+	if ( !pPlayer )
+	{
+		Msg( "rhythm_start must be run by a player.\n" );
+		return;
+	}
+
+	if ( args.ArgC() < 2 )
+	{
+		ClientPrint( pPlayer, HUD_PRINTCONSOLE, "Usage: rhythm_start <song> [difficulty]\n" );
+		return;
+	}
+
+	StartRhythmMinigame( pPlayer, args.Arg( 1 ), args.ArgC() >= 3 ? args.Arg( 2 ) : "Hard" );
+}
+
+// Sent by the client when the minigame ends:
+// rhythm_score <percent> <perfect> <great> <good> <miss> <holdsOk> <holdsDropped> <maxCombo>
+CON_COMMAND( rhythm_score, "Sent by the client when the rhythm minigame ends." )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+	ActiveMinigame game;
+	if ( !pPlayer || args.ArgC() < 9 || !EndMinigame( pPlayer, game ) )
+		return;
+
+	Msg( "[Rhythm] %s finished %s (%s): %.2f%%  Perfect %d  Great %d  Good %d  Miss %d  Holds %d/%d  Max combo %d\n",
+		pPlayer->GetPlayerName(), game.song.Get(), game.difficulty.Get(),
+		atof( args.Arg( 1 ) ), atoi( args.Arg( 2 ) ), atoi( args.Arg( 3 ) ), atoi( args.Arg( 4 ) ), atoi( args.Arg( 5 ) ),
+		atoi( args.Arg( 6 ) ), atoi( args.Arg( 6 ) ) + atoi( args.Arg( 7 ) ), atoi( args.Arg( 8 ) ) );
+}
+
+// Sent by the client when the song can't be loaded, so the player doesn't stay frozen.
+CON_COMMAND( rhythm_error, "Sent by the client when the rhythm minigame fails to load." )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+	ActiveMinigame game;
+	if ( !pPlayer || !EndMinigame( pPlayer, game ) )
+		return;
+
+	Msg( "[Rhythm] %s couldn't play %s (%s): %s\n", pPlayer->GetPlayerName(), game.song.Get(), game.difficulty.Get(), args.ArgS() );
+}
