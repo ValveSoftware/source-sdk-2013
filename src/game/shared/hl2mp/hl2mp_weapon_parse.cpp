@@ -30,6 +30,7 @@ void CHL2MPSWeaponInfo::Parse( KeyValues *pKeyValuesData, const char *szWeaponNa
 
 	m_iPlayerDamage = pKeyValuesData->GetInt( "damage", 0 );
 	m_flMaxPlayerSpeed = pKeyValuesData->GetFloat( "max_player_speed", HL2MPMovement::DEFAULT_RUN_SPEED ); // Mod
+	m_Spray.Parse( pKeyValuesData->FindKey( "Spray" ) ); // Mod
 }
 
 
