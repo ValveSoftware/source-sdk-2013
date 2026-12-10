@@ -1,6 +1,7 @@
 /**
  * @file grenade_flash.cpp
- * @brief Grenades that affect every player who sees them go off: the flashbang and the flash mob.
+ * @brief Grenades that affect every player who sees them go off: the flashbang, the flash mob,
+ * and the psychosis grenade.
  *
  * Fuse and bounce physics are adapted from Valve's frag grenade (server/hl2/grenade_frag.cpp).
  *
@@ -9,6 +10,7 @@
 
 #include "cbase.h"
 #include "grenade_flash.h"
+#include "hl2mp_psychosis.h"
 #include "engine/IEngineSound.h"
 #include "rhythm_minigame.h"
 #include "shake.h"
@@ -331,4 +333,33 @@ CBaseGrenade *FlashMob_Create( const Vector &vecPos, const QAngle &angles, const
                                const AngularImpulse &angVelocity, CBaseEntity *pOwner )
 {
 	return CreateFlashGrenade<CFlashMobGrenade>( "npc_flashmob", vecPos, angles, vecVelocity, angVelocity, pOwner );
+}
+
+//-----------------------------------------------------------------------------
+// CPsychosisGrenade
+//-----------------------------------------------------------------------------
+
+LINK_ENTITY_TO_CLASS( npc_psychosis, CPsychosisGrenade );
+
+void CPsychosisGrenade::Precache()
+{
+	PrecacheScriptSound( GetDetonateSound() );
+	for ( const char *pszModel : HL2MPPsychosis::MODELS )
+		PrecacheModel( pszModel );
+	BaseClass::Precache();
+}
+
+void CPsychosisGrenade::AffectPlayer( CBasePlayer *pPlayer, float flStrength )
+{
+	// Anyone who sees it at all is affected. The client handles the rest.
+	CSingleUserRecipientFilter filter( pPlayer );
+	filter.MakeReliable();
+	UserMessageBegin( filter, HL2MPPsychosis::MESSAGE );
+	MessageEnd();
+}
+
+CBaseGrenade *Psychosis_Create( const Vector &vecPos, const QAngle &angles, const Vector &vecVelocity,
+                                const AngularImpulse &angVelocity, CBaseEntity *pOwner )
+{
+	return CreateFlashGrenade<CPsychosisGrenade>( "npc_psychosis", vecPos, angles, vecVelocity, angVelocity, pOwner );
 }

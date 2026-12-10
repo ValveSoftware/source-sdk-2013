@@ -1,6 +1,7 @@
 /**
  * @file grenade_flash.h
- * @brief Grenades that affect every player who sees them go off: the flashbang and the flash mob.
+ * @brief Grenades that affect every player who sees them go off: the flashbang, the flash mob,
+ * and the psychosis grenade.
  *
  * Added for this mod; not part of Valve's Source SDK.
  */
@@ -75,10 +76,26 @@ protected:
 	const char *GetDetonateSound() const override { return "FlashMobGrenade.Detonate"; }
 };
 
+/// Gives anyone who sees it hallucinations until the map changes (see c_hl2mp_psychosis.cpp).
+class CPsychosisGrenade : public CBaseFlashGrenade
+{
+	DECLARE_CLASS( CPsychosisGrenade, CBaseFlashGrenade );
+
+public:
+	void Precache() override;
+
+protected:
+	void AffectPlayer( CBasePlayer *pPlayer, float flStrength ) override;
+	const char *GetDetonateSound() const override { return "PsychosisGrenade.Detonate"; }
+};
+
 CBaseGrenade *Flashbang_Create( const Vector &vecPos, const QAngle &angles, const Vector &vecVelocity,
                                 const AngularImpulse &angVelocity, CBaseEntity *pOwner );
 
 CBaseGrenade *FlashMob_Create( const Vector &vecPos, const QAngle &angles, const Vector &vecVelocity,
                                const AngularImpulse &angVelocity, CBaseEntity *pOwner );
+
+CBaseGrenade *Psychosis_Create( const Vector &vecPos, const QAngle &angles, const Vector &vecVelocity,
+                                const AngularImpulse &angVelocity, CBaseEntity *pOwner );
 
 #endif // GRENADE_FLASH_H

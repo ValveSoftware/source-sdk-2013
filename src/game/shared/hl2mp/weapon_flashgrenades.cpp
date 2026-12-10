@@ -1,6 +1,7 @@
 /**
  * @file weapon_flashgrenades.cpp
- * @brief The flashbang (weapon_flashbang) and flash mob (weapon_flashmob) grenade weapons.
+ * @brief The flashbang (weapon_flashbang), flash mob (weapon_flashmob), and psychosis
+ * (weapon_psychosis) grenade weapons.
  *
  * Both throw exactly like the frag grenade (shared/hl2mp/weapon_frag.cpp), which this is
  * adapted from: primary throws, secondary lobs, secondary while crouched rolls.
@@ -29,6 +30,7 @@
 	#define CWeaponFlashGrenadeBase C_WeaponFlashGrenadeBase
 	#define CWeaponFlashbang C_WeaponFlashbang
 	#define CWeaponFlashMob C_WeaponFlashMob
+	#define CWeaponPsychosis C_WeaponPsychosis
 #endif
 
 namespace
@@ -494,3 +496,39 @@ END_PREDICTION_DATA()
 
 LINK_ENTITY_TO_CLASS( weapon_flashmob, CWeaponFlashMob );
 PRECACHE_WEAPON_REGISTER( weapon_flashmob );
+
+//-----------------------------------------------------------------------------
+// weapon_psychosis
+//-----------------------------------------------------------------------------
+class CWeaponPsychosis : public CWeaponFlashGrenadeBase
+{
+	DECLARE_CLASS( CWeaponPsychosis, CWeaponFlashGrenadeBase );
+
+public:
+	DECLARE_NETWORKCLASS();
+	DECLARE_PREDICTABLE();
+
+protected:
+#ifndef CLIENT_DLL
+	const char *GetGrenadeClassname() const override { return "npc_psychosis"; }
+
+	CBaseGrenade *CreateGrenade( const Vector &vecPos, const QAngle &angles, const Vector &vecVelocity,
+	                             const AngularImpulse &angVelocity, CBasePlayer *pPlayer ) override
+	{
+		return Psychosis_Create( vecPos, angles, vecVelocity, angVelocity, pPlayer );
+	}
+#endif
+};
+
+IMPLEMENT_NETWORKCLASS_ALIASED( WeaponPsychosis, DT_WeaponPsychosis )
+
+BEGIN_NETWORK_TABLE( CWeaponPsychosis, DT_WeaponPsychosis )
+END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeaponPsychosis )
+END_PREDICTION_DATA()
+#endif
+
+LINK_ENTITY_TO_CLASS( weapon_psychosis, CWeaponPsychosis );
+PRECACHE_WEAPON_REGISTER( weapon_psychosis );
