@@ -7,6 +7,7 @@
 
 #include "cbase.h"
 #include "rhythm_minigame.h"
+#include "igamesystem.h"
 #include "player.h"
 #include "recipientfilter.h"
 #include "tier1/utlstring.h"
@@ -21,6 +22,8 @@ namespace
 		CHandle<CBasePlayer> hPlayer;
 		CUtlString song;
 		CUtlString difficulty;
+		bool bFrozen = false;
+		float flBotReleaseTime = 0.0f; ///< Bots can't play, so the server unfreezes them at this time.
 	};
 
 	CUtlVector<ActiveMinigame> s_activeMinigames;
@@ -44,14 +47,20 @@ namespace
 
 		ended = s_activeMinigames[index];
 		s_activeMinigames.FastRemove( index );
-		pPlayer->RemoveFlag( FL_FROZEN );
+		if ( ended.bFrozen )
+			pPlayer->RemoveFlag( FL_FROZEN );
 		return true;
 	}
 }
 
-void StartRhythmMinigame( CBasePlayer *pPlayer, const char *pszSong, const char *pszDifficulty )
+void StartRhythmMinigame( CBasePlayer *pPlayer, const char *pszSong, const char *pszDifficulty, const RhythmMinigameOptions &options )
 {
 	if ( !pPlayer )
+		return;
+
+	// Bots can't play. All a minigame can do to them is freeze them.
+	const bool bBot = pPlayer->IsFakeClient();
+	if ( bBot && !options.bFreeze )
 		return;
 
 	int index = FindActive( pPlayer );
@@ -59,18 +68,68 @@ void StartRhythmMinigame( CBasePlayer *pPlayer, const char *pszSong, const char 
 		index = s_activeMinigames.AddToTail();
 
 	ActiveMinigame &game = s_activeMinigames[index];
-	game.hPlayer = pPlayer;
-	game.song = pszSong;
-	game.difficulty = pszDifficulty;
 
-	pPlayer->AddFlag( FL_FROZEN );
+	// Restarting a frozen minigame as one that isn't.
+	if ( game.bFrozen && !options.bFreeze )
+		pPlayer->RemoveFlag( FL_FROZEN );
+
+	game.hPlayer = pPlayer;
+	game.song = pszSong[0] ? pszSong : "(random)";
+	game.difficulty = pszDifficulty;
+	game.bFrozen = options.bFreeze;
+	game.flBotReleaseTime = bBot ? gpGlobals->curtime + options.flDuration : 0.0f;
+
+	if ( options.bFreeze )
+		pPlayer->AddFlag( FL_FROZEN );
+
+	if ( bBot )
+		return;
 
 	CSingleUserRecipientFilter filter( pPlayer );
 	filter.MakeReliable();
 	UserMessageBegin( filter, "RhythmStart" );
 		WRITE_STRING( pszSong );
 		WRITE_STRING( pszDifficulty );
+		WRITE_FLOAT( options.flDuration );
+		WRITE_BOOL( options.bLocked );
+		WRITE_BOOL( options.bFlashIn );
+		WRITE_BOOL( options.bFreeze );
 	MessageEnd();
+}
+
+namespace
+{
+	class CRhythmServerSystem : public CAutoGameSystemPerFrame
+	{
+	public:
+		CRhythmServerSystem() : CAutoGameSystemPerFrame( "CRhythmServerSystem" ) {}
+
+		void FrameUpdatePostEntityThink() override
+		{
+			FOR_EACH_VEC_BACK( s_activeMinigames, i )
+			{
+				const ActiveMinigame &game = s_activeMinigames[i];
+				CBasePlayer *pPlayer = game.hPlayer;
+
+				if ( !pPlayer )
+				{
+					s_activeMinigames.FastRemove( i ); // disconnected
+				}
+				else if ( game.flBotReleaseTime > 0.0f && gpGlobals->curtime >= game.flBotReleaseTime )
+				{
+					pPlayer->RemoveFlag( FL_FROZEN );
+					s_activeMinigames.FastRemove( i );
+				}
+			}
+		}
+
+		void LevelShutdownPostEntity() override
+		{
+			s_activeMinigames.RemoveAll();
+		}
+	};
+
+	CRhythmServerSystem s_rhythmServerSystem;
 }
 
 CON_COMMAND_F( rhythm_start, "Start the rhythm minigame on yourself. Usage: rhythm_start <song> [difficulty]", FCVAR_CHEAT )

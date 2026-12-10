@@ -1,12 +1,13 @@
 /**
  * @file c_rhythm_minigame.cpp
- * @brief Client side of the rhythm minigame: the fullscreen overlay, input, audio, and score screen.
+ * @brief Client side of the rhythm minigame: the overlay, input, audio, and score screen.
  *
  * Added for this mod; not part of Valve's Source SDK.
  *
- * The server sends the "RhythmStart" user message. This loads songs/<song>/<song>.sm,
- * plays the song from sound/songs/<song>/, and shows a fullscreen overlay. When the
- * player closes the score screen, the score is sent back with "rhythm_score".
+ * The server sends the "RhythmStart" user message. This loads songs/<song>/<song>.sm
+ * (or a random song from songs/), plays the song from sound/songs/<song>/, and shows the
+ * game on the left half of the screen. The right half is left free for future use. When
+ * the score screen closes, the score is sent back with "rhythm_score".
  */
 
 #include "cbase.h"
@@ -18,6 +19,7 @@
 #include "hud_macros.h"
 #include "ienginevgui.h"
 #include "iinput.h"
+#include "inputsystem/iinputsystem.h"
 #include "igamesystem.h"
 #include "tier1/fmtstr.h"
 #include "tier1/utlbuffer.h"
@@ -29,7 +31,9 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <random>
 #include <string>
+#include <vector>
 #include "tier0/valve_minmax_on.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -43,10 +47,16 @@ namespace Rhythm
 namespace
 {
 	/// Seconds of scrolling before the music starts, so the first arrows can be seen coming.
-	constexpr double LEAD_IN = 2.0;
+	constexpr double LEAD_IN = 1.0;
 
 	/// How long a judgment stays on screen.
 	constexpr double JUDGMENT_DISPLAY_TIME = 0.6;
+
+	/// How long the score stays up before closing itself in locked mode.
+	constexpr double LOCKED_RESULTS_TIME = 3.0;
+
+	/// How long the white flash takes to fade when flashing into the minigame.
+	constexpr double FLASH_IN_TIME = 0.75;
 
 	/// Keys for Left, Down, Up, Right.
 	constexpr ButtonCode_t COLUMN_KEYS[NUM_COLUMNS] = { KEY_A, KEY_S, KEY_W, KEY_D };
@@ -111,9 +121,67 @@ namespace
 		return std::string();
 	}
 
+	/// Every folder in songs/ (across all search paths), in no particular order.
+	std::vector<std::string> ListSongs()
+	{
+		std::vector<std::string> songs;
+
+		FileFindHandle_t handle;
+		for ( const char *name = g_pFullFileSystem->FindFirstEx( "songs/*", "GAME", &handle ); name; name = g_pFullFileSystem->FindNext( handle ) )
+		{
+			if ( name[0] != '.' && g_pFullFileSystem->FindIsDirectory( handle ) )
+				songs.emplace_back( name );
+		}
+		g_pFullFileSystem->FindClose( handle );
+
+		std::sort( songs.begin(), songs.end() );
+		songs.erase( std::unique( songs.begin(), songs.end() ), songs.end() );
+		return songs;
+	}
+
+	/// Reads and parses songs/<song>/<song>.sm.
+	bool LoadSong( const std::string &song, const std::string &difficulty, Chart &chart, std::string &error )
+	{
+		const std::string smPath = "songs/" + song + "/" + song + ".sm";
+		CUtlBuffer buffer( 0, 0, CUtlBuffer::TEXT_BUFFER );
+		if ( !g_pFullFileSystem->ReadFile( smPath.c_str(), "GAME", buffer ) )
+		{
+			error = "couldn't read " + smPath;
+			return false;
+		}
+
+		const std::string text( static_cast<const char *>( buffer.Base() ), buffer.TellPut() );
+		if ( !LoadChart( text, difficulty, chart, error ) )
+		{
+			error = smPath + ": " + error;
+			return false;
+		}
+		return true;
+	}
+
+	/// Drops notes that can't be fully judged before endTime, and cuts holds off at endTime.
+	void TrimChart( Chart &chart, double endTime )
+	{
+		auto &notes = chart.notes;
+		notes.erase( std::remove_if( notes.begin(), notes.end(), [endTime]( const Note &note ) { return note.time + WINDOW_GOOD > endTime; } ), notes.end() );
+
+		for ( Note &note : notes )
+			note.endTime = std::min( note.endTime, endTime );
+	}
+
+	/// Matches RhythmMinigameOptions on the server.
+	struct StartOptions
+	{
+		double duration = 0.0;      ///< Including the lead-in. 0 plays the whole song.
+		bool locked = false;        ///< No quitting, and the score screen closes by itself.
+		bool flashIn = false;       ///< Flash white and fade into the minigame.
+		bool takeOverInput = true;  ///< Block game input. Otherwise keys and the mouse still reach the game.
+	};
+
 	//-----------------------------------------------------------------------------
-	// The fullscreen overlay. It doesn't take VGUI input; keys arrive through
-	// MinigameKeyInput() from the client mode, so game binds never fire.
+	// The overlay. It covers the screen (for the flash) but the game is drawn on the
+	// left half; the right half is kept free for something else later.
+	// It doesn't take VGUI input; keys arrive through MinigameKeyInput() from the client mode.
 	//-----------------------------------------------------------------------------
 	class CRhythmPanel : public vgui::Panel
 	{
@@ -122,9 +190,11 @@ namespace
 	public:
 		CRhythmPanel( vgui::VPANEL parent );
 
-		void Start( const std::string &song, const std::string &difficulty );
+		/// An empty song picks a random one.
+		void Start( const std::string &song, const std::string &difficulty, const StartOptions &options );
 		void Stop();
 		bool IsActive() const { return m_phase != Phase::Hidden; }
+		bool IsTakingOverInput() const { return IsActive() && m_options.takeOverInput; }
 		int KeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
 
 	protected:
@@ -143,11 +213,17 @@ namespace
 		void DrawCenteredText( vgui::HFont font, int x, int y, const Color &color, const char *text );
 		void PaintPlaying();
 		void PaintResults();
+		int GameWide() { return GetWide() / 2; }
 
 		Phase m_phase = Phase::Hidden;
 		std::unique_ptr<Game> m_game;
 		std::string m_song;
 		std::string m_musicPath;
+
+		StartOptions m_options;
+		double m_flashEndTime = 0.0;
+		double m_endSongTime = 0.0;     ///< Song time to stop at, or 0 to play the whole song.
+		double m_resultsCloseTime = 0.0;
 
 		double m_startTime = 0.0;   ///< Plat_FloatTime() when the music started (or will start).
 		bool m_musicStarted = false;
@@ -187,42 +263,62 @@ namespace
 		vgui::surface()->SetFontGlyphSet( m_fontSmall, "Verdana", screenTall / 30, 700, 0, 0, vgui::ISurface::FONTFLAG_ANTIALIAS );
 	}
 
-	void CRhythmPanel::Start( const std::string &song, const std::string &difficulty )
+	void CRhythmPanel::Start( const std::string &song, const std::string &difficulty, const StartOptions &options )
 	{
 		Stop();
 
-		const std::string smPath = "songs/" + song + "/" + song + ".sm";
-		CUtlBuffer buffer( 0, 0, CUtlBuffer::TEXT_BUFFER );
-		if ( !g_pFullFileSystem->ReadFile( smPath.c_str(), "GAME", buffer ) )
-		{
-			FailToLoad( "couldn't read " + smPath );
-			return;
-		}
-
 		Chart chart;
 		std::string error;
-		const std::string text( static_cast<const char *>( buffer.Base() ), buffer.TellPut() );
-		if ( !LoadChart( text, difficulty, chart, error ) )
+		std::string chosenSong = song;
+
+		if ( song.empty() )
 		{
-			FailToLoad( smPath + ": " + error );
+			// Random order, then the first one that has the difficulty.
+			std::vector<std::string> songs = ListSongs();
+			std::shuffle( songs.begin(), songs.end(), std::mt19937( RandomInt( 0, INT_MAX ) ) );
+
+			const auto found = std::find_if( songs.begin(), songs.end(), [&]( const std::string &candidate )
+			{
+				return LoadSong( candidate, difficulty, chart, error );
+			} );
+
+			if ( found == songs.end() )
+			{
+				FailToLoad( songs.empty() ? "no songs in songs/" : "no song in songs/ has a " + difficulty + " chart" );
+				return;
+			}
+			chosenSong = *found;
+		}
+		else if ( !LoadSong( song, difficulty, chart, error ) )
+		{
+			FailToLoad( error );
 			return;
 		}
 
-		m_musicPath = ResolveMusic( song, chart.musicFile );
+		// The duration includes the lead-in, so it's the whole time the player is in the minigame.
+		m_endSongTime = options.duration > 0.0 ? options.duration - LEAD_IN : 0.0;
+		if ( m_endSongTime > 0.0 )
+			TrimChart( chart, m_endSongTime );
+
+		m_options = options;
+		m_flashEndTime = options.flashIn ? Plat_FloatTime() + FLASH_IN_TIME : 0.0;
+
+		m_musicPath = ResolveMusic( chosenSong, chart.musicFile );
 		if ( m_musicPath.empty() )
 			Warning( "Rhythm: no playable music for '%s' in sound/songs/%s/ (#MUSIC is '%s'). Playing without music.\n",
-				song.c_str(), song.c_str(), chart.musicFile.c_str() );
+				chosenSong.c_str(), chosenSong.c_str(), chart.musicFile.c_str() );
 		else
 			enginesound->PrecacheSound( m_musicPath.c_str(), true, true );
 
-		m_song = song;
+		m_song = chosenSong;
 		m_game = std::make_unique<Game>( std::move( chart ) );
 		m_startTime = Plat_FloatTime() + LEAD_IN;
 		m_musicStarted = false;
 		m_phase = Phase::Playing;
 
 		// Forget keys held when the minigame started, so their releases aren't missed by the game.
-		input->ClearStates();
+		if ( options.takeOverInput )
+			input->ClearStates();
 
 		InvalidateLayout( true, true );
 		SetVisible( true );
@@ -261,6 +357,7 @@ namespace
 		StopMusic();
 		m_game->MissRemaining();
 		m_phase = Phase::Results;
+		m_resultsCloseTime = Plat_FloatTime() + LOCKED_RESULTS_TIME;
 	}
 
 	void CRhythmPanel::Close()
@@ -274,6 +371,12 @@ namespace
 
 	void CRhythmPanel::OnThink()
 	{
+		if ( m_phase == Phase::Results && m_options.locked && Plat_FloatTime() >= m_resultsCloseTime )
+		{
+			Close();
+			return;
+		}
+
 		if ( m_phase != Phase::Playing )
 			return;
 
@@ -290,7 +393,23 @@ namespace
 		}
 
 		const double songTime = SongTime();
+
+		// When game input isn't blocked, the engine sends key releases only to the game
+		// bind (e.g. -forward), not to us. So check whether held keys are still down.
+		for ( int column = 0; column < NUM_COLUMNS; ++column )
+		{
+			if ( m_game->IsColumnHeld( column ) && !inputsystem->IsButtonDown( COLUMN_KEYS[column] ) )
+				m_game->Release( column, songTime );
+		}
+
 		m_game->Update( songTime );
+
+		if ( m_endSongTime > 0.0 )
+		{
+			if ( songTime >= m_endSongTime )
+				ShowResults();
+			return;
+		}
 
 		// Play the entire song: finish once the notes are done and the music has stopped.
 		const bool notesDone = songTime > m_game->GetLastNoteTime() + WINDOW_GOOD;
@@ -305,7 +424,7 @@ namespace
 		if ( pszCurrentBinding && !Q_stricmp( pszCurrentBinding, "toggleconsole" ) )
 			return 1;
 
-		if ( keynum == KEY_ESCAPE )
+		if ( keynum == KEY_ESCAPE && !m_options.locked )
 		{
 			if ( down )
 			{
@@ -331,7 +450,7 @@ namespace
 			}
 		}
 
-		return 0;
+		return m_options.takeOverInput ? 0 : 1;
 	}
 
 	void CRhythmPanel::Paint()
@@ -340,17 +459,25 @@ namespace
 			return;
 
 		vgui::surface()->DrawSetColor( 0, 0, 0, 210 );
-		vgui::surface()->DrawFilledRect( 0, 0, GetWide(), GetTall() );
+		vgui::surface()->DrawFilledRect( 0, 0, GameWide(), GetTall() );
 
 		if ( m_phase == Phase::Playing )
 			PaintPlaying();
 		else if ( m_phase == Phase::Results )
 			PaintResults();
+
+		// White flash over the whole screen, fading out.
+		const double flashLeft = m_flashEndTime - Plat_FloatTime();
+		if ( flashLeft > 0.0 )
+		{
+			vgui::surface()->DrawSetColor( 255, 255, 255, int( 255 * flashLeft / FLASH_IN_TIME ) );
+			vgui::surface()->DrawFilledRect( 0, 0, GetWide(), GetTall() );
+		}
 	}
 
 	void CRhythmPanel::PaintPlaying()
 	{
-		const float screenWide = GetWide();
+		const float screenWide = GameWide();
 		const float screenTall = GetTall();
 		const float arrowSize = screenTall * 0.09f;
 		const float laneSpacing = arrowSize * 1.15f;
@@ -424,7 +551,7 @@ namespace
 	{
 		const Results results = m_game->GetResults();
 		const Chart &chart = m_game->GetChart();
-		const int centerX = GetWide() / 2;
+		const int centerX = GameWide() / 2;
 		const int lineTall = GetTall() / 18;
 		int y = GetTall() / 8;
 
@@ -447,7 +574,8 @@ namespace
 		DrawCenteredText( m_fontSmall, centerX, y, white, CFmtStr( "Max combo  %d", results.maxCombo ) );
 		y += lineTall * 2;
 
-		DrawCenteredText( m_fontSmall, centerX, y, Color( 160, 160, 160, 255 ), "Press Escape to close" );
+		if ( !m_options.locked )
+			DrawCenteredText( m_fontSmall, centerX, y, Color( 160, 160, 160, 255 ), "Press Escape to close" );
 	}
 
 	/// Temporary arrow: a triangle head on a rectangular stem, rotated to face the column's direction.
@@ -506,11 +634,16 @@ namespace
 		char difficulty[64];
 		msg.ReadString( song, sizeof( song ) );
 		msg.ReadString( difficulty, sizeof( difficulty ) );
+		StartOptions options;
+		options.duration = msg.ReadFloat();
+		options.locked = msg.ReadOneBit() != 0;
+		options.flashIn = msg.ReadOneBit() != 0;
+		options.takeOverInput = msg.ReadOneBit() != 0;
 
 		if ( !s_pPanel )
 			s_pPanel = new CRhythmPanel( enginevgui->GetPanel( PANEL_CLIENTDLL ) );
 
-		s_pPanel->Start( song, difficulty );
+		s_pPanel->Start( song, difficulty, options );
 	}
 
 	class CRhythmSystem : public CAutoGameSystem
@@ -546,6 +679,11 @@ namespace
 bool IsMinigameActive()
 {
 	return s_pPanel && s_pPanel->IsActive();
+}
+
+bool IsMinigameTakingOverInput()
+{
+	return s_pPanel && s_pPanel->IsTakingOverInput();
 }
 
 int MinigameKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding )

@@ -13,11 +13,23 @@
 
 class CBasePlayer;
 
+struct RhythmMinigameOptions
+{
+	float flDuration = 0.0f;  ///< Seconds to play for, including the lead-in. 0 plays the whole song.
+	bool bLocked = false;     ///< The player can't quit with Escape, and the score screen closes by itself.
+	bool bFlashIn = false;    ///< The screen flashes white and fades into the minigame.
+	bool bFreeze = true;      ///< Freeze the player and block game input. Otherwise they can still move and look around.
+};
+
 /**
- * Freezes the player in place and starts the rhythm minigame on their client.
- * The song is loaded from songs/<song>/<song>.sm on the client.
- * The player is unfrozen when their client reports the score (or a load error).
+ * Starts the rhythm minigame on the player's client. If it freezes them, they're
+ * unfrozen when their client reports the score (or a load error).
+ * Bots can't play, so a freezing minigame just freezes them for flDuration.
+ *
+ * @param pszSong  Loaded from songs/<song>/<song>.sm on the client. Empty picks a random
+ *                 song from the client's own songs folder.
  */
-void StartRhythmMinigame( CBasePlayer *pPlayer, const char *pszSong, const char *pszDifficulty = "Hard" );
+void StartRhythmMinigame( CBasePlayer *pPlayer, const char *pszSong, const char *pszDifficulty = "Hard",
+                          const RhythmMinigameOptions &options = {} );
 
 #endif // RHYTHM_MINIGAME_H

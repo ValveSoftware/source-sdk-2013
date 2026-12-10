@@ -483,11 +483,7 @@ MigrationBackup/
 FodyWeavers.xsd
 
 # VS Code files for those working on multiple tools
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+.vscode/
 *.code-workspace
 
 # Local History for Visual Studio Code
@@ -519,6 +515,10 @@ game/mod_*_linux64
 
 # Local-only content mounted from other games you own (e.g. CS:S). NEVER commit.
 game/mod_*/local_content/
+
+# Rhythm minigame songs (charts and audio). Many aren't free to redistribute, so keep them local.
+game/mod_*/songs/
+game/mod_*/sound/songs/
 # Ninja / build products
 src/.ninja_deps
 src/.ninja_log

@@ -11,3 +11,25 @@
 
 	"wave"			"weapons/antbomb/toss.wav"
 }
+
+// Placeholder: the frag's explosion until there's a real flashbang sound.
+"FlashbangGrenade.Detonate"
+{
+	"channel"		"CHAN_WEAPON"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_140dB"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"^weapons/explode3.wav"
+}
+
+// Placeholder: the frag's explosion until there's a real flash mob sound.
+"FlashMobGrenade.Detonate"
+{
+	"channel"		"CHAN_WEAPON"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_140dB"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"^weapons/explode3.wav"
+}

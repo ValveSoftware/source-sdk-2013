@@ -127,22 +127,26 @@ void ClientModeHL2MPNormal::Init()
 
 
 //-----------------------------------------------------------------------------
-// Mod: while the rhythm minigame is up, it gets every key and game binds don't run.
+// Mod: while the rhythm minigame is up, it gets keys first and decides whether game binds still run.
 //-----------------------------------------------------------------------------
 int ClientModeHL2MPNormal::KeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding )
 {
 	if ( !engine->Con_IsVisible() && Rhythm::IsMinigameActive() )
-		return Rhythm::MinigameKeyInput( down, keynum, pszCurrentBinding );
+	{
+		const int result = Rhythm::MinigameKeyInput( down, keynum, pszCurrentBinding );
+		if ( result == 0 || Rhythm::IsMinigameTakingOverInput() )
+			return result;
+	}
 
 	return BaseClass::KeyInput( down, keynum, pszCurrentBinding );
 }
 
 //-----------------------------------------------------------------------------
-// Mod: keep the view still while the rhythm minigame is up.
+// Mod: keep the view still while the rhythm minigame is blocking input.
 //-----------------------------------------------------------------------------
 void ClientModeHL2MPNormal::OverrideMouseInput( float *x, float *y )
 {
-	if ( Rhythm::IsMinigameActive() )
+	if ( Rhythm::IsMinigameTakingOverInput() )
 	{
 		*x = 0.0f;
 		*y = 0.0f;
