@@ -40,8 +40,8 @@ namespace HL2MPMovement
 	/// Sets the move's max speed from the active weapon and whether the player is walking.
 	void HandleSpeedChanges( CBasePlayer *pPlayer, CMoveData *mv );
 
-	/// Full lean tilt in degrees. The body pivots on its feet, so standing this moves the eyes ~16.5 units sideways.
-	constexpr float LEAN_ANGLE = 15.0f;
+	/// Full lean tilt in degrees. The body pivots on its feet, so standing this moves the eyes ~22 units sideways.
+	constexpr float LEAN_ANGLE = 20.0f;
 
 	/// Seconds to go from upright to a full lean.
 	constexpr float LEAN_TIME = 0.2f;
@@ -58,8 +58,8 @@ namespace HL2MPMovement
 	/// Seconds a slide lasts on flat ground.
 	constexpr float SLIDE_DURATION = 1.3f;
 
-	/// Camera roll in degrees while sliding (negative tilts left).
-	constexpr float SLIDE_CAMERA_ROLL = -4.0f;
+	/// Camera roll in degrees when sliding straight sideways; it tilts toward the slide and is level when sliding straight ahead.
+	constexpr float SLIDE_CAMERA_ROLL = 4.0f;
 
 	/// Sound played while sliding.
 	constexpr const char *SLIDE_SOUND = "Player.Slide";

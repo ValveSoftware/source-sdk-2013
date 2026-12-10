@@ -89,11 +89,13 @@ namespace
 
 		void PlayerMove() override;
 		void Friction() override;
+		void OnLand( float flFallVelocity ) override;
 
 	private:
 		CHL2MP_Player *GetHL2MPPlayer() const { return static_cast<CHL2MP_Player *>( player ); }
 		void UpdateLean( CHL2MP_Player *pPlayer );
 		void UpdateSlide( CHL2MP_Player *pPlayer );
+		void TryStartSlide( CHL2MP_Player *pPlayer );
 		void PlaySlideSound( CHL2MP_Player *pPlayer, bool bStart );
 	};
 
@@ -136,19 +138,22 @@ namespace
 		pPlayer->SetLeanAmount( flLean );
 	}
 
-	void CHL2MPGameMovement::UpdateSlide( CHL2MP_Player *pPlayer )
+	bool CanSlide( CHL2MP_Player *pPlayer )
 	{
-		const bool bCanSlide = pPlayer->IsAlive()
+		return pPlayer->IsAlive()
 			&& pPlayer->GetMoveType() == MOVETYPE_WALK
 			&& pPlayer->GetGroundEntity() != nullptr
 			&& pPlayer->GetWaterLevel() < WL_Waist;
+	}
+
+	void CHL2MPGameMovement::UpdateSlide( CHL2MP_Player *pPlayer )
+	{
 		const bool bDuckHeld = ( mv->m_nButtons & IN_DUCK ) != 0;
-		const float flRunSpeed = HL2MPMovement::GetRunSpeed( pPlayer );
-		const float flSpeed = mv->m_vecVelocity.Length2D();
 
 		if ( pPlayer->IsSliding() )
 		{
-			if ( !bCanSlide || !bDuckHeld || flSpeed < flRunSpeed * HL2MPMovement::SLIDE_END_SPEED_FRACTION )
+			const float flEndSpeed = HL2MPMovement::GetRunSpeed( pPlayer ) * HL2MPMovement::SLIDE_END_SPEED_FRACTION;
+			if ( !CanSlide( pPlayer ) || !bDuckHeld || mv->m_vecVelocity.Length2D() < flEndSpeed )
 			{
 				pPlayer->SetSliding( false );
 				PlaySlideSound( pPlayer, false );
@@ -156,8 +161,25 @@ namespace
 			return;
 		}
 
-		const bool bDuckPressed = bDuckHeld && !( mv->m_nOldButtons & IN_DUCK );
-		if ( !bCanSlide || !bDuckPressed || flSpeed < flRunSpeed * HL2MPMovement::SLIDE_MIN_SPEED_FRACTION )
+		if ( bDuckHeld && !( mv->m_nOldButtons & IN_DUCK ) )
+			TryStartSlide( pPlayer );
+	}
+
+	// Landing with crouch held starts a slide, so you can bhop straight into one.
+	void CHL2MPGameMovement::OnLand( float flFallVelocity )
+	{
+		BaseClass::OnLand( flFallVelocity );
+
+		CHL2MP_Player *pPlayer = GetHL2MPPlayer();
+		if ( !pPlayer->IsSliding() && ( mv->m_nButtons & IN_DUCK ) )
+			TryStartSlide( pPlayer );
+	}
+
+	void CHL2MPGameMovement::TryStartSlide( CHL2MP_Player *pPlayer )
+	{
+		const float flRunSpeed = HL2MPMovement::GetRunSpeed( pPlayer );
+		const float flSpeed = mv->m_vecVelocity.Length2D();
+		if ( !CanSlide( pPlayer ) || flSpeed < flRunSpeed * HL2MPMovement::SLIDE_MIN_SPEED_FRACTION )
 			return;
 
 		const float flBoosted = std::max( flSpeed, flRunSpeed * HL2MPMovement::SLIDE_BOOST );

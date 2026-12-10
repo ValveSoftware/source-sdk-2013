@@ -896,8 +896,17 @@ void C_HL2MP_Player::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNea
 
 	BaseClass::CalcView( eyeOrigin, eyeAngles, zNear, zFar, fov );
 
-	// Mod: roll the camera with the lean, and a little while sliding.
-	const float flSlideRollTarget = IsSliding() ? HL2MPMovement::SLIDE_CAMERA_ROLL : 0.0f;
+	// Mod: roll the camera with the lean, and toward the slide's direction while sliding.
+	float flSlideRollTarget = 0.0f;
+	if ( IsSliding() )
+	{
+		Vector vecSlideDir = GetAbsVelocity();
+		vecSlideDir.z = 0.0f;
+		Vector vecRight;
+		AngleVectors( QAngle( 0.0f, eyeAngles[YAW], 0.0f ), nullptr, &vecRight, nullptr );
+		if ( VectorNormalize( vecSlideDir ) > 0.0f )
+			flSlideRollTarget = HL2MPMovement::SLIDE_CAMERA_ROLL * DotProduct( vecSlideDir, vecRight );
+	}
 	m_flSlideCameraRoll = Approach( flSlideRollTarget, m_flSlideCameraRoll, fabsf( HL2MPMovement::SLIDE_CAMERA_ROLL ) * gpGlobals->frametime / 0.15f );
 	eyeAngles[ROLL] += GetLeanAngle() + m_flSlideCameraRoll;
 }
