@@ -693,6 +693,13 @@ const char *CTFWeaponBase::GetWorldModel( void ) const
 		{
 			iClass = pPlayer->GetPlayerClass()->GetClassIndex();
 			iTeam = pPlayer->GetTeamNumber();
+			
+			//if this is a disguise weapon we need the disguise target's team and class
+			if ( m_bDisguiseWeapon )
+			{
+				iClass = ( pPlayer->m_Shared.GetDisguiseClass() ? pPlayer->m_Shared.GetDisguiseClass() : iClass );
+				iTeam = ( pPlayer->m_Shared.GetDisguiseTeam() ? pPlayer->m_Shared.GetDisguiseTeam() : iTeam );
+			}
 		}
 
 		return pItem->GetPlayerDisplayModel( iClass, iTeam );
@@ -3374,7 +3381,7 @@ void CTFWeaponBase::UpdateAttachmentModels( void )
 						{
 							attachedmodel_t	*pModel = pItemDef->GetAttachedModelDataFestivized( iTeamNumber, i );
 
-							int iModelIndex = modelinfo->GetModelIndex( pModel->m_pszModelName );
+							int iModelIndex = modelinfo->GetModelIndex(GameRules() ? GameRules()->TranslateEffectForVisionFilter("weapons", pModel->m_pszModelName) : pModel->m_pszModelName);
 							if ( iModelIndex >= 0 )
 							{
 								AttachedModelData_t attachedModelData;
