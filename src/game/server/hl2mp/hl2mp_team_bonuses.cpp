@@ -60,7 +60,7 @@ namespace
 		void LevelInitPostEntity() override
 		{
 			m_flNextTick = 0.0f;
-			m_iRound = 0;
+			m_flRoundEndTime = 0.0f;
 		}
 
 		void FrameUpdatePostEntityThink() override
@@ -69,10 +69,10 @@ namespace
 			if ( !pRules )
 				return;
 
-			// A new round number without a round end in between (mp_restartgame) cures too.
-			if ( pRules->GetRoundState() != RoundState::Playing || pRules->GetRoundNumber() != m_iRound )
+			// A new round without a round end in between (mp_restartgame) cures too.
+			if ( pRules->GetRoundState() != RoundState::Playing || pRules->GetRoundStateEndTime() != m_flRoundEndTime )
 			{
-				m_iRound = pRules->GetRoundNumber();
+				m_flRoundEndTime = pRules->GetRoundStateEndTime();
 				Psychosis_CureAll();
 				m_flNextTick = 0.0f;
 				return;
@@ -142,7 +142,7 @@ namespace
 		}
 
 		float m_flNextTick = 0.0f;
-		int m_iRound = 0;
+		float m_flRoundEndTime = 0.0f;	///< Of the round being scored; changes when a new round starts.
 	};
 
 	CTeamBonusSystem g_TeamBonusSystem;

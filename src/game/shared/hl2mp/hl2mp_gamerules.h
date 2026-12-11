@@ -160,6 +160,7 @@ public:
 	RoundState GetRoundState() const { return static_cast<RoundState>( m_iRoundState.Get() ); }
 	int GetRoundNumber() const { return m_iRoundNumber; }
 	float GetRoundStateTimeLeft() const;	///< Seconds until the round timer or the break runs out.
+	float GetRoundStateEndTime() const { return m_flRoundStateEndTime; }	///< New for every round, even a restarted round 1.
 	int GetRoundWins( int iTeam ) const;
 	int GetRoundWinner() const { return m_iRoundWinner; }	///< Winner of the last round (or match); TEAM_UNASSIGNED for a draw.
 #ifndef CLIENT_DLL
