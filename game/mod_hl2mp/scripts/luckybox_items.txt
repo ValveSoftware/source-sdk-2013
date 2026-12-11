@@ -14,4 +14,5 @@
 	"item"	"weapon_psychosis"
 	"item"	"weapon_knife"
 	"item"	"weapon_awp"
+	"item"	"weapon_chaser"
 }
