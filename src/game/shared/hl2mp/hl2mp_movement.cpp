@@ -37,7 +37,7 @@ namespace HL2MPMovement
 float GetRunSpeed( CBasePlayer *pPlayer )
 {
 	auto *pWeapon = dynamic_cast<CWeaponHL2MPBase *>( pPlayer->GetActiveWeapon() );
-	return pWeapon ? pWeapon->GetHL2MPWpnData().m_flMaxPlayerSpeed : DEFAULT_RUN_SPEED;
+	return pWeapon ? pWeapon->GetMaxPlayerSpeed() : DEFAULT_RUN_SPEED;
 }
 
 bool IsWalking( const CBasePlayer *pPlayer )

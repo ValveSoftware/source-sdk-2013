@@ -201,7 +201,8 @@ void CHUDQuickInfo::OnThink()
 		return;
 
 	// see if we should fade in/out
-	bool bFadeOut = player->IsZoomed();
+	// Mod: also fade out while a weapon is zoomed (sniper scope), so nothing sits in the scope.
+	bool bFadeOut = player->IsZoomed() || ( player->GetActiveWeapon() && player->GetActiveWeapon()->IsWeaponZoomed() );
 
 	// check if the state has changed
 	if ( m_bFadedOut != bFadeOut )

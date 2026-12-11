@@ -57,6 +57,9 @@ public:
 	
 	CHL2MPSWeaponInfo const	&GetHL2MPWpnData() const;
 
+	// Mod: run speed while this is the active weapon. Scoped weapons override it to slow down.
+	virtual float GetMaxPlayerSpeed() const { return GetHL2MPWpnData().m_flMaxPlayerSpeed; }
+
 
 	virtual void FireBullets( const FireBulletsInfo_t &info );
 	virtual void FallInit( void );
