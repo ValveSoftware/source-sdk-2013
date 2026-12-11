@@ -6,7 +6,7 @@
  * - Firing drops the scope; it comes back for the next shot once the bolt is cycled.
  * - Accurate only while scoped (and fully zoomed in), standing still or walking slowly.
  * - Slower to run with, and slower again while scoped.
- * - Bullets go through walls, losing damage for each one (CS:S penetration rules).
+ * - Bullets go through walls and players, losing damage for each one (CS:S penetration rules).
  * - Ignores suit armor and is always dropped on death.
  *
  * Uses the crossbow's models and the .357's shot sound until it has its own.
@@ -62,8 +62,9 @@ namespace
 	constexpr float MOVE_SPEED_THRESHOLD = 11.0f;
 
 	// Wall penetration, from the CS:S AWP (.338 Magnum).
-	constexpr int MAX_PENETRATIONS = 3;			///< Walls one bullet can go through.
+	constexpr int MAX_PENETRATIONS = 3;			///< Walls and players one bullet can go through.
 	constexpr float PENETRATION_POWER = 45.0f;	///< Units of wall it can go through in total, before the material scales it.
+	constexpr float BODY_THICKNESS = 24.0f;		///< What going through a player costs; CS:S measures bodies in 24-unit steps.
 	constexpr float EXIT_STEP = 4.0f;			///< Step size when looking for the far side of a wall.
 
 	/// How a material affects penetration: power scales how thick a wall can be, damage is kept per wall.
@@ -333,25 +334,14 @@ void CWeaponAWP::FireBullet( CBasePlayer *pPlayer, float flSpread )
 	float flPower = PENETRATION_POWER;
 	m_flBulletDamageScale = 1.0f;
 
-	for ( int iWalls = 0; ; ++iWalls )
+	CBaseEntity *pIgnore = nullptr;	// the player the bullet just went through
+
+	for ( int iPenetrations = 0; ; ++iPenetrations )
 	{
-		FireBulletsInfo_t info;
-		info.m_iShots = 1;
-		info.m_vecSrc = vecSrc;
-		info.m_vecDirShooting = vecDir;
-		info.m_vecSpread = vec3_origin;
-		info.m_flDistance = MAX_TRACE_LENGTH;
-		info.m_iAmmoType = m_iPrimaryAmmoType;
-		info.m_iTracerFreq = ( iWalls == 0 ) ? 1 : 0;	// one tracer, from the muzzle
-		info.m_pAttacker = pPlayer;
-		pPlayer->FireBullets( info );	// through the player: skips the shooter, lag compensated, script damage
-
-		if ( iWalls == MAX_PENETRATIONS )
-			break;
-
-		// Find what stopped it, with the same lag compensation the bullet had.
+		// See what this part of the shot hits, with the bullet's lag compensation, before its damage
+		// can kill or break it.
 		trace_t tr;
-		CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
+		CTraceFilterSkipTwoEntities filter( pPlayer, pIgnore, COLLISION_GROUP_NONE );
 #ifndef CLIENT_DLL
 		lagcompensation->StartLagCompensation( pPlayer, pPlayer->GetCurrentCommand() );
 #endif
@@ -360,9 +350,37 @@ void CWeaponAWP::FireBullet( CBasePlayer *pPlayer, float flSpread )
 		lagcompensation->FinishLagCompensation( pPlayer );
 #endif
 
-		// Only walls and objects: not players or NPCs, the sky or terrain (displacements are hollow).
-		if ( tr.fraction == 1.0f || !tr.m_pEnt || tr.m_pEnt->MyCombatCharacterPointer() || ( tr.surface.flags & SURF_SKY ) || tr.IsDispSurface() )
+		FireBulletsInfo_t info;
+		info.m_iShots = 1;
+		info.m_vecSrc = vecSrc;
+		info.m_vecDirShooting = vecDir;
+		info.m_vecSpread = vec3_origin;
+		info.m_flDistance = MAX_TRACE_LENGTH;
+		info.m_iAmmoType = m_iPrimaryAmmoType;
+		info.m_iTracerFreq = ( iPenetrations == 0 ) ? 1 : 0;	// one tracer, from the muzzle
+		info.m_pAttacker = pPlayer;
+		info.m_pAdditionalIgnoreEnt = pIgnore;
+		pPlayer->FireBullets( info );	// through the player: skips the shooter, lag compensated, script damage
+
+		if ( iPenetrations == MAX_PENETRATIONS )
 			break;
+
+		// Not the sky or terrain (displacements are hollow).
+		if ( tr.fraction == 1.0f || !tr.m_pEnt || ( tr.surface.flags & SURF_SKY ) || tr.IsDispSurface() )
+			break;
+
+		// Players and NPCs: carry on from where it went in, ignoring them, like default material.
+		if ( tr.m_pEnt->MyCombatCharacterPointer() )
+		{
+			if ( flPower < BODY_THICKNESS )
+				break;
+
+			flPower -= BODY_THICKNESS;
+			m_flBulletDamageScale *= DEFAULT_PENETRATION.flDamage;
+			vecSrc = tr.endpos;
+			pIgnore = tr.m_pEnt;
+			continue;
+		}
 
 #ifndef CLIENT_DLL
 		// FireBullets already sends bullets on through breakable glass.
@@ -379,6 +397,7 @@ void CWeaponAWP::FireBullet( CBasePlayer *pPlayer, float flSpread )
 		flPower -= ( vecExit - tr.endpos ).Length() / material.flPower;
 		m_flBulletDamageScale *= material.flDamage;
 		vecSrc = vecExit + vecDir;	// just past the far side
+		pIgnore = nullptr;
 	}
 
 	m_flBulletDamageScale = 1.0f;
