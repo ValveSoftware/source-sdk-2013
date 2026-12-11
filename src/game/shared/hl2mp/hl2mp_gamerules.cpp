@@ -34,6 +34,7 @@
 	#include "hl2mp_gameinterface.h"
 	#include "hl2mp_cvars.h"
 	#include "hl2mp_fps_leaderboard.h"
+	#include "hl2mp_duel.h"
 
 extern void respawn(CBaseEntity *pEdict, bool fCopyCorpse);
 
@@ -870,6 +871,15 @@ void CHL2MPRules::Precache( void )
 }
 
 #ifdef GAME_DLL
+// Mod: honor duels are sealed off, and the two duelists can always hurt each other, even on the same team.
+bool CHL2MPRules::FPlayerCanTakeDamage( CBasePlayer *pPlayer, CBaseEntity *pAttacker, const CTakeDamageInfo &info )
+{
+	if ( const std::optional<bool> bDuel = HonorDuel_CanTakeDamage( pPlayer, pAttacker ) )
+		return *bDuel;
+
+	return BaseClass::FPlayerCanTakeDamage( pPlayer, pAttacker, info );
+}
+
 bool CHL2MPRules::IsOfficialMap( void )
 { 
 	static const char *s_OfficialMaps[] =
@@ -921,6 +931,10 @@ bool CHL2MPRules::ShouldCollide( int collisionGroup0, int collisionGroup1 )
 bool CHL2MPRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 {
 #ifndef CLIENT_DLL
+	// Mod: picks from the honor duel's player menu. Checked first because CTeamplayRules swallows "menuselect".
+	if ( FStrEq( args[0], "menuselect" ) && args.ArgC() >= 2 && HonorDuel_MenuSelect( ToBasePlayer( pEdict ), atoi( args[1] ) ) )
+		return true;
+
 	if( BaseClass::ClientCommand( pEdict, args ) )
 		return true;
 
