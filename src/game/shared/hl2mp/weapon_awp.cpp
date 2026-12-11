@@ -101,7 +101,7 @@ namespace
 		return DEFAULT_PENETRATION;
 	}
 
-	/// Hits only one entity (or only the world).
+	/// Hits only one entity, or only the world and its static props (bullets report those as the world).
 	class CTraceFilterOnlyEntity : public CTraceFilter
 	{
 	public:
@@ -109,12 +109,13 @@ namespace
 
 		bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask ) override
 		{
-			return EntityFromEntityHandle( pHandleEntity ) == m_pEntity;
+			CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );	// null for static props
+			return m_pEntity->IsWorld() ? ( !pEntity || pEntity->IsWorld() ) : pEntity == m_pEntity;
 		}
 
 		TraceType_t GetTraceType() const override
 		{
-			return m_pEntity->IsWorld() ? TRACE_WORLD_ONLY : TRACE_ENTITIES_ONLY;
+			return m_pEntity->IsWorld() ? TRACE_EVERYTHING : TRACE_ENTITIES_ONLY;
 		}
 
 	private:
