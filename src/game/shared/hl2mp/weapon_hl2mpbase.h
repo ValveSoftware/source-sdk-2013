@@ -45,6 +45,11 @@ public:
 
 		void Materialize( void );
 		virtual	int	ObjectCaps( void );
+
+		// Mod: hooks for this mod's weapons (the AWP uses all three).
+		virtual bool DropsOnDeath() const { return false; }	///< Dropped even when it isn't the active weapon.
+		virtual bool IgnoresArmor() const { return false; }	///< Its bullets' damage isn't absorbed by suit armor.
+		virtual void ModifyBulletDamage( CTakeDamageInfo *pInfo ) {}	///< Called for each bullet the owner fires while this is active.
 	#endif
 
 	// All predicted weapons need to implement and return true

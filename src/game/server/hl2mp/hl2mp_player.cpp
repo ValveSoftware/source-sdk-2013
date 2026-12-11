@@ -678,6 +678,12 @@ void CHL2MP_Player::FireBullets ( const FireBulletsInfo_t &info )
 		this->OnMyWeaponFired( pWeapon );
 }
 
+void CHL2MP_Player::ModifyFireBulletsDamage( CTakeDamageInfo *pInfo )
+{
+	if ( CWeaponHL2MPBase *pWeapon = dynamic_cast<CWeaponHL2MPBase *>( GetActiveWeapon() ) )
+		pWeapon->ModifyBulletDamage( pInfo );
+}
+
 void CHL2MP_Player::OnMyWeaponFired( CBaseCombatWeapon* weapon )
 {
 	BaseClass::OnMyWeaponFired( weapon );
@@ -1333,6 +1339,15 @@ void CHL2MP_Player::Event_Killed( const CTakeDamageInfo &info )
 
 	BaseClass::Event_Killed( subinfo );
 
+	// Mod: the base class only drops the active weapon; some weapons (the AWP) always go on the ground.
+	const Vector vecDropVelocity = GetAbsVelocity();
+	for ( int i = 0; i < MAX_WEAPONS; ++i )
+	{
+		CWeaponHL2MPBase *pWeapon = dynamic_cast<CWeaponHL2MPBase *>( GetWeapon( i ) );
+		if ( pWeapon && pWeapon->DropsOnDeath() )
+			Weapon_Drop( pWeapon, nullptr, &vecDropVelocity );
+	}
+
 	if ( info.GetDamageType() & DMG_DISSOLVE )
 	{
 		if ( m_hRagdoll )
@@ -1372,6 +1387,17 @@ int CHL2MP_Player::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 	m_vecTotalBulletForce += inputInfo.GetDamageForce();
 	
 	gamestats->Event_PlayerDamage( this, inputInfo );
+
+	// Mod: some weapons (the AWP) go straight through suit armor. Strip and restore it, like InputSetHealth.
+	const CWeaponHL2MPBase *pWeapon = dynamic_cast<CWeaponHL2MPBase *>( inputInfo.GetWeapon() );
+	if ( pWeapon && pWeapon->IgnoresArmor() )
+	{
+		const int iArmor = ArmorValue();
+		SetArmorValue( 0 );
+		const int iResult = BaseClass::OnTakeDamage( inputInfo );
+		SetArmorValue( iArmor );
+		return iResult;
+	}
 
 	return BaseClass::OnTakeDamage( inputInfo );
 }

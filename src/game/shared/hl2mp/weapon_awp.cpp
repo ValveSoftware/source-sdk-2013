@@ -6,6 +6,8 @@
  * - Firing drops the scope; it comes back for the next shot once the bolt is cycled.
  * - Accurate only while scoped (and fully zoomed in), standing still or walking slowly.
  * - Slower to run with, and slower again while scoped.
+ * - Bullets go through walls, losing damage for each one (CS:S penetration rules).
+ * - Ignores suit armor and is always dropped on death.
  *
  * Uses the crossbow's models and the .357's shot sound until it has its own.
  *
@@ -14,11 +16,16 @@
 
 #include "cbase.h"
 #include "in_buttons.h"
+#include "decals.h"
+#include "physics_shared.h"
+#include "shot_manipulator.h"
 
 #ifdef CLIENT_DLL
 	#include "c_hl2mp_player.h"
 #else
 	#include "hl2mp_player.h"
+	#include "ilagcompensationmanager.h"
+	#include "func_break.h"
 #endif
 
 #include "weapon_hl2mpbasehlmpcombatweapon.h"
@@ -53,6 +60,84 @@ namespace
 	constexpr float SPREAD_UNSCOPED = 0.08f;	///< Added when not fully zoomed in.
 	constexpr float RUN_SPEED_THRESHOLD = 154.0f;
 	constexpr float MOVE_SPEED_THRESHOLD = 11.0f;
+
+	// Wall penetration, from the CS:S AWP (.338 Magnum).
+	constexpr int MAX_PENETRATIONS = 3;			///< Walls one bullet can go through.
+	constexpr float PENETRATION_POWER = 45.0f;	///< Units of wall it can go through in total, before the material scales it.
+	constexpr float EXIT_STEP = 4.0f;			///< Step size when looking for the far side of a wall.
+
+	/// How a material affects penetration: power scales how thick a wall can be, damage is kept per wall.
+	struct MaterialPenetration
+	{
+		char material;
+		float flPower;
+		float flDamage;
+	};
+
+	constexpr MaterialPenetration MATERIAL_PENETRATION[] =
+	{
+		{ CHAR_TEX_METAL,		0.5f,	0.3f },
+		{ CHAR_TEX_DIRT,		0.5f,	0.3f },
+		{ CHAR_TEX_CONCRETE,	0.4f,	0.25f },
+		{ CHAR_TEX_GRATE,		1.0f,	0.99f },
+		{ CHAR_TEX_VENT,		0.5f,	0.45f },
+		{ CHAR_TEX_TILE,		0.65f,	0.3f },
+		{ CHAR_TEX_COMPUTER,	0.4f,	0.45f },
+		{ CHAR_TEX_WOOD,		1.0f,	0.6f },
+	};
+	constexpr MaterialPenetration DEFAULT_PENETRATION = { 0, 1.0f, 0.5f };
+
+	const MaterialPenetration &GetMaterialPenetration( const trace_t &tr )
+	{
+		const surfacedata_t *pSurface = physprops->GetSurfaceData( tr.surface.surfaceProps );
+		if ( pSurface )
+		{
+			for ( const MaterialPenetration &entry : MATERIAL_PENETRATION )
+			{
+				if ( entry.material == pSurface->game.material )
+					return entry;
+			}
+		}
+		return DEFAULT_PENETRATION;
+	}
+
+	/// Hits only one entity (or only the world).
+	class CTraceFilterOnlyEntity : public CTraceFilter
+	{
+	public:
+		explicit CTraceFilterOnlyEntity( CBaseEntity *pEntity ) : m_pEntity( pEntity ) {}
+
+		bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask ) override
+		{
+			return EntityFromEntityHandle( pHandleEntity ) == m_pEntity;
+		}
+
+		TraceType_t GetTraceType() const override
+		{
+			return m_pEntity->IsWorld() ? TRACE_WORLD_ONLY : TRACE_ENTITIES_ONLY;
+		}
+
+	private:
+		CBaseEntity *m_pEntity;
+	};
+
+	/// Finds where a bullet that stopped at enterTr comes out of that wall, if it's no thicker than flMaxThickness.
+	bool FindWallExit( const trace_t &enterTr, const Vector &vecDir, float flMaxThickness, Vector &vecExit )
+	{
+		CTraceFilterOnlyEntity filter( enterTr.m_pEnt );
+		for ( float flDist = EXIT_STEP; flDist < flMaxThickness + EXIT_STEP; flDist += EXIT_STEP )
+		{
+			// Trace back to the entry point; if it doesn't start inside the wall, it's past the far side.
+			trace_t exitTr;
+			UTIL_TraceLine( enterTr.endpos + vecDir * flDist, enterTr.endpos, MASK_SHOT, &filter, &exitTr );
+			if ( !exitTr.startsolid )
+			{
+				vecExit = exitTr.endpos;
+				return ( vecExit - enterTr.endpos ).Length() <= flMaxThickness;
+			}
+		}
+		return false;
+	}
 }
 
 class CWeaponAWP : public CBaseHL2MPCombatWeapon, public IHL2MPScopedWeapon
@@ -80,6 +165,12 @@ public:
 
 	bool IsScoped() const override { return m_iZoomLevel > 0; }
 
+#ifndef CLIENT_DLL
+	bool DropsOnDeath() const override { return true; }
+	bool IgnoresArmor() const override { return true; }
+	void ModifyBulletDamage( CTakeDamageInfo *pInfo ) override;
+#endif
+
 #ifdef CLIENT_DLL
 	bool ShouldDrawCrosshair() override { return false; }	// snipers have no crosshair, like CS:S
 
@@ -91,6 +182,9 @@ public:
 private:
 	void SetZoomLevel( int iLevel, float flTime );
 	float GetSpread( CBasePlayer *pPlayer ) const;
+	void FireBullet( CBasePlayer *pPlayer, float flSpread );
+
+	float m_flBulletDamageScale = 1.0f;	///< Damage left after the walls the current bullet went through.
 
 	CNetworkVar( int, m_iZoomLevel );
 	CNetworkVar( int, m_iResumeZoomLevel );			///< Scope back in to this after the bolt cycles; 0 = don't.
@@ -205,16 +299,7 @@ void CWeaponAWP::PrimaryAttack()
 	SendWeaponAnim( ACT_VM_PRIMARYATTACK );
 	pPlayer->SetAnimation( PLAYER_ATTACK1 );
 
-	FireBulletsInfo_t info;
-	info.m_iShots = 1;
-	info.m_vecSrc = pPlayer->Weapon_ShootPosition();
-	info.m_vecDirShooting = pPlayer->GetAutoaimVector( AUTOAIM_SCALE_DEFAULT );
-	info.m_vecSpread = Vector( flSpread, flSpread, flSpread );
-	info.m_flDistance = MAX_TRACE_LENGTH;
-	info.m_iAmmoType = m_iPrimaryAmmoType;
-	info.m_iTracerFreq = 1;
-	info.m_pAttacker = pPlayer;
-	pPlayer->FireBullets( info );	// through the player: skips the shooter, lag compensated, script damage
+	FireBullet( pPlayer, flSpread );
 
 	m_iClip1 -= 1;
 	m_flNextPrimaryAttack = gpGlobals->curtime + CYCLE_TIME;
@@ -234,6 +319,77 @@ void CWeaponAWP::PrimaryAttack()
 	if ( m_iClip1 == 0 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 		pPlayer->SetSuitUpdate( "!HEV_AMO0", FALSE, 0 );
 }
+
+// Fires one bullet, then fires it again from the far side of each wall it can go through.
+void CWeaponAWP::FireBullet( CBasePlayer *pPlayer, float flSpread )
+{
+	// Spread the way FireBullets does it (same seed), so every part of the shot follows one line.
+	RandomSeed( CBaseEntity::GetPredictionRandomSeed() & 255 );
+	CShotManipulator manipulator( pPlayer->GetAutoaimVector( AUTOAIM_SCALE_DEFAULT ) );
+	const Vector vecDir = manipulator.ApplySpread( Vector( flSpread, flSpread, flSpread ) );
+
+	Vector vecSrc = pPlayer->Weapon_ShootPosition();
+	float flPower = PENETRATION_POWER;
+	m_flBulletDamageScale = 1.0f;
+
+	for ( int iWalls = 0; ; ++iWalls )
+	{
+		FireBulletsInfo_t info;
+		info.m_iShots = 1;
+		info.m_vecSrc = vecSrc;
+		info.m_vecDirShooting = vecDir;
+		info.m_vecSpread = vec3_origin;
+		info.m_flDistance = MAX_TRACE_LENGTH;
+		info.m_iAmmoType = m_iPrimaryAmmoType;
+		info.m_iTracerFreq = ( iWalls == 0 ) ? 1 : 0;	// one tracer, from the muzzle
+		info.m_pAttacker = pPlayer;
+		pPlayer->FireBullets( info );	// through the player: skips the shooter, lag compensated, script damage
+
+		if ( iWalls == MAX_PENETRATIONS )
+			break;
+
+		// Find what stopped it, with the same lag compensation the bullet had.
+		trace_t tr;
+		CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
+#ifndef CLIENT_DLL
+		lagcompensation->StartLagCompensation( pPlayer, pPlayer->GetCurrentCommand() );
+#endif
+		UTIL_TraceLine( vecSrc, vecSrc + vecDir * MAX_TRACE_LENGTH, MASK_SHOT, &filter, &tr );
+#ifndef CLIENT_DLL
+		lagcompensation->FinishLagCompensation( pPlayer );
+#endif
+
+		// Only walls and objects: not players or NPCs, the sky or terrain (displacements are hollow).
+		if ( tr.fraction == 1.0f || !tr.m_pEnt || tr.m_pEnt->MyCombatCharacterPointer() || ( tr.surface.flags & SURF_SKY ) || tr.IsDispSurface() )
+			break;
+
+#ifndef CLIENT_DLL
+		// FireBullets already sends bullets on through breakable glass.
+		const surfacedata_t *pSurface = physprops->GetSurfaceData( tr.surface.surfaceProps );
+		if ( pSurface && pSurface->game.material == CHAR_TEX_GLASS && tr.m_pEnt->ClassMatches( "func_breakable" ) && !tr.m_pEnt->HasSpawnFlags( SF_BREAK_NO_BULLET_PENETRATION ) )
+			break;
+#endif
+
+		const MaterialPenetration &material = GetMaterialPenetration( tr );
+		Vector vecExit;
+		if ( !FindWallExit( tr, vecDir, flPower * material.flPower, vecExit ) )
+			break;
+
+		flPower -= ( vecExit - tr.endpos ).Length() / material.flPower;
+		m_flBulletDamageScale *= material.flDamage;
+		vecSrc = vecExit + vecDir;	// just past the far side
+	}
+
+	m_flBulletDamageScale = 1.0f;
+}
+
+#ifndef CLIENT_DLL
+void CWeaponAWP::ModifyBulletDamage( CTakeDamageInfo *pInfo )
+{
+	pInfo->ScaleDamage( m_flBulletDamageScale );
+	pInfo->SetWeapon( this );	// so OnTakeDamage can tell it ignores armor
+}
+#endif
 
 void CWeaponAWP::SecondaryAttack()
 {
