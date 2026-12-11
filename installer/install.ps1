@@ -1,8 +1,10 @@
 <#
 .SYNOPSIS
-    Installs or updates the mod on Windows.
+    Installs or updates the mod on Windows, or only adds songs.
 
 .DESCRIPTION
+    First asks whether to install/update the mod or only add songs to an
+    installed mod. Installing:
     1. Asks Steam to install Source SDK Base 2013 Multiplayer if it isn't installed.
     2. Downloads the mod from the latest GitHub release.
     3. Unzips it into Steam's sourcemods folder. Files you've added (like your
@@ -118,6 +120,21 @@ function Import-Songs([string]$Source, [string]$ModDir)
     return $count
 }
 
+# Lets the player pick a folder and copies the songs in it into the mod.
+function Add-SongsFromFolder([string]$ModDir)
+{
+    $folder = Select-Folder 'Pick a song folder: one song, or a folder full of songs (StepMania .sm songs).'
+    if (-not $folder)
+    {
+        Write-Host 'No folder picked; skipping songs.'
+        return
+    }
+
+    Write-Host "Copying songs from $folder ..."
+    $count = Import-Songs $folder $ModDir
+    Write-Host "Added $count song(s)."
+}
+
 try
 {
     $steam = Get-SteamRegistry
@@ -126,6 +143,23 @@ try
     if (-not $sourceMods)
     {
         $sourceMods = Join-Path $steamRoot 'steamapps\sourcemods'
+    }
+    $modDir = Join-Path $sourceMods $ModFolder
+
+    Write-Host 'What do you want to do?'
+    Write-Host '  1) Install or update the mod'
+    Write-Host '  2) Only add songs for the rhythm minigame'
+    $choice = Read-Host 'Pick 1 or 2 (default 1)'
+    if ("$choice".Trim() -eq '2')
+    {
+        if (-not (Test-Path -LiteralPath $modDir))
+        {
+            throw "The mod isn't installed yet ($modDir). Run this again and pick 1 first."
+        }
+        Add-SongsFromFolder $modDir
+        Write-Host ''
+        Write-Host 'Done! The new songs are used the next time the game starts.'
+        exit 0
     }
 
     if (Test-SdkInstalled (Get-SteamLibraries $steamRoot))
@@ -143,7 +177,7 @@ try
     Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -OutFile $zip
 
     New-Item -ItemType Directory -Force -Path $sourceMods | Out-Null
-    Write-Host "Installing to $(Join-Path $sourceMods $ModFolder) ..."
+    Write-Host "Installing to $modDir ..."
     Expand-Archive -Path $zip -DestinationPath $sourceMods -Force
     Remove-Item $zip
 
@@ -151,17 +185,7 @@ try
     $answer = Read-Host 'Add songs for the rhythm minigame from a folder on this PC? (y/N)'
     if ($answer -match '^\s*y')
     {
-        $folder = Select-Folder 'Pick a song folder: one song, or a folder full of songs (StepMania .sm songs).'
-        if ($folder)
-        {
-            Write-Host "Copying songs from $folder ..."
-            $count = Import-Songs $folder (Join-Path $sourceMods $ModFolder)
-            Write-Host "Added $count song(s)."
-        }
-        else
-        {
-            Write-Host 'No folder picked; skipping songs.'
-        }
+        Add-SongsFromFolder $modDir
     }
 
     Write-Host ''
