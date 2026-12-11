@@ -288,7 +288,8 @@ private:
 	bool CheckForEnd();
 	void TimeUp();
 	void ReturnWinner();
-	void PrintToDuelists( const char *pszMessage );
+	/// Shows the big countdown number (0 for GO) to both duelists.
+	void SendCountdown( int iCount );
 
 	std::array<Duelist, 2> m_duelists;
 	Stage m_stage = Stage::Countdown;
@@ -363,7 +364,7 @@ void CHonorDuel::Begin( CBasePlayer *pChallenger, CBasePlayer *pTarget, const Ar
 	}
 
 	UTIL_ClientPrintAll( HUD_PRINTTALK, "%s1 challenged %s2 to an honor duel!", m_duelists[0].name.c_str(), m_duelists[1].name.c_str() );
-	PrintToDuelists( "3" );
+	SendCountdown( m_iCount );
 
 	SetThink( &CHonorDuel::DuelThink );
 	SetNextThink( gpGlobals->curtime + 1.0f );
@@ -429,7 +430,7 @@ bool CHonorDuel::IsAlive( int iDuelist ) const
 	return pPlayer && pPlayer->IsConnected() && pPlayer->IsAlive();
 }
 
-void CHonorDuel::PrintToDuelists( const char *pszMessage )
+void CHonorDuel::SendCountdown( int iCount )
 {
 	CRecipientFilter filter;
 	for ( const Duelist &duelist : m_duelists )
@@ -437,7 +438,11 @@ void CHonorDuel::PrintToDuelists( const char *pszMessage )
 		if ( CBasePlayer *pPlayer = duelist.hPlayer.Get() )
 			filter.AddRecipient( pPlayer );
 	}
-	UTIL_ClientPrintFilter( filter, HUD_PRINTCENTER, pszMessage );
+	filter.MakeReliable();
+
+	UserMessageBegin( filter, "DuelCountdown" );
+		WRITE_BYTE( iCount );
+	MessageEnd();
 }
 
 void CHonorDuel::DuelThink()
@@ -450,12 +455,12 @@ void CHonorDuel::DuelThink()
 	case Stage::Countdown:
 		if ( --m_iCount > 0 )
 		{
-			PrintToDuelists( std::to_string( m_iCount ).c_str() );
+			SendCountdown( m_iCount );
 			SetNextThink( gpGlobals->curtime + 1.0f );
 		}
 		else
 		{
-			PrintToDuelists( "GO!" );
+			SendCountdown( 0 );
 			for ( const Duelist &duelist : m_duelists )
 				duelist.hPlayer->RemoveFlag( FL_FROZEN );
 			m_stage = Stage::Fight;

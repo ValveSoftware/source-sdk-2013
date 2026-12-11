@@ -48,6 +48,8 @@ void RegisterUserMessages( void )
 
 	// Mod: starts the rhythm minigame on a client (song name, difficulty).
 	usermessages->Register( "RhythmStart", -1 );
+	// Mod: the honor duel's countdown number (0 for GO).
+	usermessages->Register( "DuelCountdown", 1 );
 
 #ifndef _X360
 	// NVNT register haptic user messages
