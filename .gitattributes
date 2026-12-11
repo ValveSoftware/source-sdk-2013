@@ -43,3 +43,4 @@ protoc binary
 ccache binary
 
 *_english.txt binary
+installer/*.bat text eol=crlf

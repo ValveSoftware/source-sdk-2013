@@ -1,0 +1,107 @@
+# Builds the mod for Linux and Windows when a version tag (v*) is pushed, and
+# publishes a GitHub release with:
+#   mod_hl2mp.zip  - the mod folder, ready to drop into Steam's sourcemods folder
+#   install.bat    - double-click installer for Windows (runs install.ps1)
+#   install.ps1    - the installer itself
+# installer/install.ps1 downloads mod_hl2mp.zip from the latest release.
+#
+# Added for this mod; not part of Valve's Source SDK.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (sniper)
+    runs-on: ubuntu-latest
+    container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        working-directory: src
+        shell: bash
+        run: |
+          # Same trick as build.yml: we're already inside the sniper container.
+          touch /run/.containerenv
+          env "$(sha256sum buildallprojects | cut -d ' ' -f 1)=buildallprojects" ./buildallprojects
+
+      - name: Strip debug info
+        # Release builds keep full debug info (~200 MB per library); players don't need it.
+        run: strip --strip-debug game/mod_hl2mp/bin/linux64/*.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-linux64
+          path: game/mod_hl2mp/bin/linux64/*.so
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Generate projects
+        working-directory: src
+        shell: cmd
+        run: createallprojects.bat
+
+      - name: Build
+        working-directory: src
+        shell: pwsh
+        run: |
+          $platform = (Select-String -Path everything.sln -Pattern 'Release\|(\w+) = Release' |
+                       Select-Object -First 1).Matches[0].Groups[1].Value
+          Write-Host "Building Release|$platform"
+          msbuild everything.sln /m /p:Configuration=Release /p:Platform=$platform
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-x64
+          path: game/mod_hl2mp/bin/x64/*.dll
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin-linux64
+          path: game/mod_hl2mp/bin/linux64
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin-x64
+          path: game/mod_hl2mp/bin/x64
+
+      - name: Package
+        working-directory: game
+        # The checkout only has tracked files, so gitignored local content never gets in.
+        run: zip -r ../mod_hl2mp.zip mod_hl2mp
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" mod_hl2mp.zip installer/install.bat installer/install.ps1 \
+            --title "$GITHUB_REF_NAME" --generate-notes
