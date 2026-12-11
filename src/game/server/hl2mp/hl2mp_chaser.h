@@ -1,6 +1,7 @@
 /**
  * @file hl2mp_chaser.h
- * @brief The chaser grenade (npc_chaser_grenade) and the NextBot it lets loose (npc_chaser).
+ * @brief The chaser grenade (npc_chaser_grenade) and the NextBot it lets loose (npc_chaser),
+ * shown to players as the "Curse of the Djinn".
  *
  * The chaser runs after the nearest living player, whoever they are, and kills anyone
  * it touches. It has 500 health.
@@ -19,6 +20,8 @@
 #include "NextBotBehavior.h"
 #include "NextBotGroundLocomotion.h"
 
+class CSprite;
+
 class CChaser : public NextBotCombatCharacter
 {
 public:
@@ -31,6 +34,7 @@ public:
 	void Spawn() override;
 	void Update() override;
 	void Event_Killed( const CTakeDamageInfo &info ) override;
+	void UpdateOnRemove() override;
 
 	DECLARE_INTENTION_INTERFACE( CChaser )
 	NextBotGroundLocomotion *GetLocomotionInterface() const override { return m_pLocomotor; }
@@ -38,12 +42,18 @@ public:
 	/// Kills are credited to whoever threw the grenade.
 	void SetThrower( CBaseEntity *pThrower ) { m_hThrower = pThrower; }
 
+	/// Says a voice line on locking onto someone new, unless still saying the last one.
+	void OnNewTarget();
+
 private:
 	void KillTouchingPlayers();
 	void UpdateAnimation();
 
 	NextBotGroundLocomotion *m_pLocomotor;
 	EHANDLE m_hThrower;
+	CHandle<CSprite> m_hSprite;	///< The picture players see; the model itself is invisible.
+	float m_flVoiceDoneTime = 0.0f;
+	float m_flLightningTime = 0.0f;	///< When the spawn's lightning plays (after the announcement); 0 once played.
 	Activity m_currentActivity = ACT_INVALID;
 };
 

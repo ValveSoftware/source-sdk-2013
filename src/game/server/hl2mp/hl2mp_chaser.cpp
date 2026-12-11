@@ -1,13 +1,15 @@
 /**
  * @file hl2mp_chaser.cpp
- * @brief The chaser grenade (npc_chaser_grenade) and the NextBot it lets loose (npc_chaser).
+ * @brief The chaser grenade (npc_chaser_grenade) and the NextBot it lets loose (npc_chaser),
+ * shown to players as the "Curse of the Djinn".
  *
  * The chaser is a NextBot (like Valve's simple_bot) that always runs after the nearest
  * living player, on any team, including whoever threw it. It follows the nav mesh, or
  * runs straight at its target where there's no path. Anyone it touches dies, credited to
  * the thrower. It has 500 health and is removed by round resets like everything else.
  *
- * Uses the HL2 fast zombie's model until it has its own.
+ * It looks like a flat picture that always faces the camera (a sprite). The HL2 fast
+ * zombie's model is kept, invisible, for its hitboxes.
  *
  * Added for this mod; not part of Valve's Source SDK.
  */
@@ -15,6 +17,8 @@
 #include "cbase.h"
 #include "hl2mp_chaser.h"
 #include "collisionutils.h"
+#include "Sprite.h"
+#include "hl2mp_announcer.h"
 #include "nav_mesh.h"
 #include "NextBotUtil.h"
 #include "Path/NextBotChasePath.h"
@@ -25,6 +29,9 @@
 namespace
 {
 	constexpr const char *CHASER_MODEL = "models/zombie/fast.mdl";
+	constexpr const char *SPRITE_MATERIAL = "sprites/djinn.vmt";
+	constexpr float SPRITE_SCALE = 0.16f;		///< The texture is 512 pixels tall, so about 82 units.
+	constexpr float SPRITE_HEIGHT = 41.0f;		///< Sprite centre above the feet.
 	constexpr int CHASER_HEALTH = 500;
 	constexpr float RUN_SPEED = 250.0f;			///< Players run at 275 with most weapons out, a bit less with heavy ones.
 	constexpr float ACCELERATION = 1500.0f;
@@ -111,6 +118,8 @@ namespace
 			if ( m_retargetTimer.IsElapsed() || !pTarget || !pTarget->IsAlive() )
 			{
 				pTarget = FindNearestPlayer( me->GetAbsOrigin() );
+				if ( pTarget && pTarget != m_hTarget.Get() )
+					me->OnNewTarget();
 				m_hTarget = pTarget;
 				m_retargetTimer.Start( RETARGET_INTERVAL );
 			}
@@ -176,6 +185,11 @@ void CChaser::Precache()
 {
 	BaseClass::Precache();
 	PrecacheModel( CHASER_MODEL );
+	PrecacheModel( SPRITE_MATERIAL );
+	PrecacheScriptSound( "Djinn.General" );
+	PrecacheScriptSound( "Djinn.Death" );
+	PrecacheScriptSound( "Djinn.Curse" );
+	PrecacheScriptSound( "Djinn.Lightning" );
 }
 
 void CChaser::Spawn()
@@ -188,6 +202,21 @@ void CChaser::Spawn()
 	SetModel( CHASER_MODEL );
 	SetBloodColor( BLOOD_COLOR_RED );
 	SetSize( GetBodyInterface()->GetHullMins(), GetBodyInterface()->GetHullMaxs() );
+
+	// Hide the model (it still networks, which the parented sprite needs) and show the picture.
+	SetRenderMode( kRenderNone );
+	if ( CSprite *pSprite = CSprite::SpriteCreate( SPRITE_MATERIAL, GetAbsOrigin(), false ) )
+	{
+		pSprite->SetParent( this );
+		pSprite->SetLocalOrigin( Vector( 0, 0, SPRITE_HEIGHT ) );
+		pSprite->SetScale( SPRITE_SCALE );
+		pSprite->SetTransparency( kRenderTransAlpha, 255, 255, 255, 255, kRenderFxNone );
+		pSprite->TurnOn();
+		m_hSprite = pSprite;
+	}
+
+	// Announced to the whole map, then lightning.
+	m_flLightningTime = gpGlobals->curtime + Announcer_Play( "Djinn.Curse" );
 }
 
 void CChaser::Update()
@@ -196,6 +225,22 @@ void CChaser::Update()
 
 	UpdateAnimation();
 	KillTouchingPlayers();
+
+	if ( m_flLightningTime > 0.0f && gpGlobals->curtime >= m_flLightningTime )
+	{
+		Announcer_Play( "Djinn.Lightning" );
+		m_flLightningTime = 0.0f;
+	}
+}
+
+void CChaser::OnNewTarget()
+{
+	if ( gpGlobals->curtime < m_flVoiceDoneTime )
+		return;
+
+	float flDuration = 0.0f;
+	EmitSound( "Djinn.General", 0.0f, &flDuration );
+	m_flVoiceDoneTime = gpGlobals->curtime + flDuration;
 }
 
 void CChaser::UpdateAnimation()
@@ -244,9 +289,20 @@ void CChaser::Event_Killed( const CTakeDamageInfo &info )
 {
 	BaseClass::Event_Killed( info );
 
-	// The ragdoll removes us once it's made; without one, just go.
-	if ( !BecomeRagdoll( info, CalcDamageForceVector( info ) ) )
-		UTIL_Remove( this );
+	// From where it died, not from us, so removing us doesn't cut it off.
+	CPASAttenuationFilter filter( this, "Djinn.Death" );
+	EmitSound( filter, 0, "Djinn.Death", &GetAbsOrigin() );
+
+	// No ragdoll: it would be the hidden zombie model.
+	UTIL_Remove( this );
+}
+
+void CChaser::UpdateOnRemove()
+{
+	if ( m_hSprite )
+		UTIL_Remove( m_hSprite );
+
+	BaseClass::UpdateOnRemove();
 }
 
 //-----------------------------------------------------------------------------

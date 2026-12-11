@@ -1547,6 +1547,22 @@ ReturnSpot:
 } 
 
 
+// Mod: gives the player every weapon and item this mod adds (cheat).
+CON_COMMAND_F( giveallmod, "Gives you every weapon and item the mod adds.", FCVAR_CHEAT )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+	if ( !pPlayer || !pPlayer->IsAlive() )
+		return;
+
+	constexpr const char *MOD_WEAPONS[] =
+	{
+		"weapon_ak47", "weapon_knife", "weapon_awp", "weapon_ant_bomb", "weapon_flashbang",
+		"weapon_flashmob", "weapon_psychosis", "weapon_chaser", "weapon_duel",
+	};
+	for ( const char *pszWeapon : MOD_WEAPONS )
+		pPlayer->GiveNamedItem( pszWeapon );
+}
+
 CON_COMMAND( timeleft, "prints the time remaining in the match" )
 {
 	CHL2MP_Player *pPlayer = ToHL2MPPlayer( UTIL_GetCommandClient() );

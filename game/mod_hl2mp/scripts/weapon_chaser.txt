@@ -2,7 +2,7 @@
 WeaponData
 {
 	// Weapon data is loaded by both the Game and Client DLLs.
-	"printname"	"Chaser Grenade"
+	"printname"	"Curse of the Djinn"
 	"viewmodel"				"models/weapons/v_gnome.mdl"
 	"playermodel"			"models/weapons/w_gnome.mdl"
 	"anim_prefix"			"Grenade"

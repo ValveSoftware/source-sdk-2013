@@ -52,7 +52,7 @@ namespace
 
 	// Flash mob
 	constexpr float FLASH_MOB_DURATION = 15.0f;
-	constexpr const char *FLASH_MOB_DIFFICULTY = "Hard";
+	constexpr const char *FLASH_MOB_DIFFICULTY = "Easy";
 
 	/// Same as the frag grenade's filter: things this grenade's collision group passes
 	/// through but a normal object would hit (players, NPCs).
@@ -325,11 +325,17 @@ LINK_ENTITY_TO_CLASS( npc_flashmob, CFlashMobGrenade );
 void CFlashMobGrenade::Precache()
 {
 	PrecacheScriptSound( GetDetonateSound() );
+	PrecacheScriptSound( "FlashMob.Dance" );
 	BaseClass::Precache();
 }
 
 void CFlashMobGrenade::AffectPlayer( CBasePlayer *pPlayer, float flStrength )
 {
+	// Only the players it catches hear this.
+	CSingleUserRecipientFilter filter( pPlayer );
+	filter.MakeReliable();
+	EmitSound( filter, 0, "FlashMob.Dance" );
+
 	// Anyone who sees it at all gets pulled in.
 	RhythmMinigameOptions options;
 	options.flDuration = FLASH_MOB_DURATION;

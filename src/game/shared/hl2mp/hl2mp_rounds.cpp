@@ -17,11 +17,15 @@
 #include "team.h"
 #endif
 
+#ifndef CLIENT_DLL
+#include "hl2mp_announcer.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 ConVar mp_round_time( "mp_round_time", "10", FCVAR_NOTIFY | FCVAR_REPLICATED, "Minutes per round.", true, 0.1f, false, 0.0f );
-ConVar mp_round_scorelimit( "mp_round_scorelimit", "1000", FCVAR_NOTIFY | FCVAR_REPLICATED, "Points that win a round.", true, 1.0f, false, 0.0f );
+ConVar mp_round_scorelimit( "mp_round_scorelimit", "3000", FCVAR_NOTIFY | FCVAR_REPLICATED, "Points that win a round.", true, 1.0f, false, 0.0f );
 ConVar mp_round_bestof( "mp_round_bestof", "3", FCVAR_NOTIFY | FCVAR_REPLICATED, "Rounds per match; the first team to win most of them wins.", true, 1.0f, false, 0.0f );
 ConVar mp_round_break( "mp_round_break", "10", FCVAR_NOTIFY | FCVAR_REPLICATED, "Seconds to show the winner between rounds.", true, 0.0f, false, 0.0f );
 
@@ -52,7 +56,10 @@ void CHL2MPRules::AddTeamPoints( int iTeam, int iPoints, const char *pszLabel )
 		return;
 
 	CTeam *pTeam = GetGlobalTeam( iTeam );
+	const bool bWasNegative = pTeam->GetScore() < 0;
 	pTeam->AddScore( iPoints );
+	if ( !bWasNegative && pTeam->GetScore() < 0 )
+		Announcer_Play( iTeam == TEAM_RED ? "Announcer.RedNegative" : "Announcer.BlueNegative" );
 
 	if ( pszLabel )
 	{
@@ -148,6 +155,9 @@ void CHL2MPRules::EndRound( int iWinner )
 		m_iRoundState = static_cast<int>( RoundState::RoundOver );
 	}
 	m_flRoundStateEndTime = gpGlobals->curtime + mp_round_break.GetFloat();
+
+	if ( iWinner == TEAM_RED || iWinner == TEAM_BLUE )
+		Announcer_Play( iWinner == TEAM_RED ? "Announcer.RedWins" : "Announcer.BlueWins" );
 
 	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
 	{

@@ -55,3 +55,145 @@
 
 	"wave"			"physics/body/body_medium_scrape_smooth_loop1.wav"
 }
+
+// ---- Curse of the Djinn (npc_chaser) and the announcer
+
+// Said when the djinn locks onto a new player.
+"Djinn.General"
+{
+	"channel"		"CHAN_VOICE"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_95dB"
+	"pitch"			"PITCH_NORM"
+
+	"rndwave"
+	{
+		"wave"	"djinn/general_01.wav"
+		"wave"	"djinn/general_02.wav"
+		"wave"	"djinn/general_03.wav"
+		"wave"	"djinn/general_04.wav"
+		"wave"	"djinn/general_05.wav"
+		"wave"	"djinn/general_06.wav"
+		"wave"	"djinn/general_07.wav"
+		"wave"	"djinn/general_08.wav"
+		"wave"	"djinn/general_09.wav"
+		"wave"	"djinn/general_10.wav"
+		"wave"	"djinn/general_11.wav"
+		"wave"	"djinn/general_12.wav"
+		"wave"	"djinn/general_13.wav"
+		"wave"	"djinn/general_14.wav"
+		"wave"	"djinn/general_15.wav"
+	}
+}
+
+"Djinn.Death"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_95dB"
+	"pitch"			"PITCH_NORM"
+
+	"rndwave"
+	{
+		"wave"	"djinn/death_01.wav"
+		"wave"	"djinn/death_02.wav"
+		"wave"	"djinn/death_03.wav"
+		"wave"	"djinn/death_04.wav"
+		"wave"	"djinn/death_05.wav"
+		"wave"	"djinn/death_06.wav"
+		"wave"	"djinn/death_07.wav"
+	}
+}
+
+// Map-wide when a djinn appears, then the lightning.
+"Djinn.Curse"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"djinn/curse_of_the_djinn.wav"
+}
+
+"Djinn.Lightning"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"0.5"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"djinn/lightning.wav"
+}
+
+// Map-wide announcer lines.
+"Announcer.RedWins"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"announcer/red_team_wins.wav"
+}
+
+"Announcer.BlueWins"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"announcer/blue_team_wins.wav"
+}
+
+"Announcer.RedNegative"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"announcer/red_team_negative.wav"
+}
+
+"Announcer.BlueNegative"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"announcer/blue_team_negative.wav"
+}
+
+"Announcer.CainTax"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"announcer/cain_tax.wav"
+}
+
+"Announcer.Domination"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"announcer/domination.wav"
+}
+
+// Heard only by the players a flash mob grenade catches.
+"FlashMob.Dance"
+{
+	"channel"		"CHAN_STATIC"
+	"volume"		"1.0"
+	"soundlevel"	"SNDLVL_NONE"
+	"pitch"			"PITCH_NORM"
+
+	"wave"			"announcer/dance.wav"
+}

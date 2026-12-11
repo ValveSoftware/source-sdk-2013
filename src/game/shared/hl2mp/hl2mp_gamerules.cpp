@@ -35,6 +35,7 @@
 	#include "hl2mp_cvars.h"
 	#include "hl2mp_fps_leaderboard.h"
 	#include "hl2mp_duel.h"
+	#include "hl2mp_announcer.h"
 
 extern void respawn(CBaseEntity *pEdict, bool fCopyCorpse);
 
@@ -317,7 +318,11 @@ void CHL2MPRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo &inf
 		if ( bEnemy )
 			AddTeamPoints( pScorer->GetTeamNumber(), HL2MPPoints::ENEMY_KILL, "ENEMY KILL" );
 		else
+		{
 			AddTeamPoints( pScorer->GetTeamNumber(), HL2MPPoints::TEAM_KILL, "CAIN TAX" );	// friendly fire
+			Announcer_Play( "Announcer.CainTax" );
+		}
+		Announcer_PlayerKilled( pScorer, pVictim );
 	}
 #endif
 }
@@ -642,6 +647,7 @@ void CHL2MPRules::ClientDisconnected( edict_t *pClient )
 	// Msg( "CLIENT DISCONNECTED, REMOVING FROM TEAM.\n" );
 
 	CBasePlayer *pPlayer = (CBasePlayer *)CBaseEntity::Instance( pClient );
+	Announcer_PlayerLeft( pPlayer );	// Mod
 	if ( pPlayer )
 	{
 		// Remove the player from his team
@@ -730,6 +736,10 @@ void CHL2MPRules::DeathNotice( CBasePlayer *pVictim, const CTakeDamageInfo &info
 		if ( strcmp( killer_weapon_name, "prop_combine_ball" ) == 0 )
 		{
 			killer_weapon_name = "combine_ball";
+		}
+		else if ( strcmp( killer_weapon_name, "chaser" ) == 0 )
+		{
+			killer_weapon_name = "Curse of the Djinn";	// Mod: the chaser's player-facing name
 		}
 		else if ( strcmp( killer_weapon_name, "grenade_ar2" ) == 0 )
 		{
@@ -868,6 +878,9 @@ float CHL2MPRules::GetMapRemainingTime()
 void CHL2MPRules::Precache( void )
 {
 	CBaseEntity::PrecacheScriptSound( "AlyxEmp.Charge" );
+#ifdef GAME_DLL
+	Announcer_Precache();	// Mod
+#endif
 }
 
 #ifdef GAME_DLL
