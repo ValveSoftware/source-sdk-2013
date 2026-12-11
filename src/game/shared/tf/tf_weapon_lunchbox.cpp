@@ -289,6 +289,9 @@ void CTFLunchBox::SecondaryAttack( void )
 		pMedKit->SetAbsAngles( vec3_angle );
 		pMedKit->SetSize( LUNCHBOX_DROPPED_MINS, LUNCHBOX_DROPPED_MAXS );
 
+		// Make sure other Heavies can't pick it up to refill their lunchboxes
+		pMedKit->SetAsDroppedLunchbox();
+
 		// the thrower has to wait 0.3 to pickup the powerup (so he can throw it while running forward)
 		pMedKit->DropSingleInstance( vecVelocity, pPlayer, 0.3 );
 	}
