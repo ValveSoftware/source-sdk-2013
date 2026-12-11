@@ -11545,7 +11545,15 @@ void CTFGameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo &in
 	CTFPlayer *pTFPlayerScorer = ToTFPlayer( pScorer );
 	if ( pScorer )
 	{	
-		CalcDominationAndRevenge( pTFPlayerScorer, info.GetWeapon(), pTFPlayerVictim, false, &iDeathFlags );
+		// Sentry damage doesn't specify a weapon, so check if the Wrangler should get credit
+		CBaseEntity *pKillEaterWeapon = GetKilleaterWeaponFromDamageInfo( &info );
+		if ( !pKillEaterWeapon )
+		{
+			// Cosmetic kill like mantreads or demo shield
+			pKillEaterWeapon = info.GetWeapon();
+		}
+
+		CalcDominationAndRevenge( pTFPlayerScorer, pKillEaterWeapon, pTFPlayerVictim, false, &iDeathFlags );
 		if ( pAssister )
 		{
 			CalcDominationAndRevenge( pAssister, info.GetWeapon(), pTFPlayerVictim, true, &iDeathFlags );
