@@ -1,7 +1,7 @@
 /**
  * @file weapon_flashgrenades.cpp
  * @brief The flashbang (weapon_flashbang), flash mob (weapon_flashmob), and psychosis
- * (weapon_psychosis) grenade weapons.
+ * (weapon_psychosis) grenade weapons, and the chaser grenade (weapon_chaser).
  *
  * Both throw exactly like the frag grenade (shared/hl2mp/weapon_frag.cpp), which this is
  * adapted from: primary throws, secondary lobs, secondary while crouched rolls.
@@ -19,6 +19,7 @@
 #else
 	#include "hl2mp_player.h"
 	#include "grenade_flash.h"
+	#include "hl2mp_chaser.h"
 #endif
 
 #include "weapon_hl2mpbasehlmpcombatweapon.h"
@@ -31,6 +32,7 @@
 	#define CWeaponFlashbang C_WeaponFlashbang
 	#define CWeaponFlashMob C_WeaponFlashMob
 	#define CWeaponPsychosis C_WeaponPsychosis
+	#define CWeaponChaser C_WeaponChaser
 #endif
 
 namespace
@@ -532,3 +534,39 @@ END_PREDICTION_DATA()
 
 LINK_ENTITY_TO_CLASS( weapon_psychosis, CWeaponPsychosis );
 PRECACHE_WEAPON_REGISTER( weapon_psychosis );
+
+//-----------------------------------------------------------------------------
+// weapon_chaser
+//-----------------------------------------------------------------------------
+class CWeaponChaser : public CWeaponFlashGrenadeBase
+{
+	DECLARE_CLASS( CWeaponChaser, CWeaponFlashGrenadeBase );
+
+public:
+	DECLARE_NETWORKCLASS();
+	DECLARE_PREDICTABLE();
+
+protected:
+#ifndef CLIENT_DLL
+	const char *GetGrenadeClassname() const override { return "npc_chaser_grenade"; }
+
+	CBaseGrenade *CreateGrenade( const Vector &vecPos, const QAngle &angles, const Vector &vecVelocity,
+	                             const AngularImpulse &angVelocity, CBasePlayer *pPlayer ) override
+	{
+		return ChaserGrenade_Create( vecPos, angles, vecVelocity, angVelocity, pPlayer );
+	}
+#endif
+};
+
+IMPLEMENT_NETWORKCLASS_ALIASED( WeaponChaser, DT_WeaponChaser )
+
+BEGIN_NETWORK_TABLE( CWeaponChaser, DT_WeaponChaser )
+END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeaponChaser )
+END_PREDICTION_DATA()
+#endif
+
+LINK_ENTITY_TO_CLASS( weapon_chaser, CWeaponChaser );
+PRECACHE_WEAPON_REGISTER( weapon_chaser );

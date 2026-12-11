@@ -987,6 +987,8 @@ CAmmoDef *GetAmmoDef()
 		def.AddAmmoType("Psychosis",		DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 		// Mod: AWP-style sniper rifle, 30 in reserve like CS.
 		def.AddAmmoType("AWP",				DMG_BULLET,					TRACER_LINE_AND_WHIZ,	0,			0,			30,			BULLET_IMPULSE(200, 1225),	0 );
+		// Mod: ammo for weapon_chaser. Same settings as "Grenade".
+		def.AddAmmoType("Chaser",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 	}
 
 	return &def;
