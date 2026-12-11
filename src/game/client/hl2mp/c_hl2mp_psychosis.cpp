@@ -8,6 +8,7 @@
  * - Every few seconds they hear something that isn't there: gunfire (sometimes
  *   with bullets landing close by), a reload, a grenade bouncing toward them,
  *   footsteps running up behind them, someone landing nearby, or a voice.
+ * - The edges of their screen have a slight green tint.
  * It all happens on this client only, so nobody else sees or hears it.
  *
  * Added for this mod; not part of Valve's Source SDK.
@@ -19,7 +20,11 @@
 #include "c_recipientfilter.h"
 #include "engine/IEngineSound.h"
 #include "hud_macros.h"
+#include "hudelement.h"
+#include "iclientmode.h"
 #include "view.h"
+#include <vgui/ISurface.h>
+#include <vgui_controls/Panel.h>
 
 #include <algorithm>
 #include <iterator>
@@ -66,6 +71,11 @@ namespace
 
 	/// A charging phantom vanishes when it gets this close.
 	constexpr float VANISH_DISTANCE = 48.0f;
+
+	// Green tint at the screen edges while in psychosis.
+	const Color TINT_COLOR( 40, 255, 60, 255 );
+	constexpr int TINT_ALPHA = 22;				///< At the very edge; fades to nothing inward.
+	constexpr float TINT_DEPTH = 0.15f;			///< How far in it reaches, as a fraction of screen height.
 
 	/// A phantom running across your view covers up to twice this, and at least the minimum.
 	constexpr float RUN_PAST_HALF_LENGTH = 250.0f;
@@ -136,6 +146,8 @@ namespace
 		}
 
 		void Update( float frametime ) override;
+
+		bool IsActive() const { return m_bActive; }
 
 		void Start()
 		{
@@ -651,4 +663,48 @@ namespace
 			break;
 		}
 	}
+}
+
+namespace
+{
+	/// The green tint at the edges of the screen.
+	class CHudPsychosisTint : public CHudElement, public vgui::Panel
+	{
+		DECLARE_CLASS_SIMPLE( CHudPsychosisTint, vgui::Panel );
+
+	public:
+		explicit CHudPsychosisTint( const char *pElementName ) : CHudElement( pElementName ), BaseClass( nullptr, "HudPsychosisTint" )
+		{
+			SetParent( g_pClientMode->GetViewport() );
+			SetPaintBackgroundEnabled( false );
+			SetMouseInputEnabled( false );
+			SetKeyBoardInputEnabled( false );
+		}
+
+		bool ShouldDraw() override
+		{
+			return CHudElement::ShouldDraw() && g_PsychosisSystem.IsActive();
+		}
+
+	protected:
+		void OnThink() override
+		{
+			SetBounds( 0, 0, ScreenWidth(), ScreenHeight() );
+		}
+
+		void Paint() override
+		{
+			const int iWide = GetWide();
+			const int iTall = GetTall();
+			const int iDepth = static_cast<int>( iTall * TINT_DEPTH );
+
+			vgui::surface()->DrawSetColor( TINT_COLOR );
+			vgui::surface()->DrawFilledRectFade( 0, 0, iWide, iDepth, TINT_ALPHA, 0, false );
+			vgui::surface()->DrawFilledRectFade( 0, iTall - iDepth, iWide, iTall, 0, TINT_ALPHA, false );
+			vgui::surface()->DrawFilledRectFade( 0, 0, iDepth, iTall, TINT_ALPHA, 0, true );
+			vgui::surface()->DrawFilledRectFade( iWide - iDepth, 0, iWide, iTall, 0, TINT_ALPHA, true );
+		}
+	};
+
+	DECLARE_HUDELEMENT( CHudPsychosisTint );
 }
