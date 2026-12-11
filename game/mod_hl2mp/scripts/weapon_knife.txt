@@ -1,12 +1,12 @@
 // Knife (weapon_knife). Added for this mod; not part of Valve's Source SDK.
-// Uses the crowbar's models and sounds until it has its own.
+// Uses the crowbar's sounds until it has its own.
 
 WeaponData
 {
 	// Weapon data is loaded by both the Game and Client DLLs.
 	"printname"				"Knife"
-	"viewmodel"				"models/weapons/v_crowbar.mdl"
-	"playermodel"			"models/weapons/w_crowbar.mdl"
+	"viewmodel"				"models/weapons/v_fishknife.mdl"
+	"playermodel"			"models/weapons/w_fishknife.mdl"
 	"anim_prefix"			"crowbar"
 	"bucket"				"0"
 	"bucket_position"		"3"

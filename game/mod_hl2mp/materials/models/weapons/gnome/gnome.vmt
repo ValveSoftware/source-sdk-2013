@@ -1,0 +1,13 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/weapons/gnome/gnome"
+	"$bumpmap" "models/weapons/gnome/gnome_normal"
+	"$phong" "1"
+	"$basemapalphaphongmask" "1"
+	"$phongexponent" "25"
+	"$phongboost" "1.5"
+	"$phongfresnelranges" "[0.3 0.6 1]"
+	"$envmap" "env_cubemap"
+	"$normalmapalphaenvmapmask" "1"
+	"$envmaptint" "[0.15 0.15 0.15]"
+}

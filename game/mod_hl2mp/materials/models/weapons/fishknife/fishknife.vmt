@@ -1,0 +1,13 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/weapons/fishknife/fishknife"
+	"$bumpmap" "models/weapons/fishknife/fishknife_normal"
+	"$phong" "1"
+	"$basemapalphaphongmask" "1"
+	"$phongexponent" "30"
+	"$phongboost" "2"
+	"$phongfresnelranges" "[0.3 0.6 1]"
+	"$envmap" "env_cubemap"
+	"$normalmapalphaenvmapmask" "1"
+	"$envmaptint" "[0.4 0.4 0.4]"
+}

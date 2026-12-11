@@ -32,7 +32,7 @@ namespace
 	constexpr float TOUCH_DISTANCE = 4.0f;		///< Hulls this close count as touching.
 	constexpr float KILL_DAMAGE = 10000.0f;
 
-	constexpr const char *GRENADE_MODEL = "models/Weapons/w_grenade.mdl";
+	constexpr const char *GRENADE_MODEL = "models/weapons/w_gnome.mdl";
 	constexpr float FUSE_TIME = 1.5f;
 
 	/// Ground speeds for the chaser.

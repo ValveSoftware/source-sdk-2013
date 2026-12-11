@@ -4,8 +4,8 @@ WeaponData
 {
 	// Weapon data is loaded by both the Game and Client DLLs.
 	"printname"			"Honor Duel"
-	"viewmodel"			"models/weapons/v_357.mdl"
-	"playermodel"		"models/weapons/w_357.mdl"
+	"viewmodel"			"models/weapons/v_mirror.mdl"
+	"playermodel"		"models/weapons/w_mirror.mdl"
 	"anim_prefix"		"python"
 	"bucket"			"5"
 	"bucket_position"	"0"

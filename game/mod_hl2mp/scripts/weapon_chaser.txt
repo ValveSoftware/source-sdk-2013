@@ -3,8 +3,8 @@ WeaponData
 {
 	// Weapon data is loaded by both the Game and Client DLLs.
 	"printname"	"Chaser Grenade"
-	"viewmodel"				"models/weapons/v_grenade.mdl"
-	"playermodel"			"models/weapons/w_grenade.mdl"
+	"viewmodel"				"models/weapons/v_gnome.mdl"
+	"playermodel"			"models/weapons/w_gnome.mdl"
 	"anim_prefix"			"Grenade"
 	"bucket"				"4"
 	"bucket_position"		"7"

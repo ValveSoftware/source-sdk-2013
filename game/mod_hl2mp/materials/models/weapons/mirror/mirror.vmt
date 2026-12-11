@@ -1,0 +1,13 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/weapons/mirror/mirror"
+	"$bumpmap" "models/weapons/mirror/mirror_normal"
+	"$phong" "1"
+	"$basemapalphaphongmask" "1"
+	"$phongexponent" "40"
+	"$phongboost" "2"
+	"$phongfresnelranges" "[0.3 0.6 1]"
+	"$envmap" "env_cubemap"
+	"$normalmapalphaenvmapmask" "1"
+	"$envmaptint" "[1 1 1]"
+}

@@ -1,12 +1,12 @@
 // AK-47 (Added for this mod; not part of Valve's Source SDK.)
-// Uses the AR2's models and the SMG's sounds until it has its own.
+// Uses the SMG's sounds until it has its own.
 
 WeaponData
 {
 	// Weapon data is loaded by both the Game and Client DLLs.
 	"printname"	"AK-47"
-	"viewmodel"			"models/weapons/v_irifle.mdl"
-	"playermodel"			"models/weapons/w_irifle.mdl"
+	"viewmodel"			"models/weapons/v_ak47.mdl"
+	"playermodel"			"models/weapons/w_ak47.mdl"
 	"anim_prefix"			"ar2"
 	"bucket"			"2"
 	"bucket_position"		"2"
