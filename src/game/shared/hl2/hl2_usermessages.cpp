@@ -50,6 +50,8 @@ void RegisterUserMessages( void )
 
 	// Mod: starts the rhythm minigame on a client (song name, difficulty).
 	usermessages->Register( "RhythmStart", -1 );
+	// Mod: the honor duel's countdown number (0 for GO).
+	usermessages->Register( "DuelCountdown", 1 );
 
 	// Mod: tells a client it saw a psychosis grenade go off. No payload.
 	usermessages->Register( "Psychosis", 0 );
