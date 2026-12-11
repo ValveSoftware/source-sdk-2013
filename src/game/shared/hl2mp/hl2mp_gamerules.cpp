@@ -969,6 +969,8 @@ CAmmoDef *GetAmmoDef()
 		// Mod: ammo for weapon_flashbang and weapon_flashmob. Same settings as "Grenade".
 		def.AddAmmoType("Flashbang",		DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 		def.AddAmmoType("FlashMob",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
+		// Mod: ammo for weapon_chaser. Same settings as "Grenade".
+		def.AddAmmoType("Chaser",			DMG_BURN,					TRACER_NONE,			0,			0,			5,			0,							0 );
 	}
 
 	return &def;
