@@ -25,7 +25,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static ConVar sv_luckybox_count( "sv_luckybox_count", "3", FCVAR_NOTIFY, "How many lucky boxes are on the map at once.", true, 0, false, 0 );
+static ConVar sv_luckybox_count( "sv_luckybox_count", "6", FCVAR_NOTIFY, "How many lucky boxes are on the map at once.", true, 0, false, 0 );
 
 namespace
 {

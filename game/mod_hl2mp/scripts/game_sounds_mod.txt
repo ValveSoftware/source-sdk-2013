@@ -49,7 +49,7 @@
 "Player.Slide"
 {
 	"channel"		"CHAN_STATIC"
-	"volume"		"0.7"
+	"volume"		"0.35"
 	"soundlevel"	"SNDLVL_75dB"
 	"pitch"			"PITCH_NORM"
 
@@ -63,7 +63,7 @@
 {
 	"channel"		"CHAN_VOICE"
 	"volume"		"1.0"
-	"soundlevel"	"SNDLVL_95dB"
+	"soundlevel"	"SNDLVL_110dB"
 	"pitch"			"PITCH_NORM"
 
 	"rndwave"
@@ -90,7 +90,7 @@
 {
 	"channel"		"CHAN_STATIC"
 	"volume"		"1.0"
-	"soundlevel"	"SNDLVL_95dB"
+	"soundlevel"	"SNDLVL_110dB"
 	"pitch"			"PITCH_NORM"
 
 	"rndwave"

@@ -146,7 +146,9 @@ void CHL2MP_Player::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, f
 	EmitSound_t ep;
 	ep.m_nChannel = CHAN_BODY;
 	ep.m_pSoundName = params.soundname;
-	ep.m_flVolume = fvol;
+	// Mod: footsteps are quieter than stock HL2DM.
+	constexpr float FOOTSTEP_VOLUME_SCALE = 0.5f;
+	ep.m_flVolume = fvol * FOOTSTEP_VOLUME_SCALE;
 	ep.m_SoundLevel = params.soundlevel;
 	ep.m_nFlags = 0;
 	ep.m_nPitch = params.pitch;

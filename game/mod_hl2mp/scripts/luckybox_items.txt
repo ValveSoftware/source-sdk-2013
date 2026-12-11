@@ -7,12 +7,10 @@
 
 "LuckyBox"
 {
-	"item"	"weapon_ak47"
 	"item"	"weapon_ant_bomb"
 	"item"	"weapon_flashbang"
 	"item"	"weapon_flashmob"
 	"item"	"weapon_psychosis"
-	"item"	"weapon_knife"
 	"item"	"weapon_awp"
 	"item"	"weapon_chaser"
 	"item"	"weapon_duel"

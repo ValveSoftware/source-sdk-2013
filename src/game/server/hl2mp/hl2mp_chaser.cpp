@@ -369,6 +369,45 @@ void CChaserGrenade::DelayThink()
 	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
+Vector CChaserGrenade::FindSpawnSpot( const Vector &vecHullMins, const Vector &vecHullMaxs ) const
+{
+	const Vector vecOrigin = GetAbsOrigin();
+
+	// Try under the grenade first, then rings further out, so a grenade that lands
+	// against a wall doesn't put the chaser's hull inside it.
+	constexpr float RING_STEP = 16.0f;
+	constexpr int NUM_RINGS = 6;
+	constexpr int POINTS_PER_RING = 8;
+
+	for ( int ring = 0; ring <= NUM_RINGS; ++ring )
+	{
+		const int numPoints = ( ring == 0 ) ? 1 : POINTS_PER_RING;
+		for ( int i = 0; i < numPoints; ++i )
+		{
+			const float flYaw = 2.0f * M_PI_F * i / numPoints;
+			const Vector vecStart = vecOrigin + Vector( cosf( flYaw ), sinf( flYaw ), 0.0f ) * ( ring * RING_STEP ) + Vector( 0, 0, 8 );
+
+			// Don't pick a spot on the other side of a wall.
+			trace_t trLine;
+			UTIL_TraceLine( vecOrigin, vecStart, MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &trLine );
+			if ( trLine.fraction < 1.0f )
+				continue;
+
+			// Stand it on the floor under that spot, if its hull fits there.
+			trace_t tr;
+			UTIL_TraceHull( vecStart, vecStart - Vector( 0, 0, 256 ), vecHullMins, vecHullMaxs, MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+			if ( !tr.startsolid && !tr.allsolid )
+				return tr.endpos;
+		}
+	}
+
+	// Nothing clear nearby: use the closest walkable nav area.
+	if ( CNavArea *pArea = TheNavMesh->GetNearestNavArea( vecOrigin, false, 512.0f, true ) )
+		return pArea->GetCenter();
+
+	return vecOrigin;
+}
+
 void CChaserGrenade::Detonate()
 {
 	SetThink( nullptr );
@@ -376,13 +415,7 @@ void CChaserGrenade::Detonate()
 	auto *pChaser = static_cast<CChaser *>( CreateEntityByName( "npc_chaser" ) );
 	if ( pChaser )
 	{
-		// Stand it on the floor under the grenade, if its hull fits there.
-		const Vector vecStart = GetAbsOrigin() + Vector( 0, 0, 8 );
-		trace_t tr;
-		UTIL_TraceHull( vecStart, vecStart - Vector( 0, 0, 256 ), pChaser->GetBodyInterface()->GetHullMins(), pChaser->GetBodyInterface()->GetHullMaxs(),
-			MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
-
-		pChaser->SetAbsOrigin( tr.startsolid ? GetAbsOrigin() : tr.endpos );
+		pChaser->SetAbsOrigin( FindSpawnSpot( pChaser->GetBodyInterface()->GetHullMins(), pChaser->GetBodyInterface()->GetHullMaxs() ) );
 		pChaser->SetAbsAngles( QAngle( 0, GetAbsAngles().y, 0 ) );
 		pChaser->SetThrower( GetThrower() );
 		DispatchSpawn( pChaser );

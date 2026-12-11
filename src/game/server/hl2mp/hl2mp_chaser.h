@@ -74,6 +74,7 @@ public:
 
 private:
 	void DelayThink();
+	Vector FindSpawnSpot( const Vector &vecHullMins, const Vector &vecHullMaxs ) const;
 };
 
 CBaseGrenade *ChaserGrenade_Create( const Vector &vecPos, const QAngle &angles, const Vector &vecVelocity,

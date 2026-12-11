@@ -107,6 +107,15 @@ function Import-Songs([string]$Source, [string]$ModDir)
         $music = @(Get-ChildItem -LiteralPath $chart.DirectoryName -File | Where-Object { $_.Extension -in '.mp3', '.wav' })
         $music | Copy-Item -Destination $musicDir -Force
 
+        # Pre-cut clips (from tools/make_rhythm_clips.py) let the game start the song at a random point.
+        $clips = Join-Path $chart.DirectoryName 'clips'
+        if (Test-Path -LiteralPath $clips -PathType Container)
+        {
+            $clipsDest = Join-Path $musicDir 'clips'
+            if (Test-Path -LiteralPath $clipsDest) { Remove-Item -LiteralPath $clipsDest -Recurse -Force }
+            Copy-Item -LiteralPath $clips -Destination $clipsDest -Recurse -Force
+        }
+
         if ($music.Count -eq 0)
         {
             Write-Host "  $name (no .mp3 or .wav, so it plays without music; the game can't play .ogg)" -ForegroundColor Yellow

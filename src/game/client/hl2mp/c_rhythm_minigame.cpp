@@ -47,7 +47,7 @@ namespace Rhythm
 namespace
 {
 	/// Seconds of scrolling before the music starts, so the first arrows can be seen coming.
-	constexpr double LEAD_IN = 1.0;
+	constexpr double LEAD_IN = 0.5;
 
 	/// How long a judgment stays on screen.
 	constexpr double JUDGMENT_DISPLAY_TIME = 0.6;
@@ -121,6 +121,35 @@ namespace
 		return std::string();
 	}
 
+	/// A pre-cut piece of a song, from sound/songs/<song>/clips/<start>_<length>.mp3
+	/// (made by tools/make_rhythm_clips.py). The engine can't seek far into a sound,
+	/// so starting partway through a song means playing one of these.
+	struct Clip
+	{
+		std::string path;  ///< Relative to sound/.
+		int start = 0;     ///< Seconds into the song.
+		int length = 0;    ///< Seconds.
+	};
+
+	std::vector<Clip> ListClips( const std::string &song )
+	{
+		std::vector<Clip> clips;
+		const std::string folder = "songs/" + song + "/clips/";
+
+		FileFindHandle_t handle;
+		for ( const char *name = g_pFullFileSystem->FindFirstEx( ( "sound/" + folder + "*.mp3" ).c_str(), "GAME", &handle ); name; name = g_pFullFileSystem->FindNext( handle ) )
+		{
+			Clip clip;
+			if ( sscanf( name, "%d_%d", &clip.start, &clip.length ) == 2 && clip.start >= 0 && clip.length > 0 )
+			{
+				clip.path = folder + name;
+				clips.push_back( std::move( clip ) );
+			}
+		}
+		g_pFullFileSystem->FindClose( handle );
+		return clips;
+	}
+
 	/// Every folder in songs/ (across all search paths), in no particular order.
 	std::vector<std::string> ListSongs()
 	{
@@ -159,11 +188,14 @@ namespace
 		return true;
 	}
 
-	/// Drops notes that can't be fully judged before endTime, and cuts holds off at endTime.
-	void TrimChart( Chart &chart, double endTime )
+	/// Drops notes before startTime or that can't be fully judged before endTime, and cuts holds off at endTime.
+	void TrimChart( Chart &chart, double startTime, double endTime )
 	{
 		auto &notes = chart.notes;
-		notes.erase( std::remove_if( notes.begin(), notes.end(), [endTime]( const Note &note ) { return note.time + WINDOW_GOOD > endTime; } ), notes.end() );
+		notes.erase( std::remove_if( notes.begin(), notes.end(), [startTime, endTime]( const Note &note )
+		{
+			return note.time < startTime || note.time + WINDOW_GOOD > endTime;
+		} ), notes.end() );
 
 		for ( Note &note : notes )
 			note.endTime = std::min( note.endTime, endTime );
@@ -225,7 +257,8 @@ namespace
 		double m_endSongTime = 0.0;     ///< Song time to stop at, or 0 to play the whole song.
 		double m_resultsCloseTime = 0.0;
 
-		double m_startTime = 0.0;   ///< Plat_FloatTime() when the music started (or will start).
+		double m_startTime = 0.0;   ///< Plat_FloatTime() at song time 0 (the music starts at m_songOffset).
+		double m_songOffset = 0.0;  ///< Song time the music starts at, when playing a clip.
 		bool m_musicStarted = false;
 		int m_musicGuid = 0;
 
@@ -295,15 +328,43 @@ namespace
 			return;
 		}
 
+		// With a set duration, start at a random clip that is long enough and has notes in it.
 		// The duration includes the lead-in, so it's the whole time the player is in the minigame.
-		m_endSongTime = options.duration > 0.0 ? options.duration - LEAD_IN : 0.0;
-		if ( m_endSongTime > 0.0 )
-			TrimChart( chart, m_endSongTime );
+		m_songOffset = 0.0;
+		m_musicPath.clear();
+		m_endSongTime = 0.0;
+		if ( options.duration > 0.0 )
+		{
+			const double playTime = options.duration - LEAD_IN;
+
+			std::vector<Clip> clips = ListClips( chosenSong );
+			clips.erase( std::remove_if( clips.begin(), clips.end(), [&]( const Clip &clip )
+			{
+				const double start = clip.start;
+				const double end = start + playTime;
+				const bool hasNotes = std::any_of( chart.notes.begin(), chart.notes.end(), [&]( const Note &note )
+				{
+					return note.time >= start && note.time + WINDOW_GOOD <= end;
+				} );
+				return clip.length < playTime || !hasNotes;
+			} ), clips.end() );
+
+			if ( !clips.empty() )
+			{
+				const Clip &clip = clips[RandomInt( 0, static_cast<int>( clips.size() ) - 1 )];
+				m_songOffset = clip.start;
+				m_musicPath = clip.path;
+			}
+
+			m_endSongTime = m_songOffset + playTime;
+			TrimChart( chart, m_songOffset, m_endSongTime );
+		}
 
 		m_options = options;
 		m_flashEndTime = options.flashIn ? Plat_FloatTime() + FLASH_IN_TIME : 0.0;
 
-		m_musicPath = ResolveMusic( chosenSong, chart.musicFile );
+		if ( m_musicPath.empty() )
+			m_musicPath = ResolveMusic( chosenSong, chart.musicFile );
 		if ( m_musicPath.empty() )
 			Warning( "Rhythm: no playable music for '%s' in sound/songs/%s/ (#MUSIC is '%s'). Playing without music.\n",
 				chosenSong.c_str(), chosenSong.c_str(), chart.musicFile.c_str() );
@@ -312,7 +373,7 @@ namespace
 
 		m_song = chosenSong;
 		m_game = std::make_unique<Game>( std::move( chart ) );
-		m_startTime = Plat_FloatTime() + LEAD_IN;
+		m_startTime = Plat_FloatTime() + LEAD_IN - m_songOffset;
 		m_musicStarted = false;
 		m_phase = Phase::Playing;
 
@@ -380,10 +441,10 @@ namespace
 		if ( m_phase != Phase::Playing )
 			return;
 
-		if ( !m_musicStarted && Plat_FloatTime() >= m_startTime )
+		if ( !m_musicStarted && Plat_FloatTime() >= m_startTime + m_songOffset )
 		{
 			m_musicStarted = true;
-			m_startTime = Plat_FloatTime(); // re-anchor to when the sound was actually started
+			m_startTime = Plat_FloatTime() - m_songOffset; // re-anchor to when the sound was actually started
 
 			if ( !m_musicPath.empty() )
 			{
