@@ -290,6 +290,14 @@ namespace
 		m_RespawnTimes.push_back( gpGlobals->curtime + RESPAWN_TIME );
 	}
 
+	const char *GetItemDisplayName( const char *pszClass )
+	{
+		const FileWeaponInfo_t *pInfo = GetFileWeaponInfoFromHandle( LookupWeaponInfoSlot( pszClass ) );
+		if ( pInfo && pInfo->szPrintName[0] != '\0' )
+			return pInfo->szPrintName;
+		return pszClass;
+	}
+
 	// Picks an item the player doesn't have yet. If they have all of them, gives
 	// ammo for one that uses ammo instead.
 	bool CLuckyBoxSystem::GiveRandomItem( CBasePlayer *pPlayer ) const
@@ -310,13 +318,25 @@ namespace
 		}
 
 		if ( !notOwned.empty() )
-			return pPlayer->GiveNamedItem( notOwned[RandomInt( 0, notOwned.size() - 1 )] ) != nullptr;
+		{
+			const char *pszClass = notOwned[RandomInt( 0, notOwned.size() - 1 )];
+			if ( !pPlayer->GiveNamedItem( pszClass ) )
+				return false;
+
+			ClientPrint( pPlayer, HUD_PRINTCENTER, "You've picked up %s1", GetItemDisplayName( pszClass ) );
+			return true;
+		}
 
 		if ( refillable.empty() )
 			return false;
 
-		const FileWeaponInfo_t *pInfo = GetFileWeaponInfoFromHandle( LookupWeaponInfoSlot( refillable[RandomInt( 0, refillable.size() - 1 )] ) );
-		return pPlayer->GiveAmmo( pInfo->iDefaultClip1, pInfo->szAmmo1 ) > 0;
+		const char *pszClass = refillable[RandomInt( 0, refillable.size() - 1 )];
+		const FileWeaponInfo_t *pInfo = GetFileWeaponInfoFromHandle( LookupWeaponInfoSlot( pszClass ) );
+		if ( pPlayer->GiveAmmo( pInfo->iDefaultClip1, pInfo->szAmmo1 ) <= 0 )
+			return false;
+
+		ClientPrint( pPlayer, HUD_PRINTCENTER, "You've picked up %s1", GetItemDisplayName( pszClass ) );
+		return true;
 	}
 }
 

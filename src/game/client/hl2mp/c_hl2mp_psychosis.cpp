@@ -7,7 +7,8 @@
  *   then vanishes.
  * - Every few seconds they hear something that isn't there: gunfire (sometimes
  *   with bullets landing close by), a reload, a grenade bouncing toward them,
- *   footsteps running up behind them, someone landing nearby, or a voice.
+ *   footsteps running up behind them, someone landing nearby, a voice, or
+ *   lightning.
  * - The edges of their screen have a slight green tint.
  * It all happens on this client only, so nobody else sees or hears it.
  *
@@ -286,8 +287,15 @@ namespace
 				continue;
 			}
 
-			CLocalPlayerFilter filter;
-			enginesound->EmitSound( filter, SOUND_FROM_WORLD, CHAN_AUTO, it->pszSound, it->flVolume, it->soundLevel, 0, PITCH_NORM, 0, &it->vecPos );
+			if ( it->soundLevel == SNDLVL_NONE )
+			{
+				enginesound->EmitAmbientSound( it->pszSound, it->flVolume );
+			}
+			else
+			{
+				CLocalPlayerFilter filter;
+				enginesound->EmitSound( filter, SOUND_FROM_WORLD, CHAN_AUTO, it->pszSound, it->flVolume, it->soundLevel, 0, PITCH_NORM, 0, &it->vecPos );
+			}
 			it = m_Sounds.erase( it );
 		}
 
@@ -599,7 +607,7 @@ namespace
 		const float flViewYaw = MainViewAngles()[YAW];
 		const float flBehindYaw = flViewYaw + 180.0f + RandomFloat( -50.0f, 50.0f );
 
-		switch ( RandomInt( 0, 5 ) )
+		switch ( RandomInt( 0, 6 ) )
 		{
 		case 0:
 		{
@@ -657,9 +665,13 @@ namespace
 			QueueSound( 0.06f, RandomElement( HL2MPPsychosis::FAKE_FOOTSTEPS ), vecLand, 1.0f, SNDLVL_80dB );
 			break;
 		}
-		default:
+		case 5:
 			// A voice from somewhere out of sight.
 			QueueSound( 0.0f, RandomElement( HL2MPPsychosis::FAKE_VOICES ), PointAround( vecEars, flViewYaw + RandomFloat( 90.0f, 270.0f ), RandomFloat( 150.0f, 450.0f ) ), RandomFloat( 0.45f, 0.7f ), SNDLVL_75dB );
+			break;
+		default:
+			// The djinn's lightning, non-directional like the real thing.
+			QueueSound( 0.0f, HL2MPPsychosis::FAKE_LIGHTNING, vecEars, 0.5f, SNDLVL_NONE );
 			break;
 		}
 	}

@@ -135,6 +135,9 @@ namespace HL2MPPsychosis
 		"vo/gman_misc/gman_03.wav",
 	};
 
+	/// The djinn's lightning sound.
+	constexpr const char *FAKE_LIGHTNING = "djinn/lightning.wav";
+
 	/// Calls f( pszSound ) for every sound above, for precaching.
 	template <typename F>
 	void ForEachSound( F f )
@@ -160,6 +163,7 @@ namespace HL2MPPsychosis
 			f( pszSound );
 		for ( const char *pszSound : FAKE_VOICES )
 			f( pszSound );
+		f( FAKE_LIGHTNING );
 	}
 }
 
