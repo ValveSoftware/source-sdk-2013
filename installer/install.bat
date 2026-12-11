@@ -1,5 +1,5 @@
 @echo off
-rem Installs or updates the mod. Double-click to run.
+rem Installs or updates the mod, or only adds songs. Double-click to run.
 rem Uses install.ps1 from this folder, or downloads it from the latest release.
 rem Added for this mod; not part of Valve's Source SDK.
 setlocal
