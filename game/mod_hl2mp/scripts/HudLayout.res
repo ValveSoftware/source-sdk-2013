@@ -448,6 +448,10 @@
 		"enabled" "1"
 		"wide"	 "640"
 		"tall"	 "480"
+		// Mod: HL2MP's scheme has no MenuTextFont/MenuItemFont, so the menu drew nothing (used by the honor duel)
+		"TextFont"	"Trebuchet18"
+		"ItemFont"	"Trebuchet18"
+		"ItemFontPulsing"	"Trebuchet18"
 	}
 
 	HudCloseCaption
