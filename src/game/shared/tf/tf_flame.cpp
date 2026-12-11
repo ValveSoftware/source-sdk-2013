@@ -760,7 +760,7 @@ void CTFFlameManager::OnCollide( CBaseEntity *pEnt, int iPointIndex )
 	if ( !BCanBurnEntityThisFrame( pEnt ) )
 		return;
 
-	const flame_point_t* pFlame = static_cast<const flame_point_t*>(GetPointVec()[iPointIndex]);
+	const flame_point_t *pFlame = static_cast<const flame_point_t *>( GetPointVec()[iPointIndex] );
 
 	if ( pEnt->IsPlayer() && pEnt->InSameTeam( pAttacker ) )
 	{
@@ -840,7 +840,7 @@ void CTFFlameManager::OnCollide( CBaseEntity *pEnt, int iPointIndex )
 		float flDamage = MAX( flDamageScale * m_flDamage, 1.f );
 		CTakeDamageInfo info( GetOwnerEntity(), pAttacker, GetOwnerEntity(), flDamage, iDamageType, TF_DMG_CUSTOM_BURNING );
 		info.SetReportedPosition( pAttacker->GetAbsOrigin() );
-		
+
 		if ( info.GetDamageType() & DMG_CRITICAL )
 		{
 			info.SetCritType( CTakeDamageInfo::CRIT_FULL );
@@ -868,7 +868,7 @@ void CTFFlameManager::OnCollide( CBaseEntity *pEnt, int iPointIndex )
 	}
 
 	// add ent to burn list
-	int iEntIndex = m_mapEntitiesBurnt.Find(pEnt);
+	int iEntIndex = m_mapEntitiesBurnt.Find( pEnt );
 	if ( iEntIndex != m_mapEntitiesBurnt.InvalidIndex() )
 	{
 		m_mapEntitiesBurnt[ iEntIndex ].m_flLastBurnTime = gpGlobals->curtime;
