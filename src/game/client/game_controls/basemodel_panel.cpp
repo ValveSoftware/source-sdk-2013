@@ -525,6 +525,23 @@ void CBaseModelPanel::OnMouseReleased( vgui::MouseCode code )
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+void CBaseModelPanel::OnMouseDoublePressed( vgui::MouseCode code )
+{
+	if ( m_bAllowFullManipulation )
+	{
+		// Keep the model viewer behaviour (CMDLPanel's handler is private).
+		LookAtMDL();
+		return;
+	}
+
+	// CMDLPanel re-frames the camera on double-click with its own LookAt(), which ignores the camera
+	// this panel set up (LookAtBounds / .res data) and can end up inside the model (e.g. War Paint
+	// preview). Treat the second click of a double-click as a normal press so rotation keeps working.
+	OnMousePressed( code );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 void CBaseModelPanel::OnCursorMoved( int x, int y )
 {
 	if ( m_bAllowFullManipulation )
