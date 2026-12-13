@@ -712,10 +712,8 @@ bool CProtoBufScriptObjectDefinitionManager::BInitDefinitions()
 		SCHEMA_INIT_CHECK( false, "Failed to load %s!", g_pszProtoDefFile );
 	}
 
-#ifdef CLIENT_DLL
 	m_vecTextDefinitions.Purge();
 	LoadTextDefinitions();
-#endif
 
 	m_bDefinitionsLoaded = true;
 
@@ -799,13 +797,14 @@ void CProtoBufScriptObjectDefinitionManager::InsertObjectIntoMap( IProtoBufScrip
 	}
 }
 
-#ifdef CLIENT_DLL
 void CProtoBufScriptObjectDefinitionManager::LoadTextDefinitions()
 {
 	if ( !CommandLine()->FindParm( "-protodefs_text" ) )
 		return;
 
+#ifdef CLIENT_DLL
 	g_pVGuiLocalize->AddFile( "resource/tf_proto_obj_defs_text_%language%.txt" );
+#endif
 
 	CUtlVector< IProtoBufScriptObjectDefinition* > vecLoaded;
 	FOR_EACH_MAP_FAST( m_mapFactories, nFactory )
@@ -857,6 +856,7 @@ void CProtoBufScriptObjectDefinitionManager::LoadTextDefinitions()
 	}
 }
 
+#ifdef CLIENT_DLL
 CON_COMMAND( protodefs_reload_text, "Reload the protodef text files loaded with -protodefs_text" )
 {
 	if ( !CommandLine()->FindParm( "-protodefs_text" ) )

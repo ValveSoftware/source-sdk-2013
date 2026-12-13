@@ -83,6 +83,8 @@ private:
 };
 typedef CUtlMap< uint64, CommitRecord_t* > CommitsMap_t;
 
+const uint64 k_unLocalTrackerKeyFlag = 1ULL << 63;
+
 // A class to handle the creation and deletion of shared object trackers. Automatically
 // subscribes to the local player's SOCache and will subscribe to any connecting players'
 // SOCaches when they connect.

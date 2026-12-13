@@ -64,6 +64,7 @@
 #include "tf_partyclient.h"
 
 #include "quest_objective_manager.h"
+#include "tf_quest_map_utils.h"
 #include "econ_item_system.h"
 #include "tf_mann_vs_machine_stats.h"
 #include "tf_hud_mann_vs_machine_status.h"
@@ -2487,6 +2488,7 @@ USER_MESSAGE( QuestObjectiveCompleted )
 	uint16 nScorerUserID = msg.ReadByte();
 
 	QuestObjectiveManager()->UpdateFromServer( itemID, nPoints0, nPoints1, nPoints2 );
+	const_cast< CQuestMapHelper& >( GetQuestMapHelper() ).UpdateLocalQuestProgress( itemID, nPoints0, nPoints1, nPoints2 );
 	QuestObjectiveManager()->EnsureTrackersForPlayer( steamapicontext->SteamUser()->GetSteamID() );
 
 	// Passing a -1 means this is a ninja update where we don't want the fanfare

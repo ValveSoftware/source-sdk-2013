@@ -13,6 +13,7 @@
 #include "econ_quests.h"
 #include "tf_hud_mainmenuoverride.h"
 #include "econ_gcmessages.pb.h"
+#include "tf_quest_map_utils.h"
 
 using namespace GCSDK;
 
@@ -76,8 +77,48 @@ CQuestMapController::CQuestMapController()
 	: m_flRequestTime( 0.f )
 {}
 
+static void FireLocalQuestEvents( int nRequest, const std::string& strMsg )
+{
+	IGameEvent *pEvent = gameeventmanager->CreateEvent( "quest_request" );
+	if ( pEvent )
+	{
+		pEvent->SetInt( "request", nRequest );
+		pEvent->SetString( "msg", strMsg.c_str() );
+		gameeventmanager->FireEventClientSide( pEvent );
+	}
+
+	CMsgGCQuestMapUnlockNode msgUnlock;
+	CMsgGCQuestNodeTurnIn msgTurnIn;
+	if ( nRequest == k_EMsgGC_QuestMapUnlockNode && msgUnlock.ParseFromString( strMsg ) )
+	{
+		const_cast< CQuestMapHelper& >( GetQuestMapHelper() ).SelectLocalNode( msgUnlock.node_defindex(), msgUnlock.quest_defindex() );
+	}
+	else if ( nRequest == k_EMsgGCQuestNodeTurnIn && msgTurnIn.ParseFromString( strMsg ) )
+	{
+		const_cast< CQuestMapHelper& >( GetQuestMapHelper() ).TurnInLocalNode( msgTurnIn.node_defindex() );
+	}
+
+	pEvent = gameeventmanager->CreateEvent( "quest_response" );
+	if ( pEvent )
+	{
+		pEvent->SetInt( "request", nRequest );
+		pEvent->SetBool( "success", true );
+		pEvent->SetString( "msg", strMsg.c_str() );
+		gameeventmanager->FireEventClientSide( pEvent );
+	}
+}
+
 void CQuestMapController::RedeemLootForNode( const CSOQuestMapNode& node )
 {
+	if ( GetQuestMapHelper().BIsLocalNode( node.defindex() ) )
+	{
+		CMsgGCQuestNodeTurnIn msg;
+		msg.set_node_defindex( node.defindex() );
+		m_msgMostRecentReport.Clear();
+		FireLocalQuestEvents( k_EMsgGCQuestNodeTurnIn, msg.SerializeAsString() );
+		return;
+	}
+
 	// We're already doing something!
 	if ( BBusyWithARequest() )
 		return;
@@ -100,6 +141,15 @@ void CQuestMapController::RedeemLootForNode( const CSOQuestMapNode& node )
 
 void CQuestMapController::SelectNodeQuest( const CSOQuestMapNode& node, uint32 nQuestDefIndex )
 {
+	if ( GetQuestMapHelper().BIsLocalNode( node.defindex() ) )
+	{
+		CMsgGCQuestMapUnlockNode msg;
+		msg.set_node_defindex( node.defindex() );
+		msg.set_quest_defindex( nQuestDefIndex );
+		FireLocalQuestEvents( k_EMsgGC_QuestMapUnlockNode, msg.SerializeAsString() );
+		return;
+	}
+
 	// We're already doing something!
 	if ( BBusyWithARequest() )
 		return;

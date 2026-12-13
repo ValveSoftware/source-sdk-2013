@@ -44,6 +44,12 @@ public:
 
 	bool BIsNodeConnectionFulfilled( const CQuestMapNodeDefinition* pNode1, const CQuestMapNodeDefinition* pNode2 ) const;
 	bool BRegionHasAvailableContracts( uint32 nRegionDefIndex ) const;
+
+	bool BIsLocalNode( uint32 nNodeDefIndex ) const;
+	bool BIsLocalQuest( const CQuest* pQuest ) const;
+	void SelectLocalNode( uint32 nNodeDefIndex, uint32 nQuestDefIndex );
+	void UpdateLocalQuestProgress( uint64 nQuestID, uint32 nPoints0, uint32 nPoints1, uint32 nPoints2 );
+	void TurnInLocalNode( uint32 nNodeDefIndex );
 #endif
 	CSteamID GetOwnerSteamID() const { return m_steamID; }
 	const CQuest* GetActiveQuest() const;

@@ -176,4 +176,6 @@ private:
 
 CQuestObjectiveManager* QuestObjectiveManager();
 
+inline itemid_t GetLocalQuestID( uint32 unAccountID, uint32 nNodeDefIndex ) { return k_unLocalTrackerKeyFlag | ( (itemid_t)unAccountID << 24 ) | ( nNodeDefIndex & 0xFFFFFF ); }
+
 #endif // QUEST_OBJECTIVE_MANAGER_H

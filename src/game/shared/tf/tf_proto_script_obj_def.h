@@ -305,9 +305,8 @@ public:
 	const DefinitionMap_t& GetDefinitionMapForType( ProtoDefTypes eType ) const { return m_arDefinitionsMaps[ eType ]; }
 
 	void RegisterTypeFactory( const IProtoBufScriptObjectFactory* pFactory );
-#ifdef CLIENT_DLL
 	void LoadTextDefinitions();
-#endif
+	bool BIsTextDefinition( const IProtoBufScriptObjectDefinition* pDef ) const { return m_vecTextDefinitions.HasElement( const_cast< IProtoBufScriptObjectDefinition* >( pDef ) ); }
 
 
 private:
@@ -321,9 +320,7 @@ private:
 	bool m_bDefinitionsLoaded = false;
 	bool m_bDefinitionsPostDataLoadedCalled = false;
 	bool m_bSourceFilesLoaded = false;
-#ifdef CLIENT_DLL
 	CUtlVector< IProtoBufScriptObjectDefinition* > m_vecTextDefinitions;
-#endif
 };
 
 //
