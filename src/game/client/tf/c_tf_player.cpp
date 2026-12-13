@@ -60,6 +60,7 @@
 #include "tf_proxyentity.h"
 #include "materialsystem/imaterial.h"
 #include "materialsystem/imaterialvar.h"
+#include "materialsystem/itexture.h"
 #include "materialsystem/itexturecompositor.h"
 #include "c_tf_team.h"
 #include "tf_item_inventory.h"
@@ -3117,8 +3118,6 @@ public:
 	virtual bool Init( IMaterial *pMaterial, KeyValues *pKeyValues );
 	virtual void OnBind( void *pC_BaseEntity );
 
-	virtual bool HelperOnBindGetStatTrakScore( void *pC_BaseEntity, int *piScore );
-
 private:
 	CFloatInput	m_flDisplayDigit; // the particular digit we want to display
 	CFloatInput	m_flTrimZeros;
@@ -3139,33 +3138,92 @@ bool CStatTrakDigitProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 	return true;
 }
 
-bool CStatTrakDigitProxy::HelperOnBindGetStatTrakScore( void *pC_BaseEntity, int *piScore )
+ConVar tf_statclock_display_override( "tf_statclock_display_override", "-1", FCVAR_DEVELOPMENTONLY, "Overrides displayed Stat Clock counter without attributes (-1 for default behavior;  0-5 override to a specific counter; invalid slots default to 0)", true, -1.0f, true, 5.0f );
+
+// "stattrak display override" stores the zero-based Kill Eater attribute slot
+// that both the digit and icon proxies should display. If the attribute is
+// absent, invalid, or points at a counter the item does not have, use slot 0.
+static int GetStatClockDisplaySlot( const CEconItemView *pItem )
+{
+	if ( !pItem )
+		return 0;
+
+	int iDebugSlot = tf_statclock_display_override.GetInt();
+	if ( iDebugSlot != -1 )
+		return BIsValidKillEaterSlotForItem( pItem, iDebugSlot ) ? iDebugSlot : 0;
+
+	static CSchemaAttributeDefHandle pAttrDef_StatTrakDisplayOverride( "stattrak display override" );
+	if ( !pAttrDef_StatTrakDisplayOverride )
+		return 0;
+
+	uint32 unDisplaySlot = 0;
+	if ( !pItem->FindAttribute( pAttrDef_StatTrakDisplayOverride, &unDisplaySlot ) )
+		return 0;
+
+	int iDisplaySlot = unDisplaySlot < (uint32)GetKillEaterAttrCount() ? (int)unDisplaySlot : 0;
+	if ( !BIsValidKillEaterSlotForItem( pItem, iDisplaySlot ) )
+		iDisplaySlot = 0;
+
+	return iDisplaySlot;
+}
+
+// The score and score type use matching attribute slots. Passing the selected
+// slot here guarantees that the displayed number and atlas icon stay paired.
+static void GetStatClockEventType( const CEconItemView *pItem, int iDisplaySlot, kill_eater_event_t *pEventType )
+{
+	if ( !pItem || !pEventType )
+		return;
+
+	// Player kills are the schema default when the type attribute is absent.
+	*pEventType = kKillEaterEvent_PlayerKill;
+
+	// This attribute uses float-sized econ storage, matching Valve's existing
+	// kill-eater code in econ_item_constants.cpp.
+	float flEventType;
+	if ( FindAttribute_UnsafeBitwiseCast<attrib_value_t>( pItem, GetKillEaterAttr_Type( iDisplaySlot ), &flEventType ) )
+		*pEventType = (kill_eater_event_t)(uint32)flEventType;
+}
+
+// Extract the score and event type together after resolving the override once.
+static bool GetStatClockDataFromItem( const CEconItemView *pItem, int *piScore, kill_eater_event_t *pEventType )
+{
+	if ( !pItem || !piScore || !pEventType )
+		return false;
+
+	int iDisplaySlot = GetStatClockDisplaySlot( pItem );
+	uint32 unScore = 0;
+	if ( !pItem->FindAttribute( GetKillEaterAttr_Score( iDisplaySlot ), &unScore ) )
+		return false;
+
+	*piScore = unScore;
+	GetStatClockEventType( pItem, iDisplaySlot, pEventType );
+	return true;
+}
+
+// This lookup is shared by the digit and icon proxies. Each proxy must call
+// BindArgToEntity() itself because that function is protected by CResultProxy.
+static bool GetStatTrakData( void *pC_BaseEntity, C_BaseEntity *pEntity, int *piScore, kill_eater_event_t *pEventType )
 {
 	if ( !pC_BaseEntity )
 		return false;
 
-	if ( !piScore )
+	if ( !piScore || !pEventType )
 		return false;
 
 	bool bReturnValue = false;
-	uint32 unScore = 0;
-	C_BaseEntity *pEntity = BindArgToEntity( pC_BaseEntity );
 	if ( pEntity )
 	{
 		// StatTrak modules are children of their accompanying viewmodels
 		C_ViewmodelAttachmentModel *pViewModel = dynamic_cast<C_ViewmodelAttachmentModel*>( pEntity->GetMoveParent() );
 		if ( pViewModel )
 		{
-			//C_TFPlayer *pPlayer = ToTFPlayer( pViewModel->GetOwnerEntity() );
-			//if ( pPlayer )
 			CTFWeaponBase *pWeap = dynamic_cast<CTFWeaponBase*>( pViewModel->GetOwnerEntity() );
 			if ( pWeap )
 			{
-				
-				// Use the strange prefix if the weapon has one.
-				if ( pWeap->GetAttributeContainer()->GetItem()->FindAttribute( GetKillEaterAttr_Score( 0 ), &unScore ) )
+				CEconItemView *pItem = pWeap->GetAttributeContainer()->GetItem();
+
+				if ( GetStatClockDataFromItem( pItem, piScore, pEventType ) )
 				{
-					*piScore = unScore;
 					bReturnValue = true;
 				}
 			}
@@ -3189,9 +3247,8 @@ bool CStatTrakDigitProxy::HelperOnBindGetStatTrakScore( void *pC_BaseEntity, int
 			if ( pWeap )
 			{
 				CEconItemView* pItem = pWeap->GetAttributeContainer()->GetItem();
-				if ( pItem && pItem->FindAttribute( GetKillEaterAttr_Score( 0 ), &unScore ) )
+				if ( GetStatClockDataFromItem( pItem, piScore, pEventType ) )
 				{
-					*piScore = unScore;
 					bReturnValue = true;
 				}
 			}
@@ -3205,9 +3262,8 @@ bool CStatTrakDigitProxy::HelperOnBindGetStatTrakScore( void *pC_BaseEntity, int
 				{
 					// We're able to extract item attributes from dropped weapons, including strange count
 					CEconItemView* pItem = pDroppedWeapon->GetItem();
-					if ( pItem && pItem->FindAttribute( GetKillEaterAttr_Score( 0 ), &unScore ) )
+					if ( GetStatClockDataFromItem( pItem, piScore, pEventType ) )
 					{
-						*piScore = unScore;
 						bReturnValue = true;
 					}
 				}
@@ -3221,9 +3277,8 @@ bool CStatTrakDigitProxy::HelperOnBindGetStatTrakScore( void *pC_BaseEntity, int
 		if ( pRend )
 		{
 			const CEconItemView *pItem = dynamic_cast< CEconItemView* >( pRend );
-			if ( pItem && pItem->FindAttribute( GetKillEaterAttr_Score( 0 ), &unScore ) )
+			if ( GetStatClockDataFromItem( pItem, piScore, pEventType ) )
 			{
-				*piScore = unScore;
 				bReturnValue = true;
 			}
 		}
@@ -3235,15 +3290,15 @@ bool CStatTrakDigitProxy::HelperOnBindGetStatTrakScore( void *pC_BaseEntity, int
 void CStatTrakDigitProxy::OnBind( void *pC_BaseEntity )
 {
 	int nKillEaterAltScore = 0;
+	kill_eater_event_t eEventType = kKillEaterEvent_PlayerKill;
 
-	bool bHasScoreToDisplay = HelperOnBindGetStatTrakScore( pC_BaseEntity, &nKillEaterAltScore );
+	bool bHasScoreToDisplay = GetStatTrakData( pC_BaseEntity, BindArgToEntity( pC_BaseEntity ), &nKillEaterAltScore, &eEventType );
 	if ( !bHasScoreToDisplay )
 	{	// Error?
 		//SetFloatResult( (int)fmod( gpGlobals->curtime, 10.0f ) );
 		SetFloatResult( 0 );
 		return;
 	}
-
 
 	int iDesiredDigit = (int)m_flDisplayDigit.GetFloat();
 
@@ -3279,86 +3334,33 @@ public:
 	virtual bool Init( IMaterial *pMaterial, KeyValues *pKeyValues );
 	virtual void OnBind( void *pC_BaseEntity );
 
-private:
-	//CFloatInput	m_flMinVal;
-
 };
 
 
 bool CStatTrakIconProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 {
-	/*if ( !CResultProxy::Init( pMaterial, pKeyValues ) )
-		return false;
-
-	if ( !m_flMinVal.Init( pMaterial, pKeyValues, "minVal", 0.5 ) )
-		return false;
-
-	if ( !m_flMaxVal.Init( pMaterial, pKeyValues, "maxVal", 1 ) )
-		return false;*/
-
 	return CResultProxy::Init( pMaterial, pKeyValues );
 }
 
-ConVar tf_stattrak_icon_offset_x( "tf_stattrak_icon_offset_x", "0", FCVAR_DEVELOPMENTONLY );
-ConVar tf_stattrak_icon_offset_y( "tf_stattrak_icon_offset_y", "0", FCVAR_DEVELOPMENTONLY );
-ConVar tf_stattrak_icon_scale( "tf_stattrak_icon_scale", "1.0", FCVAR_DEVELOPMENTONLY );
+ConVar tf_statclock_icon_override( "tf_statclock_icon_override", "-1", FCVAR_DEVELOPMENTONLY, "Overrides the displayed Stat Clock icon without changing the counter (-1 for default behavior; 0-127 cycles through killeater event types).", true, -1.0f, true, 127.0f );
 
 void CStatTrakIconProxy::OnBind( void *pC_BaseEntity )
 {
-	// Find the StatTracker Type and Lookup the offset, for now hacks!
-	//if ( !pC_BaseEntity )
-	//	return;
+	int nScore = 0;
+	kill_eater_event_t eEventType = kKillEaterEvent_PlayerKill;
 
-	//C_BaseEntity *pEntity = BindArgToEntity( pC_BaseEntity );
-	//if ( pEntity )
-	//{
-	//	// StatTrak modules are children of their accompanying viewmodels
-	//	C_BaseViewModel *pViewModel = dynamic_cast<C_BaseViewModel*>( pEntity->GetMoveParent() );
-	//	if ( pViewModel )
-	//	{
-	//		//SetFloatResult( Lerp( pViewModel->GetStatTrakGlowMultiplier(), m_flMinVal.GetFloat(), m_flMaxVal.GetFloat() ) );
-	//		SetFloatResult( 0.75f );
-	//		return;
-	//	}
-	//}
+	GetStatTrakData( pC_BaseEntity, BindArgToEntity( pC_BaseEntity ), &nScore, &eEventType );
 
+	// The atlas is 16 columns by 8 rows, ordered by kill_eater_event_t.
+	int nEventIndex = clamp( (int)eEventType, 0, 127 );
+	int nIconOverride = tf_statclock_icon_override.GetInt();
+	if ( nIconOverride >= 0 )
+		nEventIndex = nIconOverride;
 
-	Vector2D center( 0.5, 0.5 );
-	Vector2D translation( 0, 0 );
-
-	VMatrix mat, temp;
-	mat.Identity();
-	//if ( m_pCenterVar )
-	//{
-	//	m_pCenterVar->GetVecValue( center.Base(), 2 );
-	//}
-	//MatrixBuildTranslation( mat, -center.x, -center.y, 0.0f );
-
-	//if ( m_pScaleVar )
-	//{
-	//	Vector2D scale;
-	//	m_pScaleVar->GetVecValue( scale.Base(), 2 );
-	//	MatrixBuildScale( temp, scale.x, scale.y, 1.0f );
-	//	MatrixMultiply( temp, mat, mat );
-	//}
-
-	//if ( m_pRotateVar )
-	//{
-	//	float angle = m_pRotateVar->GetFloatValue();
-	//	MatrixBuildRotateZ( temp, angle );
-	//	MatrixMultiply( temp, mat, mat );
-	//}
-	//MatrixBuildTranslation( temp, center.x, center.y, 0.0f );
-	//MatrixMultiply( temp, mat, mat );
-
-	//if ( m_pTranslateVar )
-	{
-		//m_pTranslateVar->GetVecValue( translation.Base(), 2 );
-		MatrixBuildTranslation( temp, tf_stattrak_icon_offset_x.GetFloat(), tf_stattrak_icon_offset_y.GetFloat(), 0.0f );
-		MatrixMultiply( temp, mat, mat );
-	}
-
-	m_pResult->SetMatrixValue( mat );
+	// Calc offset indexes so we can set the correct icon
+	float flIconOffsetX = ( nEventIndex % 16 ) / 16.0f;
+	float flIconOffsetY = ( nEventIndex / 16 ) / 8.0f;
+	m_pResult->SetVecValue( flIconOffsetX, flIconOffsetY, 0.0f );
 
 	if ( ToolsEnabled() )
 	{
