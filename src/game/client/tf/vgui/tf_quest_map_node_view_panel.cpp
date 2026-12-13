@@ -575,7 +575,7 @@ void CQuestNodeViewPanel::PerformLayout()
 	const bool bAnyCompleted = m_msgNodeData.star_0_earned() ||
 		m_msgNodeData.star_1_earned() ||
 		m_msgNodeData.star_2_earned();
-	const bool bLootEarned = pNode && pNode->BHasLootBeenClaimed();
+	const bool bLootEarned = GetQuestMapHelper().BIsLootClaimed( m_msgNodeData.defindex() );
 
 	SetDialogVariable( "name", g_pVGuiLocalize->Find( pNodeDef->GetNameLocToken() ) );
 
@@ -662,7 +662,7 @@ void CQuestNodeViewPanel::PerformLayout()
 			{
 				pBloodMoneyContainer->SetTooltip( m_pToolTip, NULL );
 				pBloodMoneyContainer->SetDialogVariable( "tiptext", g_pVGuiLocalize->Find( "#TF_QuestMap_BloodMoney" ) );
-				pBloodMoneyContainer->SetControlVisible( "BloodMoneyObtainedIndicator", m_msgNodeData.loot_claimed() );
+				pBloodMoneyContainer->SetControlVisible( "BloodMoneyObtainedIndicator", bLootEarned );
 				pBloodMoneyContainer->SetDialogVariable( "cash", CFmtStr( "x%d", nNumCredits ).Get() );
 
 				ImagePanel* pCashImage = pBloodMoneyContainer->FindControl< ImagePanel >( "CashImage" );

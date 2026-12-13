@@ -113,6 +113,7 @@ private:
 	CMsgProtoDefID m_msgIDCurrentRegion;
 	ImagePanel* m_pBGImage;
 	Panel* m_pDimmer = NULL;
+	Button* m_pReplayButton = NULL;
 	float m_flLastClickTime;
 	float m_flClickScale;
 	

@@ -21,6 +21,7 @@
 #include "tf_quest_map_node_view_panel.h"
 #include "econ_gcmessages.h"
 #include "vgui/IInput.h"
+#include "confirm_dialog.h"
 
 static const float tf_quest_map_zoom_in_scale( 4 );
 static const float tf_quest_map_zoom_out_scale( 2.0f );
@@ -418,9 +419,50 @@ void CQuestMapRegionPanel::ApplySchemeSettings( IScheme *pScheme )
 		LoadControlSettings( pRegion->GetResFile() );
 	}
 
+	Button* pReturnButton = FindControl< Button >( "ReturnButton" );
+	if ( pReturnButton && CommandLine()->FindParm( "-protodefs_text" ) )
+	{
+		if ( !m_pReplayButton )
+		{
+			m_pReplayButton = new Button( this, "ReplayButton", "Replay", this, "replay" );
+		}
+
+		KeyValuesAD pKV( "ReplayButton" );
+		pKV->SetString( "labelText", "Replay" );
+		pKV->SetString( "font", "QuestLargeText" );
+		pKV->SetString( "textAlignment", "north-east" );
+		pKV->SetInt( "paintbackground", 0 );
+		pKV->SetInt( "zpos", pReturnButton->GetZPos() );
+		pKV->SetString( "command", "replay" );
+		pKV->SetString( "armedFgColor_override", "QuestMap_ActiveOrange" );
+		pKV->SetString( "depressedFgColor_override", "QuestMap_ActiveOrange" );
+		pKV->SetString( "sound_armed", "ui/buttonrollover.wav" );
+		pKV->SetString( "sound_depressed", "ui/buttonclick.wav" );
+		m_pReplayButton->ApplySettings( pKV );
+		m_pReplayButton->SetPaintBorderEnabled( false );
+	}
+
 	UpdateControls();
 }
 
+
+static const CQuestMapRegion* GetCampaignRegion( const CQuestMapRegion* pRegion )
+{
+	for ( int nDepth = 0; pRegion && pRegion->GetParent() && pRegion->GetParent()->GetParent() && nDepth < 16; ++nDepth )
+	{
+		pRegion = pRegion->GetParent();
+	}
+
+	return pRegion && pRegion->GetParent() ? pRegion : NULL;
+}
+
+static void ConfirmReplay( bool bConfirmed, void *pContext )
+{
+	if ( bConfirmed )
+	{
+		const_cast< CQuestMapHelper& >( GetQuestMapHelper() ).ReplayRegion( (uint32)(uintp)pContext );
+	}
+}
 
 void CQuestMapRegionPanel::OnCommand( const char *pCommand )
 {
@@ -434,6 +476,14 @@ void CQuestMapRegionPanel::OnCommand( const char *pCommand )
 	else if ( FStrEq( "back", pCommand ) ) 
 	{
 		PostActionSignal( new KeyValues( "RegionBackout" ) );
+	}
+	else if ( FStrEq( "replay", pCommand ) )
+	{
+		const CQuestMapRegion* pCampaign = GetCampaignRegion( GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestMapRegion >( m_msgIDCurrentRegion.defindex() ) );
+		if ( pCampaign )
+		{
+			ShowConfirmDialog( "Replay campaign?", "This resets your progress in this campaign and its folders. Rewards can't be granted again.", "Replay", "Cancel", &ConfirmReplay, this, (void*)(uintp)pCampaign->GetDefIndex() );
+		}
 	}
 }
 
@@ -982,6 +1032,14 @@ void CQuestMapRegionPanel::UpdateControls()
 	}
 
 	SetControlVisible( "ReturnButton", pRegion->GetParent() );
+
+	Button* pReturnButton = FindControl< Button >( "ReturnButton" );
+	if ( m_pReplayButton && pReturnButton )
+	{
+		m_pReplayButton->SetBounds( GetWide() - pReturnButton->GetXPos() - pReturnButton->GetWide(), pReturnButton->GetYPos(), pReturnButton->GetWide(), pReturnButton->GetTall() );
+		const CQuestMapRegion* pCampaign = GetCampaignRegion( pRegion );
+		m_pReplayButton->SetVisible( pCampaign && GetQuestMapHelper().BRegionCompleted( pCampaign->GetDefIndex() ) );
+	}
 
 	wchar_t wszRegionNameBuff[ 1024 ];
 	memset( wszRegionNameBuff, 0, sizeof( wszRegionNameBuff ) );
