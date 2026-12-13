@@ -54,7 +54,17 @@ CON_COMMAND( quest_map_local_track, "" )
 	if ( !bOffered )
 		return;
 
+	CCopyableUtlVector< CSteamID > vecParty;
+	for ( int i = 6; i < args.ArgC(); ++i )
+	{
+		vecParty.AddToTail( CSteamID( (uint64)V_atoui64( args[ i ] ) ) );
+	}
+	s_mapLocalQuestParties.InsertOrReplace( steamID, vecParty );
+
 	auto idx = s_mapLocalQuests.Find( steamID );
+	if ( idx != s_mapLocalQuests.InvalidIndex() && s_mapLocalQuests[ idx ]->GetID() == GetLocalQuestID( steamID.GetAccountID(), pNodeDef->GetDefIndex() ) && s_mapLocalQuests[ idx ]->Obj().defindex() == pQuestDef->GetDefIndex() )
+		return;
+
 	if ( idx != s_mapLocalQuests.InvalidIndex() )
 	{
 		s_mapLocalQuests[ idx ]->Obj().set_active( false );
@@ -62,13 +72,6 @@ CON_COMMAND( quest_map_local_track, "" )
 		delete s_mapLocalQuests[ idx ];
 		s_mapLocalQuests.RemoveAt( idx );
 	}
-
-	CCopyableUtlVector< CSteamID > vecParty;
-	for ( int i = 6; i < args.ArgC(); ++i )
-	{
-		vecParty.AddToTail( CSteamID( (uint64)V_atoui64( args[ i ] ) ) );
-	}
-	s_mapLocalQuestParties.InsertOrReplace( steamID, vecParty );
 
 	CQuest* pQuest = new CQuest;
 	pQuest->Obj().set_account_id( steamID.GetAccountID() );
@@ -159,6 +162,11 @@ bool CBaseQuestObjectiveTracker::IsValidForPlayer( const CTFPlayer *pOwner, Inva
 const CTFPlayer *CBaseQuestObjectiveTracker::GetQuestOwner() const
 {
 	return GetQuestOwningPlayer();
+}
+
+bool CBaseQuestObjectiveTracker::BIsLocalQuest() const
+{
+	return ( m_pParent->GetItem()->GetID() & k_unLocalTrackerKeyFlag ) != 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -801,7 +809,7 @@ void CQuestItemTracker::UpdatePartyProgressPreference()
 	if ( pOwnerSOCache )
 	{	
 		CEconGameAccountForGameServers *pGameAccount = pOwnerSOCache->GetSingleton< CEconGameAccountForGameServers >();
-		if ( pGameAccount->Obj().disable_party_quest_progress() )
+		if ( pGameAccount && pGameAccount->Obj().disable_party_quest_progress() )
 		{
 			bOnlyMakeTrackersForOwner = true;
 		}
@@ -935,7 +943,21 @@ void CQuestItemTracker::CommitChangesToDB()
 {
 #ifdef GAME_DLL
 	if ( m_pQuest->GetID() & k_unLocalTrackerKeyFlag )
+	{
+		if ( GetTrackedPlayer() )
+		{
+			CSingleUserRecipientFilter filter( GetTrackedPlayer() );
+			filter.MakeReliable();
+			UserMessageBegin( filter, "QuestLocalCommit" );
+			itemid_t nID = m_pQuest->GetID();
+			WRITE_BITS( &nID, 64 );
+			WRITE_BYTE( GetEarnedPoints( (EQuestPoints)0 ) );
+			WRITE_BYTE( GetEarnedPoints( (EQuestPoints)1 ) );
+			WRITE_BYTE( GetEarnedPoints( (EQuestPoints)2 ) );
+			MessageEnd();
+		}
 		return;
+	}
 
 	bool bAnyProgress = false;
 	for( int i=0; i < EQuestPoints_ARRAYSIZE; ++i )

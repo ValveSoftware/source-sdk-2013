@@ -49,6 +49,7 @@ public:
 	virtual const char *GetConditionName() const OVERRIDE { return "tracker"; }
 	virtual bool IsValidForPlayer( const CTFPlayer *pOwner, InvalidReasonsContainer_t& invalidReasons ) const;
 	virtual const CTFPlayer *GetQuestOwner() const OVERRIDE;
+	virtual bool BIsLocalQuest() const OVERRIDE;
 	virtual void EvaluateCondition( CTFQuestEvaluator *pSender, int nScore ) OVERRIDE;
 	virtual void ResetCondition() OVERRIDE;
 	// The steamID of the guy we're tracking for this objective.  This might not

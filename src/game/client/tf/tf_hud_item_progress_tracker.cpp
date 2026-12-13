@@ -1495,7 +1495,7 @@ bool CHudItemAttributeTracker::ShouldDraw( void )
 //-----------------------------------------------------------------------------
 void CHudItemAttributeTracker::FireGameEvent( IGameEvent *pEvent )
 {
-	if ( FStrEq( pEvent->GetName(), "quest_map_data_changed" ) )
+	if ( FStrEq( pEvent->GetName(), "quest_map_data_changed" ) || FStrEq( pEvent->GetName(), "player_spawn" ) )
 	{
 		const CUtlVector< CQuest* >& vecQuests = GetQuestMapHelper().GetAllQuests();
 		FOR_EACH_VEC( vecQuests, i )
@@ -1506,7 +1506,8 @@ void CHudItemAttributeTracker::FireGameEvent( IGameEvent *pEvent )
 			}
 		}
 	}
-	else if ( FStrEq( pEvent->GetName(), "player_spawn" ) 
+
+	if ( FStrEq( pEvent->GetName(), "player_spawn" ) 
 	  || FStrEq( pEvent->GetName(), "inventory_updated" ) 
 	  || FStrEq( pEvent->GetName(), "client_disconnect" ) 
 	  || FStrEq( pEvent->GetName(), "localplayer_changeclass" )

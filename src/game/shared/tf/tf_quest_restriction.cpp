@@ -373,7 +373,10 @@ bool CTFQuestCondition::IsValidForPlayer( const CTFPlayer *pOwner, InvalidReason
 		const_cast< CTFPlayer* >( pOwner )->GetSteamID( &steamIDOwner ); // Ugh
 
 		// Can only do quests on Valve servers
-		IsValidServerForQuests( steamIDOwner, invalidReasons );
+		if ( !BIsLocalQuest() )
+		{
+			IsValidServerForQuests( steamIDOwner, invalidReasons );
+		}
 	}
 
 	return true;

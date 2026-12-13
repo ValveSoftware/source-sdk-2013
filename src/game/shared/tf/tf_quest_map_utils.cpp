@@ -231,20 +231,33 @@ void CQuestMapHelper::SelectLocalNode( uint32 nNodeDefIndex, uint32 nQuestDefInd
 	UpdateLocalNodes();
 	Refresh();
 
-	CUtlString strCommand( CFmtStr( "quest_map_local_track %u %u %u %u %u", nNodeDefIndex, nQuestDefIndex, pQuest->Obj().points_0(), pQuest->Obj().points_1(), pQuest->Obj().points_2() ) );
-	CPlayerInventory *pLocalInv = TFInventoryManager()->GetLocalInventory();
-	CEconGameAccountClient *pGameAccount = pLocalInv && pLocalInv->GetSOC() ? pLocalInv->GetSOC()->GetSingleton< CEconGameAccountClient >() : NULL;
-	const CTFParty* pParty = GTFPartyClient()->GetActiveParty();
-	if ( pParty && !( pGameAccount && pGameAccount->Obj().disable_party_quest_progress() ) )
-	{
-		for ( int i = 0; i < pParty->GetNumMembers(); ++i )
-		{
-			strCommand += CFmtStr( " %llu", pParty->GetMember( i ).ConvertToUint64() );
-		}
-	}
-
-	engine->ServerCmd( CFmtStr( "%s\n", strCommand.Get() ) );
+	TrackActiveLocalQuest();
 }
+
+void CQuestMapHelper::TrackActiveLocalQuest() const
+{
+	FOR_EACH_MAP_FAST( s_mapLocalQuests, i )
+	{
+		const CSOQuest& msgQuest = s_mapLocalQuests[ i ]->Obj();
+		if ( !msgQuest.active() )
+			continue;
+
+		CUtlString strCommand( CFmtStr( "quest_map_local_track %u %u %u %u %u", s_mapLocalQuests.Key( i ), msgQuest.defindex(), msgQuest.points_0(), msgQuest.points_1(), msgQuest.points_2() ) );
+		CPlayerInventory *pLocalInv = TFInventoryManager()->GetLocalInventory();
+		CEconGameAccountClient *pGameAccount = pLocalInv && pLocalInv->GetSOC() ? pLocalInv->GetSOC()->GetSingleton< CEconGameAccountClient >() : NULL;
+		const CTFParty* pParty = GTFPartyClient()->GetActiveParty();
+		if ( pParty && !( pGameAccount && pGameAccount->Obj().disable_party_quest_progress() ) )
+		{
+			for ( int j = 0; j < pParty->GetNumMembers(); ++j )
+			{
+				strCommand += CFmtStr( " %llu", pParty->GetMember( j ).ConvertToUint64() );
+			}
+		}
+
+		engine->ServerCmd( CFmtStr( "%s\n", strCommand.Get() ) );
+	}
+}
+
 
 void CQuestMapHelper::UpdateLocalQuestProgress( uint64 nQuestID, uint32 nPoints0, uint32 nPoints1, uint32 nPoints2 )
 {

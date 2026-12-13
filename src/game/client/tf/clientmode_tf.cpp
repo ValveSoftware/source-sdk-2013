@@ -677,6 +677,8 @@ void ClientModeTFNormal::FireGameEvent( IGameEvent *event )
 	}
 	else if ( FStrEq( "localplayer_changeclass", eventname ) )
 	{
+		GetQuestMapHelper().TrackActiveLocalQuest();
+
 		C_TFPlayer *pLocalPlayer = C_TFPlayer::GetLocalTFPlayer();
 		if ( pLocalPlayer && pLocalPlayer->GetPlayerClass() )
 		{
@@ -2488,7 +2490,6 @@ USER_MESSAGE( QuestObjectiveCompleted )
 	uint16 nScorerUserID = msg.ReadByte();
 
 	QuestObjectiveManager()->UpdateFromServer( itemID, nPoints0, nPoints1, nPoints2 );
-	const_cast< CQuestMapHelper& >( GetQuestMapHelper() ).UpdateLocalQuestProgress( itemID, nPoints0, nPoints1, nPoints2 );
 	QuestObjectiveManager()->EnsureTrackersForPlayer( steamapicontext->SteamUser()->GetSteamID() );
 
 	// Passing a -1 means this is a ninja update where we don't want the fanfare
@@ -2504,6 +2505,15 @@ USER_MESSAGE( QuestObjectiveCompleted )
 			gameeventmanager->FireEventClientSide( pEvent );
 		}	
 	}
+}
+
+USER_MESSAGE( QuestLocalCommit )
+{
+	itemid_t itemID = (itemid_t)msg.ReadLongLong();
+	uint32 nPoints0 = msg.ReadByte();
+	uint32 nPoints1 = msg.ReadByte();
+	uint32 nPoints2 = msg.ReadByte();
+	const_cast< CQuestMapHelper& >( GetQuestMapHelper() ).UpdateLocalQuestProgress( itemID, nPoints0, nPoints1, nPoints2 );
 }
 
 USER_MESSAGE( BuiltObject )
