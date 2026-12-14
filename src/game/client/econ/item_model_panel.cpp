@@ -531,6 +531,27 @@ void CEmbeddedItemModelPanel::SetItem( CEconItemView *pItem )
 						SetIdentityMatrix( m_StatTrackModel.m_MDLToWorld );
 					}
 				}
+
+				// Botkiller
+				CAttribute_String attrBotkiller;
+				if ( m_StatTrackModel.m_bDisabled && GetBotkillerModule( m_pItem, &attrBotkiller ) )
+				{
+					m_flStatTrackScale = 1.0f;
+
+					MDLHandle_t hBotkillerMDL = mdlcache->FindMDL( attrBotkiller.value().c_str() );
+					if ( mdlcache->IsErrorModel( hBotkillerMDL ) )
+					{
+						hBotkillerMDL = MDLHANDLE_INVALID;
+					}
+					m_StatTrackModel.m_MDL.SetMDL( hBotkillerMDL );
+					m_StatTrackModel.m_MDL.m_nSkin = m_ItemModel.m_MDL.m_nSkin;
+					mdlcache->Release( hBotkillerMDL );
+
+					m_StatTrackModel.m_MDL.m_pProxyData = static_cast<IClientRenderable*>(pItem);
+					m_StatTrackModel.m_bDisabled = ( hBotkillerMDL == MDLHANDLE_INVALID );
+					m_StatTrackModel.m_MDL.m_nSequence = ACT_IDLE;
+					SetIdentityMatrix( m_StatTrackModel.m_MDLToWorld );
+				}
 			}
 		}
 	}
