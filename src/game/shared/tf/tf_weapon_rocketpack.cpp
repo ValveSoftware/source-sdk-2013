@@ -864,6 +864,8 @@ bool CTFRocketPack::Deploy( void )
 	{
 #ifdef CLIENT_DLL
 		if ( prediction->IsFirstTimePredicted() )
+#else
+		if ( AreSoundsEnabled() )	// off while the player's weapons are swapped on respawn
 #endif
 		{
 			CPASAttenuationFilter filter( pOwner );

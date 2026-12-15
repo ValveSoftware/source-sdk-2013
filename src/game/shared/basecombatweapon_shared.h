@@ -448,6 +448,7 @@ public:
 	virtual CDmgAccumulator	*GetDmgAccumulator( void ) { return NULL; }
 
 	void					SetSoundsEnabled( bool bSoundsEnabled ) { m_bSoundsEnabled = bSoundsEnabled; }
+	bool					AreSoundsEnabled() const { return m_bSoundsEnabled; }
 
 	void					SetCustomViewModel( const char *pszCustomViewModel );
 	void					SetCustomViewModelModelIndex( int nCustomViewModelModelIndex );
