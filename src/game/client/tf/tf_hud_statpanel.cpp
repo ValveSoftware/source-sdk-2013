@@ -193,6 +193,7 @@ CTFStatPanel::CTFStatPanel( const char *pElementName )
 	statPanel = this;
 
 	m_pClassImage = new CTFClassImage( this, "StatPanelClassImage" );
+	m_iClassImageClass = TF_CLASS_UNDEFINED;
 
 	// Read stats from disk.  (Definitive stat store for X360; for PC, whatever we get from Steam is authoritative.)
 	ReadStats();
@@ -261,6 +262,7 @@ void CTFStatPanel::Init()
 	HOOK_HUD_MESSAGE( CTFStatPanel, PlayerStatsUpdate );
 	HOOK_HUD_MESSAGE( CTFStatPanel, MapStatsUpdate );
 	ListenForGameEvent( "player_spawn" );
+	ListenForGameEvent( "localplayer_changeteam" );
 
 	Hide();
 
@@ -769,6 +771,7 @@ void CTFStatPanel::ShowStatPanel( int iClass, int iTeam, int iCurStatValue, TFSt
 	if ( m_pClassImage )
 	{
 		m_pClassImage->SetClass( iTeam, iClass, 0 );
+		m_iClassImageClass = iClass;
 	}
 
 	Show();
@@ -801,6 +804,19 @@ void CTFStatPanel::FireGameEvent( IGameEvent * event )
 			Hide();
 		}		
 		m_flTimeLastSpawn = gpGlobals->curtime;
+	}
+	else if ( Q_strcmp( "localplayer_changeteam", pEventName ) == 0 )
+	{
+		// the panel background follows our current team, so the class image should too
+		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+		if ( pPlayer && ( pPlayer->GetTeamNumber() >= FIRST_GAME_TEAM ) )
+		{
+			m_iCurStatTeam = pPlayer->GetTeamNumber();
+			if ( m_pClassImage && ( m_iClassImageClass != TF_CLASS_UNDEFINED ) )
+			{
+				m_pClassImage->SetClass( m_iCurStatTeam, m_iClassImageClass, 0 );
+			}
+		}
 	}
 }
 
