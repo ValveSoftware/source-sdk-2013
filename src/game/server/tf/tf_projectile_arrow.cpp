@@ -1256,7 +1256,7 @@ void CTFProjectile_HealingBolt::ImpactTeamPlayer( CTFPlayer *pOther )
 		event->SetInt( "entindex", pOther->entindex() );
 		item_definition_index_t healingItemDef = INVALID_ITEM_DEF_INDEX;
 
-		CTFWeaponBase* pLauncher = dynamic_cast< CTFWeaponBase* >( GetLauncher() );
+		CTFWeaponBase *pLauncher = dynamic_cast<CTFWeaponBase *>( GetLauncher() );
 		if ( pLauncher && pLauncher->GetAttributeContainer() && pLauncher->GetAttributeContainer()->GetItem() )
 		{
 			healingItemDef = pLauncher->GetAttributeContainer()->GetItem()->GetItemDefIndex();
