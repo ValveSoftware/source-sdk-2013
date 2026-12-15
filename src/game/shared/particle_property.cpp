@@ -217,6 +217,25 @@ void CParticleProperty::AddControlPoint( int iEffectIndex, int iPoint, C_BaseEnt
 	UpdateParticleEffect( pEffect, true, iIndex );
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Opt an effect in/out of the TF "use head origin" / "vertical offset"
+//			item attributes. Only an item's Unusual effect should be moved by these.
+//-----------------------------------------------------------------------------
+void CParticleProperty::SetUseItemHeadOrigin( CNewParticleEffect *pEffect, bool bUseItemHeadOrigin )
+{
+	int iIndex = FindEffect( pEffect );
+	if ( iIndex < 0 )
+		return;
+
+	ParticleEffectList_t *pEffectList = &m_ParticleEffects[iIndex];
+	if ( pEffectList->bUseItemHeadOrigin == bUseItemHeadOrigin )
+		return;
+
+	pEffectList->bUseItemHeadOrigin = bUseItemHeadOrigin;
+
+	UpdateParticleEffect( pEffectList, true );
+}
+
 
 //-----------------------------------------------------------------------------
 // Used to replace a particle effect with a different one; attaches the control point updating to the new one
@@ -556,8 +575,10 @@ void CParticleProperty::UpdateControlPoint( ParticleEffectList_t *pEffect, int i
 
 #ifdef TF_CLIENT_DLL
 
+	// Only effects that opted in (the item's unusual effect) follow the head origin / vertical offset.
+	// Other effects on the same item (e.g. cigarette smoke) stay on their own attachment.
 	CBaseEntity *pWearable = (CBaseEntity*) pPoint->hEntity.Get();
-	if ( pWearable && GetAttribInterface( pWearable ) && !pWearable->IsPlayer() )
+	if ( pEffect->bUseItemHeadOrigin && pWearable && GetAttribInterface( pWearable ) && !pWearable->IsPlayer() )
 	{
 		C_BaseAnimating *pAnimating = pPoint->hEntity->GetBaseAnimating();
 		if ( pAnimating )

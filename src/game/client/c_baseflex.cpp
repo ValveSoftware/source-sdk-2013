@@ -1000,17 +1000,10 @@ void C_BaseFlex::GetToolRecordingState( KeyValues *msg )
 
 	// FIXME: shouldn't this happen at runtime?
 	// initialize the models local to global flex controller mappings
-	if (hdr->pFlexcontroller( LocalFlexController_t(0) )->localToGlobal == -1)
-	{
-		for (i = LocalFlexController_t(0); i < hdr->numflexcontrollers(); i++)
-		{
-			int j = AddGlobalFlexController( hdr->pFlexcontroller( i )->pszName() );
-			hdr->pFlexcontroller( i )->localToGlobal = j;
-		}
-	}
+	LinkToGlobalFlexControllers( hdr );
 
 	// blend weights from server
-	for (i = LocalFlexController_t(0); i < hdr->numflexcontrollers(); i++)
+	for (i = LocalFlexController_t(0); i < MIN( hdr->numflexcontrollers(), MAXSTUDIOFLEXCTRL ); i++)
 	{
 		mstudioflexcontroller_t *pflex = hdr->pFlexcontroller( i );
 
@@ -1131,7 +1124,21 @@ bool C_BaseFlex::UsesFlexDelayedWeights()
 //-----------------------------------------------------------------------------
 void C_BaseFlex::LinkToGlobalFlexControllers( CStudioHdr *hdr )
 {
-	if ( hdr && hdr->pFlexcontroller( LocalFlexController_t(0) )->localToGlobal == -1 )
+	if ( !hdr )
+		return;
+
+	bool bNeedsLink = false;
+	for (LocalFlexController_t i = LocalFlexController_t(0); i < hdr->numflexcontrollers(); i++)
+	{
+		int nGlobal = hdr->pFlexcontroller( i )->localToGlobal;
+		if ( nGlobal < 0 || nGlobal >= g_numflexcontrollers )
+		{
+			bNeedsLink = true;
+			break;
+		}
+	}
+
+	if ( bNeedsLink )
 	{
 		for (LocalFlexController_t i = LocalFlexController_t(0); i < hdr->numflexcontrollers(); i++)
 		{
@@ -1212,8 +1219,10 @@ bool C_BaseFlex::SetupGlobalWeights( const matrix3x4_t *pBoneToWorld, int nFlexW
 
 	Assert( hdr->pFlexcontroller( LocalFlexController_t(0) )->localToGlobal != -1 );
 
+	LinkToGlobalFlexControllers( hdr );
+
 	// get the networked flexweights and convert them from 0..1 to real dynamic range
-	for (i = LocalFlexController_t(0); i < hdr->numflexcontrollers(); i++)
+	for (i = LocalFlexController_t(0); i < MIN( hdr->numflexcontrollers(), MAXSTUDIOFLEXCTRL ); i++)
 	{
 		mstudioflexcontroller_t *pflex = hdr->pFlexcontroller( i );
 

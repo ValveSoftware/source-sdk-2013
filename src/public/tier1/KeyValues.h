@@ -79,6 +79,18 @@ public:
 	static void SetUseGrowableStringTable( bool bUseGrowableTable );
 
 	KeyValues( const char *setName );
+	KeyValues( const char *setName, bool bLocalStorage );
+
+	// misyl:
+	// Using this (or the constructor above with bLocalStorage = true) breaks the contract that
+	// KeyValues symbols are global lifetime and useable across modules and will use
+	// a local string table for the symbols in this KeyValues instance.
+	static inline KeyValues *NetworkKeyValues( const char *setName )
+	{
+		return new KeyValues( setName, true );
+	}
+
+	bool IsUsingLocalStorage();
 
 	//
 	// AutoDelete class to automatically free the keyvalues.
@@ -271,6 +283,18 @@ private:
 	// prevent delete being called except through deleteThis()
 	~KeyValues();
 
+	KeyValues( const char *setName, CKeyValuesGrowableStringTable *pSharedStringTable );
+
+	KeyValues *CreateChild( const char *setName ) const;
+
+	bool SharesStringTableWith( const KeyValues *pOther ) const
+	{
+		if ( !pOther )
+			return true;
+
+		return m_bLocalStringTable == pOther->m_bLocalStringTable
+			&& m_pLocalStringTable == pOther->m_pLocalStringTable;
+	}
 
 	/// Create a child key, given that we know which child is currently the last child.
 	/// This avoids the O(N^2) behaviour when adding children in sequence to KV,
@@ -330,13 +354,23 @@ private:
 	char	   m_iDataType;
 	char	   m_bHasEscapeSequences; // true, if while parsing this KeyValue, Escape Sequences are used (default false)
 	char	   m_bEvaluateConditionals; // true, if while parsing this KeyValue, conditionals blocks are evaluated (default true)
-	char	   unused[1];
+
+	char	   m_bLocalStringTable : 1; // true if we are using m_pLocalStringTable. Annoying requirement for backwards compat.
+	char	   m_bOwnsLocalStringTable : 1; // true if we allocated m_pLocalStringTable and must free it. Children share the root's table without owning it.
+	char	   m_unused : 6;
 
 	KeyValues *m_pPeer;	// pointer to next key in list
 	KeyValues *m_pSub;	// pointer to Start of a new sub key list
 	KeyValues *m_pChain;// Search here if it's not in our list
 
 private:
+	// autumna:
+	// Any new things must be added at the end or in some unused slot.
+	// We need to maintain some form of ABI compat with older mods...
+
+	// Local storage implementation.
+	CKeyValuesGrowableStringTable *m_pLocalStringTable = NULL;
+
 	// Statics to implement the optional growable string table
 	// Function pointers that will determine which mode we are in
 	static int (*s_pfGetSymbolForString)( const char *name, bool bCreate );
@@ -352,9 +386,8 @@ public:
 	static int GetSymbolForStringGrowable( const char *name, bool bCreate = true );
 	static const char *GetStringForSymbolGrowable( int symbol );
 
-	// Functions to get external access to whichever of the above functions we're going to call.
-	static int CallGetSymbolForString( const char *name, bool bCreate = true ) { return s_pfGetSymbolForString( name, bCreate ); }
-	static const char *CallGetStringForSymbol( int symbol ) { return s_pfGetStringForSymbol( symbol ); }
+	int GetSymbolForString( const char *name, bool bCreate = true );
+	const char *GetStringForSymbol( int symbol ) const;
 };
 
 typedef KeyValues::AutoDelete KeyValuesAD;

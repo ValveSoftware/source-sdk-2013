@@ -183,7 +183,7 @@ public:
 	/// allows mods to restrict names (e.g. CS when mp_playerid is non-zero)
 	virtual bool CanPlayerNameBeSeen(MapPlayer_t *player);
 
-	virtual int GetIconNumberFromTeamNumber( int teamNumber ){return teamNumber;}
+	virtual int GetIconNumberFromTeamNumber( int teamNumber ){return ( teamNumber >= 0 && teamNumber < MAX_TEAMS ) ? teamNumber : TEAM_UNASSIGNED;}
 
 protected:
 

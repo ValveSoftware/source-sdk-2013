@@ -16,7 +16,7 @@ $include "$SRCDIR\game\shared\tf\tf_gcmessages_include.vpc"
 $include "$SRCDIR\game\shared\tf\tf_proto_def_messages_include.vpc"
 $Include "$SRCDIR\game\client\client_econ_base.vpc"
 $Include "$SRCDIR\vpc_scripts\source_saxxyawards.vpc" [!$SOURCESDK]
-$Include "$SRCDIR\utils\itemtest_lib\itemtest_lib_support.vpc" [$WORKSHOP_IMPORT_ENABLE]
+$Include "$SRCDIR\utils\itemtest_lib\itemtest_lib_support.vpc" [$WORKSHOP_IMPORT_ENABLE && !$SOURCESDK]
 
 $Configuration
 {
@@ -25,7 +25,7 @@ $Configuration
 		$AdditionalIncludeDirectories	".\hl2;.\hl2\elements;.\tf;.\tf\vgui;..\statemachine;$SRCDIR\game\shared\multiplayer;$SRCDIR\game\shared\tf;$SRCDIR\gcsdk\steamextra;$BASE;.\econ"
 		$PreprocessorDefinitions		"$BASE;TF_CLIENT_DLL;USES_ECON_ITEMS;ENABLE_GC_MATCHMAKING;GLOWS_ENABLE;USE_DYNAMIC_ASSET_LOADING;VOTING_ENABLED;NEXT_BOT"
 		$PreprocessorDefinitions		"$BASE;SAXXYMAINMENU_ENABLED" [$SAXXYAWARDS_ENABLE]
-		$PreprocessorDefinitions		"$BASE;WORKSHOP_IMPORT_ENABLED" [$WORKSHOP_IMPORT_ENABLE]
+		$PreprocessorDefinitions		"$BASE;WORKSHOP_IMPORT_ENABLED" [$WORKSHOP_IMPORT_ENABLE && !$SOURCESDK]
 		$PreprocessorDefinitions		"$BASE;SIXENSE" [!$SOURCESDK]
 		$PreprocessorDefinitions		"$BASE;DISABLE_GC_CONNECTION;DISABLE_IN_SOURCESDK;INVENTORY_VIA_WEBAPI" [$SOURCESDK]
 	}
@@ -686,8 +686,8 @@ $Project "Client (TF)"
 				$File	"$SRCDIR\game\client\steampublishedfiles\publish_file_dialog.h"
 				$File	"$SRCDIR\game\client\steampublishedfiles\publish_file_dialog.cpp"
 				$File	"$SRCDIR\game\client\tf\workshop\published_files.cpp"
-				$File	"$SRCDIR\game\client\tf\workshop\item_import.h"           [$WORKSHOP_IMPORT_ENABLE]
-				$File	"$SRCDIR\game\client\tf\workshop\item_import.cpp"         [$WORKSHOP_IMPORT_ENABLE]
+				$File	"$SRCDIR\game\client\tf\workshop\item_import.h"           [$WORKSHOP_IMPORT_ENABLE && !$SOURCESDK]
+				$File	"$SRCDIR\game\client\tf\workshop\item_import.cpp"         [$WORKSHOP_IMPORT_ENABLE && !$SOURCESDK]
 				$File	"$SRCDIR\game\client\bsp_utils.cpp"
 				$File	"$SRCDIR\game\client\bsp_utils.h"
 			}
@@ -987,7 +987,7 @@ $Project "Client (TF)"
 		}
 	}
 
-	$Folder "Useful non-source files" [!$ANALYZE && !$BUILDBOT && !$SOURCESDK && !$JOSH]
+	$Folder "Useful non-source files" [!$ANALYZE && !$BUILDBOT && !$SOURCESDK]
 	{
 		$File "$SRCDIR\..\game\tf\scripts\HudAnimations_tf.txt"
 		$File "$SRCDIR\..\game\tf\resource\tf_english.txt"

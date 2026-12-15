@@ -107,6 +107,7 @@ public:
 			virtual EItemCriteriaOperator GetEOp() const { return k_EItemCriteriaOperator_Count; }
 			virtual const char *GetField() const { return ""; }
 			virtual const char *GetValue() const { return ""; }
+			virtual bool BRequired() const { return false; }
 
 			virtual bool BSerializeToMsg( CSOItemCriteriaCondition & msg ) const { Assert( !"BSerializeToMsg() called on for unimplementing ICondition!" ); return false; }
 	  };
@@ -117,6 +118,7 @@ public:
 	  int			GetConditionsCount() { return m_vecConditions.Count(); }
 	  const char	*GetValueForFirstConditionOfType( EItemCriteriaOperator eType ) const;
 	  const char	*GetFieldForFirstConditionOfType( EItemCriteriaOperator eType ) const;
+	  const char	*GetRequiredStringEQValueForField( const char *pszField ) const;
 
 	  // Alternate ways of initializing
 	  bool			BInitFromKV( KeyValues *pKVCriteria );
@@ -161,6 +163,7 @@ private:
 		EItemCriteriaOperator	GetEOp( void ) const OVERRIDE { return m_EOp; }
 		virtual	const char		*GetField( void ) const OVERRIDE  { return m_sField.Get(); }
 		virtual	const char		*GetValue( void ) const OVERRIDE  { Assert(0); return NULL; }
+		virtual bool			BRequired( void ) const OVERRIDE { return m_bRequired; }
 
 	private:
 		// Returns if the given KeyValues block passes this condition 

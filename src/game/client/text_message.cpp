@@ -47,22 +47,39 @@ IHudTextMessage *hudtextmessage = &g_HudTextMessage;
 //-----------------------------------------------------------------------------
 char *CHudTextMessage::LocaliseTextString( const char *msg, char *dst_buffer, int buffer_size )
 {
+	if ( !dst_buffer || buffer_size <= 0 )
+		return dst_buffer;
+
 	char *dst = dst_buffer;
-	for ( char *src = (char*)msg; *src != 0 && buffer_size > 0; buffer_size-- )
+	char *dst_end = dst_buffer + buffer_size - 1;
+	*dst = 0;
+	if ( !msg )
+		return dst_buffer;
+
+	for ( char *src = (char*)msg; *src != 0 && dst < dst_end; )
 	{
 		if ( *src == '#' )
 		{
 			// cut msg name out of string
-			static char word_buf[255];
+			char word_buf[255];
 			char *wdst = word_buf, *word_start = src;
-			for ( ++src ; *src >= 'A' && *src <= 'z'; wdst++, src++ )
+			bool bWordTooLong = false;
+			for ( ++src ; *src >= 'A' && *src <= 'z'; src++ )
 			{
-				*wdst = *src;
+				if ( wdst < word_buf + sizeof( word_buf ) - 1 )
+				{
+					*wdst = *src;
+					wdst++;
+				}
+				else
+				{
+					bWordTooLong = true;
+				}
 			}
 			*wdst = 0;
 
 			// lookup msg name in titles.txt
-			client_textmessage_t *clmsg = TextMessageGet( word_buf );
+			client_textmessage_t *clmsg = bWordTooLong ? NULL : TextMessageGet( word_buf );
 			if ( !clmsg || !(clmsg->pMessage) )
 			{
 				src = word_start;
@@ -75,12 +92,13 @@ char *CHudTextMessage::LocaliseTextString( const char *msg, char *dst_buffer, in
 			wchar_t *pLocalizedStr;
 			if ( clmsg->pMessage[0] == '#' && ((pLocalizedStr = g_pVGuiLocalize->Find( clmsg->pMessage )) != NULL ) )
 			{
-				g_pVGuiLocalize->ConvertUnicodeToANSI( pLocalizedStr, dst, buffer_size );
+				g_pVGuiLocalize->ConvertUnicodeToANSI( pLocalizedStr, dst, (int)( dst_end - dst + 1 ) );
+				dst += V_strlen( dst );
 			}
 			else
 			{
 				// copy string into message over the msg name
-				for ( char *wsrc = (char*)clmsg->pMessage; *wsrc != 0; wsrc++, dst++ )
+				for ( char *wsrc = (char*)clmsg->pMessage; *wsrc != 0 && dst < dst_end; wsrc++, dst++ )
 				{
 					*dst = *wsrc;
 				}
@@ -97,7 +115,7 @@ char *CHudTextMessage::LocaliseTextString( const char *msg, char *dst_buffer, in
 
 	//
 // ensure null termination
-	dst_buffer[buffer_size-1] = 0; 
+	*dst = 0;
 	return dst_buffer;
 }
 

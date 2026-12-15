@@ -139,7 +139,7 @@ bool CHudHintDisplay::SetHintText( wchar_t *text )
 		{
 			//*end = 0;	//eek
 			p = end+1;
-			linelengthbytes = ( end - line ) * 2;
+			linelengthbytes = ( end - line ) * sizeof( wchar_t );
 		}
 		else
 		{

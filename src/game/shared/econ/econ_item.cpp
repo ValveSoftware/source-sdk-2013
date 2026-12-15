@@ -16,6 +16,9 @@
 #include "tf_gcmessages.h"
 #endif
 
+#include <type_traits>
+#include <utility>
+
 using namespace GCSDK;
 
 
@@ -578,12 +581,11 @@ void CEconItem::SetInUse( bool bInUse )
 // --------------------------------------------------------------------------
 const GameItemDefinition_t *CEconItem::GetItemDefinition() const
 {
-	const CEconItemDefinition  *pRet	  = GetItemSchema()->GetItemDefinition( GetDefinitionIndex() );
-	const GameItemDefinition_t *pTypedRet = dynamic_cast<const GameItemDefinition_t *>( pRet );
+	static_assert( std::is_same< decltype( std::declval< GameItemSchema_t & >().CreateEconItemDefinition() ), GameItemDefinition_t * >::value,
+				   "GetItemDefinition relies on the game schema only creating GameItemDefinition_t" );
 
-	AssertMsg( pRet == pTypedRet, "Item definition of inappropriate type." );
-
-	return pTypedRet;
+	// Very hot; the schema only creates GameItemDefinition_t, so only type-check in debug
+	return assert_cast<const GameItemDefinition_t *>( GetItemSchema()->GetItemDefinition( GetDefinitionIndex() ) );
 }
 
 // --------------------------------------------------------------------------

@@ -9,7 +9,7 @@
 LINK_ENTITY_TO_CLASS(point_worldtext, CPointWorldText);
 
 BEGIN_DATADESC( CPointWorldText )
-	DEFINE_FIELD( m_szText, FIELD_STRING ),
+	DEFINE_AUTO_ARRAY( m_szText, FIELD_CHARACTER ),
 	DEFINE_FIELD( m_colTextColor, FIELD_COLOR32 ), 
 	DEFINE_KEYFIELD( m_flTextSize,	FIELD_FLOAT, "textsize" ),
 	DEFINE_KEYFIELD( m_flTextSpacingX,	FIELD_FLOAT, "textspacingX" ),

@@ -156,6 +156,31 @@ wchar_t* ReadLocalizedString( bf_read &msg, OUT_Z_BYTECAP(outSizeInBytes) wchar_
 	return pOut;
 }
 
+// misyl: Use an actual filter here to remove all color control
+// codes, instead of demoting to COLOR_NORMAL like previous.
+void FilterColoredChat( wchar_t *wcsIn, OUT_Z_BYTECAP(outSizeInBytes) wchar_t *pOut, int outSizeInBytes )
+{
+	int nOutChars = outSizeInBytes / sizeof( wchar_t );
+	if ( nOutChars <= 0 )
+		return;
+
+	wchar_t *pOutEnd = pOut + nOutChars;
+	wchar_t *pOutNullTerm = pOutEnd - 1;
+
+	for ( wchar_t *pChar = wcsIn; *pChar && pOut != pOutNullTerm; pChar++ )
+	{
+		if ( *pChar < COLOR_MAX )
+		{
+			continue;
+		}
+
+		*pOut = *pChar;
+		pOut++;
+	}
+
+	*pOut = L'\0';
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Reads a string from the current message, converts it to unicode, and strips out color codes
 //-----------------------------------------------------------------------------
@@ -165,36 +190,12 @@ wchar_t* ReadChatTextString( bf_read &msg, OUT_Z_BYTECAP(outSizeInBytes) wchar_t
 	szString[0] = 0;
 	msg.ReadString( szString, sizeof(szString) );
 
-	g_pVGuiLocalize->ConvertANSIToUnicode( szString, pOut, outSizeInBytes );
+	wchar_t wchString[2048];
+	wchString[0] = 0;
+	g_pVGuiLocalize->ConvertANSIToUnicode( szString, wchString, sizeof( wchString ) );
 
+	FilterColoredChat( wchString, pOut, outSizeInBytes );
 	StripEndNewlineFromString( pOut );
-
-	// converts color control characters into control characters for the normal color
-	for ( wchar_t *test = pOut; test && *test; ++test )
-	{
-		if ( *test && (*test < COLOR_MAX ) )
-		{
-			if ( *test == COLOR_HEXCODE || *test == COLOR_HEXCODE_ALPHA )
-			{
-				// mark the next seven or nine characters. one for the control character and six or eight for the code itself.
-				const int nSkip = ( *test == COLOR_HEXCODE ? 7 : 9 );
-				for ( int i = 0; i < nSkip && *test != 0; i++, test++ )
-				{
-					*test = COLOR_NORMAL;
-				}
-
-				// if we reached the end of the string first, then back up
-				if ( *test == 0 )
-				{
-					--test;
-				}
-			}
-			else
-			{
-				*test = COLOR_NORMAL;
-			}
-		}
-	}
 
 	return pOut;
 }

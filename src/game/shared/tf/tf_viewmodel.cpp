@@ -564,8 +564,25 @@ void CInvisProxy::OnBind( C_BaseEntity *pC_BaseEntity )
 	
 	if ( !pPlayer )
 	{
-		C_TFRagdoll *pRagdoll = dynamic_cast<C_TFRagdoll*>( pEnt );
-		if ( !pRagdoll || !pRagdoll->IsCloaked() )
+		C_TFRagdoll *pRagdoll = dynamic_cast<C_TFRagdoll *>( pEnt );
+		if ( !pRagdoll )
+		{
+			// check move parent and owner for cosmetics attached to the ragdoll
+			pRagdoll = dynamic_cast<C_TFRagdoll *>( pEnt->GetMoveParent() );
+			if ( !pRagdoll )
+			{
+				pRagdoll = dynamic_cast<C_TFRagdoll *>( pEnt->GetOwnerEntity() );
+			}
+		}
+
+		if ( pRagdoll && pRagdoll->IsCloaked() )
+		{
+			// Fade out along with the cloaked corpse (Your Eternal Reward). We have to write
+			// this every bind - leaving it alone means the material keeps whatever $cloakfactor
+			// the last thing rendered with it set, so the cosmetic stays fully visible.
+			m_pPercentInvisible->SetFloatValue( pRagdoll->GetPercentInvisible() );
+		}
+		else
 		{
 			m_pPercentInvisible->SetFloatValue( 0.0f );
 		}

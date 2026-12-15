@@ -374,23 +374,23 @@ bool CTFReviveMarker::ReviveOwner( void )
 	CTF_GameStats.Event_PlayerRevived( m_hOwner );
 
 	// If the medic's gone, or dead, stay in the spawn room
-	if ( !m_pReviver || !m_pReviver->IsAlive() )
+	if ( !m_hReviver || !m_hReviver->IsAlive() )
 		return false;
 
 	// See if their marker is clear
 	Vector vecTeleportPos = GetAbsOrigin();			
 	trace_t tr;
-	CTraceFilterSimple filter( m_hOwner, COLLISION_GROUP_NONE );
+	CTraceFilterIgnoreTeammatesAndTeamObjects filter( m_hOwner, COLLISION_GROUP_NONE, m_hOwner->GetTeamNumber() );
 	UTIL_TraceHull( vecTeleportPos, vecTeleportPos, VEC_HULL_MIN_SCALED( m_hOwner ), VEC_HULL_MAX_SCALED( m_hOwner ), ( MASK_SOLID | CONTENTS_PLAYERCLIP ), &filter, &tr );
 		
 	// If not, try the medic's location
 	if ( tr.fraction < 1.f )
 	{
-		if ( !m_pReviver )
+		if ( !m_hReviver )
 			// They'll appear in their spawn room.
 			return false;
 			
-		vecTeleportPos = m_pReviver->GetAbsOrigin();
+		vecTeleportPos = m_hReviver->GetAbsOrigin();
 	}
 	else
 	{
@@ -405,12 +405,12 @@ bool CTFReviveMarker::ReviveOwner( void )
 	m_hOwner->Teleport( &vecTeleportPos, &m_hOwner->GetAbsAngles(), &vec3_origin  );
 	m_hOwner->EmitSound( "MVM.PlayerRevived" );
 
-	if ( m_pReviver )
+	if ( m_hReviver )
 	{
 		IGameEvent *event = gameeventmanager->CreateEvent( "revive_player_complete" );
 		if ( event )
 		{
-			event->SetInt( "entindex", m_pReviver->entindex() );
+			event->SetInt( "entindex", m_hReviver->entindex() );
 			gameeventmanager->FireEvent( event );
 		}
 	}

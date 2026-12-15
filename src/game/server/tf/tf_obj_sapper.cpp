@@ -126,6 +126,7 @@ void CObjectSapper::Precache()
 	Precache( "c_sapper_festivized.mdl" );
 	Precache( "c_sd_sapper_festivized.mdl" );
 	Precache( "c_p2rec_festivized.mdl" );
+	Precache( "c_sapper_xmas_festivized.mdl" );
 	Precache( "c_breadmonster_sapper_festivized.mdl" );
 
 	PrecacheScriptSound( "Weapon_Sapper.Plant" );
@@ -379,7 +380,7 @@ const char* CObjectSapper::GetSapperModelName( SapperModel_t nModel, const char 
 				if ( pWeapon )
 				{
 					pchModelName = pWeapon->GetWorldModel();
-					CALL_ATTRIB_HOOK_INT_ON_OTHER(pWeapon, iFestivized, is_festivized);
+					CALL_ATTRIB_HOOK_INT_ON_OTHER( pWeapon, iFestivized, is_festivized );
 				}
 			}
 		}
@@ -397,18 +398,9 @@ const char* CObjectSapper::GetSapperModelName( SapperModel_t nModel, const char 
 		V_FileBase( pchModelName, szModelName, sizeof( szModelName ) );
 		pchModelName = szModelName + 2;
 
-		{
-			if (!iFestivized)
-			{
-				V_snprintf(m_szPlacementModel, sizeof(m_szPlacementModel), "models/buildables/%s%s", pchModelName, "_placement.mdl");
-				V_snprintf(m_szSapperModel, sizeof(m_szSapperModel), "models/buildables/%s%s", pchModelName, "_placed.mdl");
-			}
-			else
-			{
-				V_snprintf(m_szPlacementModel, sizeof(m_szPlacementModel), "models/buildables/%s%s", pchModelName, "_festivized_placement.mdl");
-				V_snprintf(m_szSapperModel, sizeof(m_szSapperModel), "models/buildables/%s%s", pchModelName, "_festivized_placed.mdl");
-			}
-		}
+		const char *pszFestivized = iFestivized ? "_festivized" : "";
+		V_snprintf( m_szPlacementModel, sizeof( m_szPlacementModel ), "models/buildables/%s%s%s", pchModelName, pszFestivized, "_placement.mdl" );
+		V_snprintf( m_szSapperModel, sizeof( m_szSapperModel ), "models/buildables/%s%s%s", pchModelName, pszFestivized, "_placed.mdl" );
 	}
 
 	if ( nModel >= SAPPER_MODEL_PLACEMENT )

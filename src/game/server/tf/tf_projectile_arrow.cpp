@@ -887,6 +887,7 @@ void CTFProjectile_Arrow::CheckSkyboxImpact( CBaseEntity *pOther )
 
 	if ( !pOther->IsWorld() )
 	{
+		ApplyProjectileImpulseToPhysicsProp( pOther, velDir, GetAbsOrigin(), 5.0f );
 		BreakArrow();
 	}
 	else

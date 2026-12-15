@@ -346,8 +346,7 @@ RefurbishableProperty RemovableAttributes_GetAttributeDetails( int i )
 
 bool RemovableAttributes_DoesAttributeApply( int i, const CEconItemView *pEconItemView )
 {
-	static CSchemaAttributeDefHandle pAttr_CannotRestore( "cannot restore" );
-	if ( pEconItemView->FindAttribute( pAttr_CannotRestore ) )
+	if ( !pEconItemView->IsRestorable() )
 		return false;
 
 	RefurbishableProperty attr = RemovableAttributes_GetAttributeDetails( i );
@@ -357,8 +356,7 @@ bool RemovableAttributes_DoesAttributeApply( int i, const CEconItemView *pEconIt
 
 bool RemovableAttributes_DoAnyAttributesApply( const CEconItemView *pEconItemView )
 {
-	static CSchemaAttributeDefHandle pAttr_CannotRestore( "cannot restore" );
-	if ( pEconItemView->FindAttribute( pAttr_CannotRestore ) )
+	if ( !pEconItemView->IsRestorable() )
 		return false;
 
 	for ( int i = 0; i < GetRemovableAttributesCount(); i++ )
@@ -2289,12 +2287,9 @@ void CBackpackPanel::OpenContextMenu()
 				contextMenuBuilder.AddMenuItem( "#Context_Trade", new KeyValues( "DoTradeToPlayer" ), "economy" );
 			}
 
-			if ( pItem->GetItemDefinition()->GetCapabilities() & ITEM_CAP_CAN_BE_RESTORED )
+			if ( RemovableAttributes_DoAnyAttributesApply( pItem ) )
 			{
-				if ( RemovableAttributes_DoAnyAttributesApply( pItem ) )
-				{
-					contextMenuBuilder.AddMenuItem( "#RefurbishItem", new KeyValues( "Context_RefurbishItem" ), "destructive" );
-				}
+				contextMenuBuilder.AddMenuItem( "#RefurbishItem", new KeyValues( "Context_RefurbishItem" ), "destructive" );
 			}
 		}
 	}

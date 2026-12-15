@@ -302,7 +302,6 @@ extern bool IsModelTextureShadowsForced( const char *pModelName );
 #define TRACE_ID_STATICPROP    0x04000000  // static prop - lower bits are prop ID
 extern RayTracingEnvironment g_RtEnv;
 
-#include "mpivrad.h"
 
 void MakeShadowSplits (void);
 

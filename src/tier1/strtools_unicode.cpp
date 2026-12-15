@@ -237,6 +237,8 @@ namespace // internal use only
 			// For now, assert and return 0. Once these are cleaned out a bit
 			//  we should remove this return and just leave in the assert...
 			AssertMsg( pIn, "We shouldn't be passing in NULL!" );
+			if ( nOutBytes >= sizeof( DstType ) )
+				{ pOut[0] = 0; }
 			return 0;
 		}
 

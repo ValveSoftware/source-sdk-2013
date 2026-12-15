@@ -9,7 +9,7 @@ $Conditional	$AT_LEAST_VS2017	"true" [$VS2017 || $AT_LEAST_VS2019]
 $Conditional	$AT_LEAST_VS2015	"true" [$VS2015 || $AT_LEAST_VS2017]
 $Conditional	$AT_LEAST_VS2013	"true" [$VS2013 || $AT_LEAST_VS2015]
 
-$Macro VSIGN_SERVER "https://vsign.build.valve.org:7443/signcode"
+$Macro VSIGN_SERVER "https://vsign.build.valve.org:7443/signcode" [!$SOURCESDK]
 
 $Configuration
 {

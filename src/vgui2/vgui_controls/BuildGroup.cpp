@@ -5,7 +5,7 @@
 // $NoKeywords: $
 //
 //=============================================================================//
- //========= Copyright © 1996-2003, Valve LLC, All rights reserved. ============
+ //========= Copyright ï¿½ 1996-2003, Valve LLC, All rights reserved. ============
 //
 // The copyright to the contents herein is the property of Valve, L.L.C.
 // The contents may be used and/or copied only with the written permission of
@@ -93,6 +93,12 @@ BuildGroup::BuildGroup(Panel *parentPanel, Panel *contextPanel)
 //-----------------------------------------------------------------------------
 BuildGroup::~BuildGroup()
 {
+	for ( int i = 0; i < _panelDar.Count(); ++i )
+	{
+		_panelDar[ i ]->OnBuildGroupDestroyed( this );
+	}
+	_panelDar.RemoveAll();
+
 	if (m_hBuildDialog)
 		delete m_hBuildDialog.Get();
 	m_hBuildDialog = NULL;
@@ -852,21 +858,23 @@ Panel *BuildGroup::GetCurrentPanel()
 //-----------------------------------------------------------------------------
 // Purpose: Add panel the list of panels that are in the build group
 //-----------------------------------------------------------------------------
-void BuildGroup::PanelAdded(Panel *panel)
+void BuildGroup::PanelAdded( Panel *pPanel )
 {
-	Assert(panel);
+	if ( !pPanel )
+		return;
 
-	PHandle temp;
-	temp = panel;
-	int c = _panelDar.Count();
-	for ( int i = 0; i < c; ++i )
+	if ( _panelDar.Find( pPanel ) == _panelDar.InvalidIndex() )
 	{
-		if ( _panelDar[ i ] == temp )
-		{
-			return;
-		}
+		_panelDar.AddToTail( pPanel );
 	}
-	_panelDar.AddToTail(temp);
+}
+
+void BuildGroup::PanelRemoved( Panel *pPanel )
+{
+	if ( !pPanel )
+		return;
+
+	_panelDar.FindAndRemove( pPanel );
 }
 
 //-----------------------------------------------------------------------------
@@ -1104,22 +1112,15 @@ void BuildGroup::ReloadControlSettings()
 
 	// loop though objects in the current control group and remove them all
 	// the 0th panel is always the contextPanel which is not deletable 
-	for( int i = 1; i < _panelDar.Count(); i++ )
+	for( int i = _panelDar.Count() - 1; i >= 1; i-- )
 	{	
-		if (!_panelDar[i].Get()) // this can happen if we had two of the same handle in the list
-		{
-			_panelDar.Remove(i);
-			--i;
-			continue;
-		}
-		
 		// only delete deletable panels, as the only deletable panels
 		// are the ones created using the resource file
-		if ( _panelDar[i].Get()->IsBuildModeDeletable())
+		if ( _panelDar[i]->IsBuildModeDeletable())
 		{
-			delete _panelDar[i].Get();
-			_panelDar.Remove(i);
-			--i;
+			delete _panelDar[i];
+			// This will trigger PanelRemoved and remove
+			// the element from _panelDar.
 		}		
 	}	
 
@@ -1204,22 +1205,15 @@ void BuildGroup::DeleteAllControlsCreatedByControlSettingsFile()
 {
 	// loop though objects in the current control group and remove them all
 	// the 0th panel is always the contextPanel which is not deletable 
-	for ( int i = 1; i < _panelDar.Count(); i++ )
+	for ( int i = _panelDar.Count() - 1; i >= 1; i-- )
 	{	
-		if (!_panelDar[i].Get()) // this can happen if we had two of the same handle in the list
-		{
-			_panelDar.Remove(i);
-			--i;
-			continue;
-		}
-		
 		// only delete deletable panels, as the only deletable panels
 		// are the ones created using the resource file
-		if ( _panelDar[i].Get()->IsBuildModeDeletable())
+		if ( _panelDar[i]->IsBuildModeDeletable())
 		{
-			delete _panelDar[i].Get();
-			_panelDar.Remove(i);
-			--i;
+			delete _panelDar[i];
+			// This will trigger PanelRemoved and remove
+			// the element from _panelDar.
 		}		
 	}
 
@@ -1249,15 +1243,7 @@ void BuildGroup::ApplySettings( KeyValues *resourceData )
 		// check to see if any buildgroup panels have this name
 		for ( int i = 0; i < _panelDar.Count(); i++ )
 		{
-			Panel *panel = _panelDar[i].Get();
-
-			if (!panel) // this can happen if we had two of the same handle in the list
-			{
-				_panelDar.Remove(i);
-				--i;
-				continue;
-			}
-
+			Panel *panel = _panelDar[i];
 
 			Assert (panel);
 
@@ -1396,9 +1382,7 @@ Panel *BuildGroup::FieldNameTaken(const char *fieldName)
 {	 	
 	for ( int i = 0; i < _panelDar.Count(); i++ )
 	{
-		Panel *panel = _panelDar[i].Get();
-		if ( !panel )
-			continue;
+		Panel *panel = _panelDar[i];
 
 		if (!stricmp(panel->GetName(), fieldName) )
 		{
@@ -1416,9 +1400,7 @@ void BuildGroup::GetSettings( KeyValues *resourceData )
 	// loop through all the objects getting their settings
 	for( int i = 0; i < _panelDar.Count(); i++ )
 	{
-		Panel *panel = _panelDar[i].Get();
-		if (!panel)
-			continue;
+		Panel *panel = _panelDar[i];
 
 		bool isRuler = false;
 		// do not get setting for ruler labels.
@@ -1460,8 +1442,7 @@ void BuildGroup::GetSettings( KeyValues *resourceData )
 void BuildGroup::RemoveSettings()
 {	
 	// loop though objects in the current control group and remove them all
-	int i;
-	for( i = 0; i < _controlGroup.Count(); i++ )
+	for( int i = 0; i < _controlGroup.Count(); i++ )
 	{		
 		// only delete delatable panels
 		if ( _controlGroup[i].Get()->IsBuildModeDeletable())
@@ -1470,16 +1451,6 @@ void BuildGroup::RemoveSettings()
 			_controlGroup.Remove(i);
 			--i;
 		}		
-	}
-	
-	// remove deleted panels from the handle list
-	for( i = 0; i < _panelDar.Count(); i++ )
-	{
-		if ( !_panelDar[i].Get() )	
-		{	
-		  _panelDar.Remove(i);
-		  --i;
-		}
 	}
 
 	_currentPanel = m_pBuildContext;
@@ -1506,7 +1477,7 @@ Panel *BuildGroup::GetContextPanel()
 //-----------------------------------------------------------------------------
 // Purpose: get the list of panels in the buildgroup
 //-----------------------------------------------------------------------------
-CUtlVector<PHandle> *BuildGroup::GetPanelList() 
+CUtlVector<vgui::Panel *> *BuildGroup::GetPanelList() 
 {
 	return &_panelDar;
 }

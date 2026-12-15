@@ -865,9 +865,34 @@ const char * UTIL_SafeName( const char *oldName )
 //			attempted for a Steam Controller binding in the given action set. If none if found, fallback
 //			is to the usual keyboard binding path.
 //-----------------------------------------------------------------------------
+static int UTIL_AppendWString( wchar_t *outbuf, int pos, int nOutBufSize, const wchar_t *pszAppend )
+{
+	while ( *pszAppend && pos < nOutBufSize - 1 )
+	{
+		outbuf[pos] = *pszAppend;
+		++pos;
+		++pszAppend;
+	}
+	outbuf[pos] = 0;
+	return pos;
+}
+
+static const wchar_t *UTIL_FindWCharBounded( const wchar_t *pszStart, const wchar_t *pszEnd, wchar_t ch )
+{
+	for ( const wchar_t *p = pszStart; p != pszEnd && *p != 0; ++p )
+	{
+		if ( *p == ch )
+			return p;
+	}
+	return NULL;
+}
+
 void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BYTECAP(outbufsizebytes) wchar_t *outbuf, int outbufsizebytes, GameActionSet_t actionset )
 {
 	Assert( outbufsizebytes >= sizeof(outbuf[0]) );
+	if ( !outbuf || outbufsizebytes < (int)sizeof( outbuf[0] ) )
+		return;
+
 	// copy to a new buf if there are vars
 	outbuf[0]=0;
 
@@ -878,19 +903,33 @@ void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BY
 	const wchar_t *inbufend = NULL;
 	if ( inbufsizebytes > 0 )
 	{
-		inbufend = inbuf + ( inbufsizebytes / 2 );
+		inbufend = inbuf + ( inbufsizebytes / sizeof( wchar_t ) );
 	}
 
-	while( inbuf != inbufend && *inbuf != 0 )
+	int nOutBufSize = outbufsizebytes / sizeof( wchar_t );
+	const int nTokenSize = 64;
+
+	while( inbuf != inbufend && *inbuf != 0 && pos < nOutBufSize - 1 )
 	{
 		// check for variables
 		if ( *inbuf == '%' )
 		{
 			++inbuf;
+			if ( inbuf == inbufend || *inbuf == 0 )
+			{
+				break;
+			}
 
-			const wchar_t *end = wcschr( inbuf, '%' );
+			const wchar_t *end = UTIL_FindWCharBounded( inbuf, inbufend, L'%' );
 			if ( end && ( end != inbuf ) ) // make sure we handle %% in the string, which should be treated in the output as %
 			{
+				// Make sure the token string fits
+				if ( end - inbuf >= nTokenSize )
+				{
+					outbuf[ pos ] = 0;
+					return;
+				}
+
 				wchar_t token[64];
 				wcsncpy( token, inbuf, end - inbuf );
 				token[end - inbuf] = 0;
@@ -959,24 +998,18 @@ void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BY
 				{
 					g_pVGuiLocalize->ConvertANSIToUnicode( friendlyName, token, sizeof(token) );
 
-					outbuf[pos] = '\0';
-					wcscat( outbuf, token );
-					pos += wcslen(token);
+					pos = UTIL_AppendWString( outbuf, pos, nOutBufSize, token );
 				}
 				else
 				{
-					outbuf[pos] = '\0';
 					if ( bAddBrackets )
 					{
-						wcscat( outbuf, L"[" );
-						pos += 1;
+						pos = UTIL_AppendWString( outbuf, pos, nOutBufSize, L"[" );
 					}
-					wcscat( outbuf, locName );
-					pos += wcslen(locName);
+					pos = UTIL_AppendWString( outbuf, pos, nOutBufSize, locName );
 					if ( bAddBrackets )
 					{
-						wcscat( outbuf, L"]" );
-						pos += 1;
+						pos = UTIL_AppendWString( outbuf, pos, nOutBufSize, L"]" );
 					}
 				}
 			}

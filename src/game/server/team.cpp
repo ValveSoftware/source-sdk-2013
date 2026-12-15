@@ -54,6 +54,11 @@ END_SEND_TABLE()
 
 LINK_ENTITY_TO_CLASS( team_manager, CTeam );
 
+BEGIN_DATADESC( CTeam )
+	// NetProps.SetPropString needs this to know the networked buffer size
+	DEFINE_AUTO_ARRAY( m_szTeamname, FIELD_CHARACTER ),
+END_DATADESC()
+
 //-----------------------------------------------------------------------------
 // Purpose: Get a pointer to the specified team manager
 //-----------------------------------------------------------------------------

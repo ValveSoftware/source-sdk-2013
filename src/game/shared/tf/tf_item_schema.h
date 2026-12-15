@@ -746,7 +746,7 @@ public:
 
 public:
 	// CEconItemSchema interface.
-	virtual CEconItemDefinition				*CreateEconItemDefinition()			{ return new CTFItemDefinition; }
+	virtual CTFItemDefinition				*CreateEconItemDefinition()			{ return new CTFItemDefinition; }
 	virtual CEconCraftingRecipeDefinition	*CreateCraftingRecipeDefinition()	{ return new CTFCraftingRecipeDefinition; }
 	virtual CEconStyleInfo					*CreateEconStyleInfo()				{ return new CTFStyleInfo; }
 

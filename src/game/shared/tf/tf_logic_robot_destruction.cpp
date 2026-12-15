@@ -243,6 +243,7 @@ IMPLEMENT_AUTO_LIST( IRobotDestructionGroupAutoList );
 BEGIN_DATADESC( CTFRobotDestruction_RobotGroup )
 #ifdef GAME_DLL
 	DEFINE_KEYFIELD( m_iszHudIcon, FIELD_STRING, "hud_icon" ),
+	DEFINE_AUTO_ARRAY( m_pszHudIcon, FIELD_CHARACTER ),
 	DEFINE_KEYFIELD( m_flRespawnTime, FIELD_FLOAT, "respawn_time" ),
 	DEFINE_KEYFIELD( m_nGroupNumber, FIELD_INTEGER, "group_number" ),
 	DEFINE_KEYFIELD( m_nTeamNumber, FIELD_INTEGER, "team_number" ),
@@ -1423,6 +1424,7 @@ BEGIN_DATADESC( CTFRobotDestructionLogic )
 	DEFINE_KEYFIELD( m_nMaxPoints, FIELD_INTEGER, "max_points" ),
 	DEFINE_KEYFIELD( m_flFinaleLength, FIELD_FLOAT, "finale_length" ),
 	DEFINE_KEYFIELD( m_iszResFile, FIELD_STRING, "res_file" ),
+	DEFINE_AUTO_ARRAY( m_szResFile, FIELD_CHARACTER ),
 
 END_DATADESC()
 #endif

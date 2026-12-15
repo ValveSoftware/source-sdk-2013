@@ -588,7 +588,7 @@ void CJiggleBones::BuildJiggleTransformations( int boneIndex, float currenttime,
 
 		data->lastBoingPos = goalBasePosition;
 
-				float speed;
+		float speed;
 		if ( vel.IsZero() )
 		{
 			vel = Vector( 0, 0, 1.0f );
@@ -675,7 +675,7 @@ void CJiggleBones::BuildJiggleTransformations( int boneIndex, float currenttime,
 				boingSide = CrossProduct( data->boingDir, Vector( 0, 0, 1.0f ) );
 			}
 			boingSide.NormalizeInPlace();
-			
+
 			Vector boingOtherSide = CrossProduct( data->boingDir, boingSide );
 
 			matrix3x4_t xfrmToBoingCoordsMX;

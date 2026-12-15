@@ -13,6 +13,7 @@
 #include "datamodel/dmelement.h"
 #include "datamodel/dmattribute.h"
 #include "datamodel/dmattributevar.h"
+#include "datamodel/dmelementfactoryhelper.h"
 #include "datamodel/dmehandle.h"
 #include "video/ivideoservices.h"
 #include "materialsystem/MaterialSystemUtil.h"

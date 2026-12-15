@@ -1,0 +1,89 @@
+//-----------------------------------------------------------------------------
+//	PROTOC.VPC
+//
+//	Project Script
+//-----------------------------------------------------------------------------
+
+$Macro SRCDIR		"..\.."
+$Macro OUTBINDIR	"$SRCDIR\devtools\bin"
+$Macro INTERMEDIATESUBDIR	"_protoc"
+
+$Conditional DISABLE_PATHWRAP "1"
+$Conditional NO_MIMALLOC "1"
+
+$Include "$SRCDIR\vpc_scripts\source_exe_con_base.vpc"
+
+$Configuration
+{
+	$Compiler
+	{
+		$AdditionalIncludeDirectories	"$BASE;src;zlib"
+		$AdditionalIncludeDirectories	"$BASE;vsprojects"	[$WINDOWS]
+		$AdditionalIncludeDirectories	"$BASE;posix"		[$POSIX]
+		$PreprocessorDefinitions		"$BASE;HAVE_ZLIB=1"
+		$PreprocessorDefinitions		"$BASE;_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS"	[$WINDOWS]
+		$EnableC++Exceptions			"No"
+		$DisableSpecificWarnings		"$BASE;4244;4267;4018;4355;4800;4251;4996;4146;4305"
+		$TreatWarningsAsErrors			"No"
+		$GCC_ExtraCompilerFlags			"$BASE -Wno-error=return-type"
+	}
+
+	$PreBuildEvent [$WINDOWS]
+	{
+		$CommandLine		"$BASE" "\n" "if not exist $OUTBINDIR mkdir $OUTBINDIR" "\n"
+	}
+}
+
+$Project "protoc"
+{
+	$Folder	"Source Files"
+	{
+		-$File	"$SRCDIR\public\tier0\memoverride.cpp"
+		$File	"src\google\protobuf\compiler\code_generator.cc"
+		$File	"src\google\protobuf\compiler\command_line_interface.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_enum.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_enum_field.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_extension.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_field.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_file.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_generator.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_helpers.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_message.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_message_field.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_primitive_field.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_service.cc"
+		$File	"src\google\protobuf\compiler\cpp\cpp_string_field.cc"
+		$File	"src\google\protobuf\compiler\java\java_context.cc"
+		$File	"src\google\protobuf\compiler\java\java_doc_comment.cc"
+		$File	"src\google\protobuf\compiler\java\java_enum.cc"
+		$File	"src\google\protobuf\compiler\java\java_enum_field.cc"
+		$File	"src\google\protobuf\compiler\java\java_extension.cc"
+		$File	"src\google\protobuf\compiler\java\java_field.cc"
+		$File	"src\google\protobuf\compiler\java\java_file.cc"
+		$File	"src\google\protobuf\compiler\java\java_generator.cc"
+		$File	"src\google\protobuf\compiler\java\java_generator_factory.cc"
+		$File	"src\google\protobuf\compiler\java\java_helpers.cc"
+		$File	"src\google\protobuf\compiler\java\java_lazy_message_field.cc"
+		$File	"src\google\protobuf\compiler\java\java_message.cc"
+		$File	"src\google\protobuf\compiler\java\java_message_field.cc"
+		$File	"src\google\protobuf\compiler\java\java_name_resolver.cc"
+		$File	"src\google\protobuf\compiler\java\java_primitive_field.cc"
+		$File	"src\google\protobuf\compiler\java\java_service.cc"
+		$File	"src\google\protobuf\compiler\java\java_shared_code_generator.cc"
+		$File	"src\google\protobuf\compiler\java\java_string_field.cc"
+		$File	"src\google\protobuf\compiler\main.cc"
+		$File	"src\google\protobuf\compiler\plugin.cc"
+		$File	"src\google\protobuf\compiler\plugin.pb.cc"
+		$File	"src\google\protobuf\compiler\python\python_generator.cc"
+		$File	"src\google\protobuf\compiler\subprocess.cc"
+		$File	"src\google\protobuf\compiler\zip_writer.cc"
+	}
+
+	$Folder	"Link Libraries"
+	{
+		-$Implib	"$LIBPUBLIC\tier0"		[$WINDOWS]
+		-$Lib		"$LIBPUBLIC\tier1"		[$WINDOWS]
+		-$Implib	"$LIBPUBLIC\vstdlib"	[$WINDOWS]
+		$Lib		protobuf
+	}
+}

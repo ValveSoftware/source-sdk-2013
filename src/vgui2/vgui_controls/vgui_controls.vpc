@@ -68,8 +68,8 @@ $Project "VGUI Controls"
 		$File	"MessageDialog.cpp"
 		$File	"Panel.cpp"
 		$File	"PanelListPanel.cpp"
-		$File	"PerforceFileExplorer.cpp"
-		$File	"PerforceFileList.cpp"
+		$File	"PerforceFileExplorer.cpp" [!$SOURCESDK]
+		$File	"PerforceFileList.cpp" [!$SOURCESDK]
 		$File	"perforcefilelistframe.cpp"
 		$File	"ProgressBar.cpp"
 		$File	"ProgressBox.cpp"
@@ -159,8 +159,8 @@ $Project "VGUI Controls"
 		$File	"$SRCDIR\public\vgui_controls\Panel.h"
 		$File	"$SRCDIR\public\vgui_controls\PanelAnimationVar.h"
 		$File	"$SRCDIR\public\vgui_controls\PanelListPanel.h"
-		$File	"$SRCDIR\public\vgui_controls\PerforceFileExplorer.h"
-		$File	"$SRCDIR\public\vgui_controls\PerforceFileList.h"
+		$File	"$SRCDIR\public\vgui_controls\PerforceFileExplorer.h" [!$SOURCESDK]
+		$File	"$SRCDIR\public\vgui_controls\PerforceFileList.h" [!$SOURCESDK]
 		$File	"$SRCDIR\public\vgui_controls\perforcefilelistframe.h"
 		$File	"$SRCDIR\public\vgui_controls\PHandle.h"
 		$File	"$SRCDIR\public\vgui_controls\ProgressBar.h"

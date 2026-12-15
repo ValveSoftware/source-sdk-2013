@@ -346,6 +346,8 @@ void CTFProjectile_Flare::Explode( trace_t *pTrace, CBaseEntity *pOther )
 	CTakeDamageInfo info( this, pAttacker, m_hLauncher, vec3_origin, vecOrigin, GetDamage(), GetDamageType(), TF_DMG_CUSTOM_BURNING_FLARE );
 	pOther->TakeDamage( info );
 
+	ApplyProjectileImpulseToPhysicsProp( pOther, GetAbsVelocity(), vecOrigin, 3.0f );
+
 	// Remove the flare.
 	if ( m_bImpact )
 	{

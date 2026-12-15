@@ -443,6 +443,8 @@ void CTFBaseProjectile::ProjectileTouch( CBaseEntity *pOther )
 	pOther->DispatchTraceAttack( info, dir, pNewTrace );
 	ApplyMultiDamage();
 
+	ApplyProjectileImpulseToPhysicsProp( pOther, dir, GetAbsOrigin() );
+
 	if ( pOther && pOther->IsPlayer() )
 	{
 		int iMadMilkSyringes = 0;

@@ -97,6 +97,14 @@ CTestItemDialog::CTestItemDialog( vgui::Panel *parent, testitem_itemtypes_t iIte
 	m_pUnusualEffectComboBox = new vgui::ComboBox( m_pCustomizationsPanel, "UnusualEffectComboBox", 20, false );
 	m_pUnusualEffectComboBox->AddActionSignalTarget( this );
 
+	// Give the dropdown menus a fixed width before anything fills them. Without one, applying the scheme to each
+	// MenuItem re-measures the text of every item in its menu, which freezes the game with the thousands of cosmetics.
+	vgui::ComboBox *pCombos[] = { m_pItemReplacedComboBox, m_pExistingItemComboBox, m_pPaintColorComboBox, m_pUnusualEffectComboBox };
+	for ( int i = 0; i < ARRAYSIZE( pCombos ); i++ )
+	{
+		pCombos[i]->GetMenu()->SetFixedWidth( MAX( pCombos[i]->GetWide(), 1 ) );
+	}
+
 	m_iItemType = iItemType;
 	m_iClassUsage = iClassUsage;
 

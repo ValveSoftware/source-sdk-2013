@@ -125,6 +125,10 @@ public:
 		{
 			pszExecFile = "server_casual_max_rounds_win_conditions_custom.cfg";
 		}
+		else if ( !Q_stricmp( szCurrentMap, "ctf_medi_evil" ) || !Q_stricmp( szCurrentMap, "htf_marshlands" ) )
+		{
+			pszExecFile = "server_casual_rounds_win_conditions_custom.cfg";
+		}
 
 		engine->ServerCommand( CFmtStr( "exec %s\n", pszExecFile ) );
 
