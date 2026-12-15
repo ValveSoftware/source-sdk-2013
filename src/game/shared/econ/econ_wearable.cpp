@@ -353,6 +353,11 @@ CTFWearableItem::CTFWearableItem()
 //-----------------------------------------------------------------------------
 ShadowType_t CEconWearable::ShadowCastType()
 {
+	// The body doesn't cast a shadow with first person legs, so its cosmetics shouldn't either
+	CBasePlayer *pPlayerOwner = ToBasePlayer( GetOwnerEntity() );
+	if ( pPlayerOwner && !IsViewModelWearable() && pPlayerOwner->ShouldDrawFirstPersonWearables() )
+		return SHADOWS_NONE;
+
 	if ( ShouldDraw() )
 	{
 		return SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
@@ -378,7 +383,7 @@ bool CEconWearable::ShouldDraw( void )
 	if ( bUseViewModel )
 	{
 		// VM mode.
-		if ( !IsViewModelWearable() )
+		if ( !IsViewModelWearable() && !pPlayerOwner->ShouldDrawFirstPersonWearables() )
 		{
 			return false;
 		}

@@ -8757,6 +8757,188 @@ void BuildHandScaleTransformations( CBaseAnimating *pObject, CStudioHdr *hdr, Ve
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+ConVar cl_first_person_legs( "cl_first_person_legs", "0", FCVAR_ARCHIVE, "Draw your legs in first person. 1 = body only, 2 = body and cosmetics" );
+ConVar cl_first_person_legs_offset( "cl_first_person_legs_offset", "16", FCVAR_ARCHIVE );
+ConVar cl_first_person_legs_height( "cl_first_person_legs_height", "0", FCVAR_ARCHIVE );
+ConVar cl_first_person_legs_lean( "cl_first_person_legs_lean", "60", FCVAR_ARCHIVE );
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+bool C_TFPlayer::ShouldDrawFirstPersonBody()
+{
+	if ( cl_first_person_legs.GetInt() <= 0 )
+		return false;
+
+	if ( !IsLocalPlayer() || !IsAlive() )
+		return false;
+
+	if ( !InFirstPersonView() || ShouldDrawThisPlayer() )
+		return false;
+
+	if ( m_PlayerClass.HasCustomModel() )
+		return false;
+
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+bool C_TFPlayer::ShouldDrawFirstPersonWearables()
+{
+	return cl_first_person_legs.GetInt() >= 2 && ShouldDrawFirstPersonBody();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: How far the body is pushed back, scaled relative to the old default FOV of 75
+//-----------------------------------------------------------------------------
+static float GetFirstPersonLegsOffset( C_TFPlayer *pPlayer )
+{
+	float flOffset = cl_first_person_legs_offset.GetFloat();
+	float flFOV = pPlayer->GetFOV();
+	if ( flFOV > 0.0f )
+	{
+		flOffset *= tanf( DEG2RAD( flFOV * 0.5f ) ) / tanf( DEG2RAD( 75.0f * 0.5f ) );
+	}
+
+	return flOffset;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Cut the model off at the waist when drawing first person legs
+//-----------------------------------------------------------------------------
+float *C_TFPlayer::GetRenderClipPlane( void )
+{
+	if ( !ShouldDrawFirstPersonBody() )
+		return BaseClass::GetRenderClipPlane();
+
+	int iBone = LookupBone( "bip_spine_1" );
+	if ( iBone == -1 )
+		return BaseClass::GetRenderClipPlane();
+
+	Vector vBonePos;
+	QAngle angBone;
+	GetBonePosition( iBone, vBonePos, angBone );
+
+	// Use the rendered view, which can differ from EyePosition() while moving
+	Vector vEye = MainViewOrigin();
+	float flCutDepth = vEye.z - ( vBonePos.z + cl_first_person_legs_height.GetFloat() );
+	if ( flCutDepth <= 1.0f )
+		return BaseClass::GetRenderClipPlane();
+
+	// Slope the cut so it passes through the eye and the waist (which sits
+	// flOffset behind the eye). The opening is then edge-on to the camera.
+	float flOffset = GetFirstPersonLegsOffset( this );
+
+	Vector vForward;
+	AngleVectors( QAngle( 0.0f, MainViewAngles()[ YAW ], 0.0f ), &vForward );
+
+	Vector vNormal = vForward * flCutDepth - Vector( 0.0f, 0.0f, 1.0f ) * flOffset;
+	VectorNormalize( vNormal );
+
+	m_fRenderingClipPlane[0] = vNormal.x;
+	m_fRenderingClipPlane[1] = vNormal.y;
+	m_fRenderingClipPlane[2] = vNormal.z;
+	// Keep the camera slightly in front of the cut so bone lag while moving
+	// doesn't let it see into the opening
+	m_fRenderingClipPlane[3] = DotProduct( vNormal, vEye ) - 2.0f;
+	return m_fRenderingClipPlane;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Hide the arms and head and move the body behind the camera
+//-----------------------------------------------------------------------------
+static void BuildFirstPersonLegsTransformations( C_TFPlayer *pPlayer, CStudioHdr *hdr )
+{
+	const studiohdr_t *pHdr = modelinfo->GetStudiomodel( pPlayer->GetModel() );
+	if ( !pHdr )
+		return;
+
+	float flOffset = GetFirstPersonLegsOffset( pPlayer );
+
+	Vector vForward, vRight;
+	AngleVectors( QAngle( 0.0f, pPlayer->EyeAngles()[ YAW ], 0.0f ), &vForward, &vRight, NULL );
+
+	// Lean the upper body back so it ends up behind the clip plane. Classes that
+	// hunch forward would otherwise have their chest and collar in view.
+	int iWaist = pPlayer->LookupBone( "bip_spine_1" );
+	int iUpperBody = pPlayer->LookupBone( "bip_spine_2" );
+	if ( iWaist != -1 && iUpperBody != -1 && cl_first_person_legs_lean.GetFloat() != 0.0f )
+	{
+		Vector vPivot;
+		MatrixGetTranslation( pPlayer->GetBone( iWaist ), vPivot );
+
+		matrix3x4_t matLean;
+		MatrixBuildRotationAboutAxis( vRight, cl_first_person_legs_lean.GetFloat(), matLean );
+
+		CUtlVector< const mstudiobone_t * > vecChildBones;
+		AppendChildren_R( &vecChildBones, pHdr, iUpperBody );
+
+		CUtlVector< int > vecLeanBones;
+		vecLeanBones.AddToTail( iUpperBody );
+		FOR_EACH_VEC( vecChildBones, i )
+		{
+			int iChildBone = pPlayer->LookupBone( vecChildBones[i]->pszName() );
+			if ( iChildBone != -1 )
+			{
+				vecLeanBones.AddToTail( iChildBone );
+			}
+		}
+
+		FOR_EACH_VEC( vecLeanBones, i )
+		{
+			matrix3x4_t &transform = pPlayer->GetBoneForWrite( vecLeanBones[i] );
+
+			Vector vPos;
+			MatrixGetTranslation( transform, vPos );
+
+			Vector vNewPos;
+			VectorRotate( vPos - vPivot, matLean, vNewPos );
+
+			matrix3x4_t matOld = transform;
+			ConcatTransforms( matLean, matOld, transform );
+			MatrixSetTranslation( vPivot + vNewPos, transform );
+		}
+	}
+
+	// The waist clip plane takes care of the torso. Collapse the arms and head
+	// into the upper chest so hands held low don't poke below the cut.
+	int iHideBone = pPlayer->LookupBone( "bip_spine_3" );
+	if ( iHideBone != -1 )
+	{
+		Vector vCollapsePos;
+		MatrixGetTranslation( pPlayer->GetBone( iHideBone ), vCollapsePos );
+
+		CUtlVector< const mstudiobone_t * > vecChildBones;
+		AppendChildren_R( &vecChildBones, pHdr, iHideBone );
+
+		FOR_EACH_VEC( vecChildBones, i )
+		{
+			int iChildBone = pPlayer->LookupBone( vecChildBones[i]->pszName() );
+			if ( iChildBone == -1 )
+				continue;
+
+			matrix3x4_t &transform = pPlayer->GetBoneForWrite( iChildBone );
+			MatrixScaleByZero( transform );
+			MatrixSetTranslation( vCollapsePos, transform );
+		}
+	}
+
+	if ( flOffset != 0.0f )
+	{
+		Vector vShift = vForward * -flOffset;
+
+		for ( int i = 0; i < hdr->numbones(); ++i )
+		{
+			matrix3x4_t &transform = pPlayer->GetBoneForWrite( i );
+			Vector vPos;
+			MatrixGetTranslation( transform, vPos );
+			MatrixSetTranslation( vPos + vShift, transform );
+		}
+	}
+}
+
 void C_TFPlayer::BuildTransformations( CStudioHdr *hdr, Vector *pos, Quaternion q[], const matrix3x4_t& cameraTransform, int boneMask, CBoneBitList &boneComputed )
 {
 	BaseClass::BuildTransformations( hdr, pos, q, cameraTransform, boneMask, boneComputed );
@@ -8818,6 +9000,11 @@ void C_TFPlayer::BuildTransformations( CStudioHdr *hdr, Vector *pos, Quaternion 
 	BuildHandScaleTransformations( this, hdr, pos, q, cameraTransform, boneMask, boneComputed, m_flHandScale );
 
 	BuildFirstPersonMeathookTransformations( hdr, pos, q, cameraTransform, boneMask, boneComputed, "bip_head" );
+
+	if ( ShouldDrawFirstPersonBody() )
+	{
+		BuildFirstPersonLegsTransformations( this, hdr );
+	}
 }
 
 
