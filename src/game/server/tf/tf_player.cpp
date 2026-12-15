@@ -989,6 +989,7 @@ CTFPlayer::CTFPlayer()
 	m_bMannpowerHereForFullInterval = false;
 
 	m_iPreviousteam = TEAM_UNASSIGNED;
+	m_iDeathTeamOverride = TEAM_INVALID;
 	m_bArenaSpectator = false;
 
 	m_bArenaIsAFK = false;
@@ -6693,8 +6694,11 @@ void CTFPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent, bool bAu
 
 		if ( bKill && !IsDead() && (iOldTeam == TF_TEAM_RED || iOldTeam == TF_TEAM_BLUE) )
 		{
-			// Kill player if switching teams while alive
+			// Kill player if switching teams while alive.
+			// We're already on the new team here, but what's left behind (ragdoll, dropped weapon) belongs to the old one.
+			m_iDeathTeamOverride = iOldTeam;
 			CommitSuicide( false, true );
+			m_iDeathTeamOverride = TEAM_INVALID;
 		}
 		else if ( IsDead() && iOldTeam < FIRST_GAME_TEAM )
 		{
@@ -13085,7 +13089,7 @@ void CTFPlayer::DropAmmoPack( const CTakeDamageInfo &info, bool bEmpty, bool bDi
 
 	if ( nSkin < 0 )
 	{
-		nSkin = pDropWeaponProps->GetSkin();
+		nSkin = ( m_iDeathTeamOverride != TEAM_INVALID ) ? pDropWeaponProps->GetSkinForTeam( m_iDeathTeamOverride ) : pDropWeaponProps->GetSkin();
 	}
 
 	if ( pszWorldModel == NULL )
@@ -13104,6 +13108,10 @@ void CTFPlayer::DropAmmoPack( const CTakeDamageInfo &info, bool bEmpty, bool bDi
 	if ( pDroppedWeapon )
 	{
 		pDroppedWeapon->InitDroppedWeapon( this, pDropWeaponProps, false, bIsSuicide );
+		if ( m_iDeathTeamOverride != TEAM_INVALID )
+		{
+			pDroppedWeapon->SetSkin( pDropWeaponProps->GetSkinForTeam( m_iDeathTeamOverride ) );
+		}
 	}
 
 	// Create the ammo pack.
@@ -15638,7 +15646,7 @@ void CTFPlayer::CreateRagdollEntity( bool bGib, bool bBurning, bool bElectrocute
 		pRagdoll->m_bOnGround = bOnGround;
 		pRagdoll->m_bCloaked = bCloakedCorpse;
 		pRagdoll->m_iDamageCustom = iDamageCustom;
-		pRagdoll->m_iTeam = GetTeamNumber();
+		pRagdoll->m_iTeam = ( m_iDeathTeamOverride != TEAM_INVALID ) ? m_iDeathTeamOverride : GetTeamNumber();
 		pRagdoll->m_iClass = GetPlayerClass()->GetClassIndex();
 		pRagdoll->m_bGoldRagdoll = bGoldRagdoll;
 		pRagdoll->m_bIceRagdoll = bIceRagdoll;

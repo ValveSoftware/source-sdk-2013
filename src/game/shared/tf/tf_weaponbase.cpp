@@ -4915,6 +4915,14 @@ int CTFWeaponBase::GetSkin()
 	}
 #endif // defined( CLIENT_DLL )
 
+	return GetSkinForTeam( iTeamNumber );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Skin for the given team (skin overrides and team colors)
+//-----------------------------------------------------------------------------
+int CTFWeaponBase::GetSkinForTeam( int iTeamNumber )
+{
 	// See if the item wants to override the skin
 	int nSkin = GetSkinOverride();						// give custom gameplay code a chance to set whatever
 
