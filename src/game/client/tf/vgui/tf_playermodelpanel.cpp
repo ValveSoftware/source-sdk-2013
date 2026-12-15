@@ -1250,12 +1250,15 @@ void CTFPlayerModelPanel::OnModelLoadComplete( const model_t *pModel )
 		Assert( hMDL != MDLHANDLE_INVALID );
 		if ( hMDL != MDLHANDLE_INVALID )
 		{
+			int nMergeCount = m_aMergeMDLs.Count();
 			SetMergeMDL( hMDL, static_cast<IClientRenderable*>(pItem) );
+			// another item can use the same model (e.g. the Thermal Thruster, held and worn), so use the copy just added
+			CMDL *pItemMDL = ( m_aMergeMDLs.Count() > nMergeCount ) ? &m_aMergeMDLs.Tail().m_MDL : GetMergeMDL( hMDL );
 
 			int nBody = 0;
 			if ( pItem->GetStaticData()->UsesPerClassBodygroups( m_iTeam ) )
 			{
-				CMDL *pMDL = GetMergeMDL(hMDL);
+				CMDL *pMDL = pItemMDL;
 				if ( pMDL )
 				{
 					// Classes start at 1, bodygroups at 0, so we shift them all back 1.
@@ -1266,7 +1269,7 @@ void CTFPlayerModelPanel::OnModelLoadComplete( const model_t *pModel )
 			}
 
 			// Set the custom skin.
-			SetMDLSkinForTeam( GetMergeMDL( hMDL ), pItem, m_iTeam );
+			SetMDLSkinForTeam( pItemMDL, pItem, m_iTeam );
 		}
 	}
 }
@@ -1327,7 +1330,14 @@ void CTFPlayerModelPanel::UpdatePreviewVisuals()
 
 			// We're iterating over a list of the dynamic assets that we've completed streaming in, but
 			// we want to set the style based on the "preview item" definition if possible.
-			SetMDLSkinForTeam( GetMergeMDL( hMDL ), GetPreviewItem( m_vecItemsLoaded[i] ), m_iTeam );
+			// set every copy of this model, another item can use it too (e.g. the Thermal Thruster, held and worn)
+			FOR_EACH_VEC( m_aMergeMDLs, iMerge )
+			{
+				if ( m_aMergeMDLs[iMerge].m_MDL.GetMDL() == hMDL )
+				{
+					SetMDLSkinForTeam( &m_aMergeMDLs[iMerge].m_MDL, GetPreviewItem( m_vecItemsLoaded[i] ), m_iTeam );
+				}
+			}
 		}
 	}
 }
