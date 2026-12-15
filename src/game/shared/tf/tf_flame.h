@@ -91,6 +91,7 @@ protected:
 #ifdef GAME_DLL
 	virtual bool ShouldCollide( CBaseEntity *pEnt ) const OVERRIDE;
 	virtual void OnCollide( CBaseEntity *pEnt, int iPointIndex ) OVERRIDE;
+	virtual bool CanPointHitEntity( const tf_point_t *pPoint, CBaseEntity *pEnt ) const OVERRIDE;
 #endif // GAME_DLL
 
 	virtual tf_point_t *AllocatePoint() OVERRIDE { return new flame_point_t; }
