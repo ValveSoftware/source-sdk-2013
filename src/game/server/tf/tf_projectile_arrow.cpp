@@ -1256,12 +1256,14 @@ void CTFProjectile_HealingBolt::ImpactTeamPlayer( CTFPlayer *pOther )
 		event->SetInt( "amount", flHealth );
 		event->SetInt( "entindex", pOther->entindex() );
 		item_definition_index_t healingItemDef = INVALID_ITEM_DEF_INDEX;
-		if ( pWeapon && pWeapon->GetAttributeContainer() && pWeapon->GetAttributeContainer()->GetItem() )
+
+		CTFWeaponBase *pLauncher = dynamic_cast<CTFWeaponBase *>( GetLauncher() );
+		if ( pLauncher && pLauncher->GetAttributeContainer() && pLauncher->GetAttributeContainer()->GetItem() )
 		{
-			healingItemDef = pWeapon->GetAttributeContainer()->GetItem()->GetItemDefIndex();
+			healingItemDef = pLauncher->GetAttributeContainer()->GetItem()->GetItemDefIndex();
 		}
 		event->SetInt( "weapon_def_index", healingItemDef );
-		gameeventmanager->FireEvent( event ); 
+		gameeventmanager->FireEvent( event );
 	}
 
 	event = gameeventmanager->CreateEvent( "crossbow_heal" );
