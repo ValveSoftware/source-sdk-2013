@@ -1290,6 +1290,7 @@ private:
 	bool				m_bCreatedRocketJumpParticles;
 	bool				m_bJustPlayed;
 	int					m_iPreviousteam;
+	int					m_iDeathTeamOverride;		// when killed by a team switch: the old team, for the ragdoll and dropped weapon
 	bool				m_bGibbedOnLastDeath;
 	CUtlMap<int, float> m_Cappers;		
 	float				m_fMaxHealthTime;
