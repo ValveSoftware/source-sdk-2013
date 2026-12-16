@@ -340,6 +340,7 @@ void CSOTrackerManager::EnsureTrackersForPlayer( const CSteamID& steamIDPlayer )
 	{
 		// If we didn't find the object in our cache, remove the tracker
 		if ( m_mapItemTrackers[ i ]->GetOwnerSteamID() == steamIDPlayer &&
+			 !( m_mapItemTrackers.Key( i ) & k_unLocalTrackerKeyFlag ) &&
 		     pSOTypeCache->FindSharedObject( *m_mapItemTrackers[ i ]->GetSObject() ) == NULL )
 		{
 			RemoveAndDeleteTrackerAtIndex( i );
