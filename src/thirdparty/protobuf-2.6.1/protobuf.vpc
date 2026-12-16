@@ -1,0 +1,67 @@
+//-----------------------------------------------------------------------------
+//	PROTOBUF.VPC
+//
+//	Project Script
+//-----------------------------------------------------------------------------
+
+$Macro SRCDIR		"..\.."
+
+$Include "$SRCDIR\vpc_scripts\source_lib_base.vpc"
+
+$Configuration
+{
+	$Compiler
+	{
+		$AdditionalIncludeDirectories	"$BASE;src;zlib"
+		$AdditionalIncludeDirectories	"$BASE;vsprojects"	[$WINDOWS]
+		$AdditionalIncludeDirectories	"$BASE;posix"		[$POSIX]
+		$PreprocessorDefinitions		"$BASE;HAVE_ZLIB=1"
+		$PreprocessorDefinitions		"$BASE;_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS"	[$WINDOWS]
+		$EnableC++Exceptions			"No"
+		$DisableSpecificWarnings		"$BASE;4244;4267;4018;4355;4800;4251;4996;4146;4305"
+		$TreatWarningsAsErrors			"No"
+		$GCC_ExtraCompilerFlags			"$BASE -Wno-error=return-type"
+	}
+}
+
+$Project "protobuf"
+{
+	$Folder	"Source Files"
+	{
+		$File	"src\google\protobuf\compiler\importer.cc"
+		$File	"src\google\protobuf\compiler\parser.cc"
+		$File	"src\google\protobuf\descriptor.cc"
+		$File	"src\google\protobuf\descriptor.pb.cc"
+		$File	"src\google\protobuf\descriptor_database.cc"
+		$File	"src\google\protobuf\dynamic_message.cc"
+		$File	"src\google\protobuf\extension_set.cc"
+		$File	"src\google\protobuf\extension_set_heavy.cc"
+		$File	"src\google\protobuf\generated_message_reflection.cc"
+		$File	"src\google\protobuf\generated_message_util.cc"
+		$File	"src\google\protobuf\io\coded_stream.cc"
+		$File	"src\google\protobuf\io\gzip_stream.cc"
+		$File	"src\google\protobuf\io\printer.cc"
+		$File	"src\google\protobuf\io\strtod.cc"
+		$File	"src\google\protobuf\io\tokenizer.cc"
+		$File	"src\google\protobuf\io\zero_copy_stream.cc"
+		$File	"src\google\protobuf\io\zero_copy_stream_impl.cc"
+		$File	"src\google\protobuf\io\zero_copy_stream_impl_lite.cc"
+		$File	"src\google\protobuf\message.cc"
+		$File	"src\google\protobuf\message_lite.cc"
+		$File	"src\google\protobuf\reflection_ops.cc"
+		$File	"src\google\protobuf\repeated_field.cc"
+		$File	"src\google\protobuf\service.cc"
+		$File	"src\google\protobuf\stubs\atomicops_internals_x86_gcc.cc"
+		$File	"src\google\protobuf\stubs\atomicops_internals_x86_msvc.cc"
+		$File	"src\google\protobuf\stubs\common.cc"
+		$File	"src\google\protobuf\stubs\once.cc"
+		$File	"src\google\protobuf\stubs\stringprintf.cc"
+		$File	"src\google\protobuf\stubs\structurally_valid.cc"
+		$File	"src\google\protobuf\stubs\strutil.cc"
+		$File	"src\google\protobuf\stubs\substitute.cc"
+		$File	"src\google\protobuf\text_format.cc"
+		$File	"src\google\protobuf\unknown_field_set.cc"
+		$File	"src\google\protobuf\wire_format.cc"
+		$File	"src\google\protobuf\wire_format_lite.cc"
+	}
+}

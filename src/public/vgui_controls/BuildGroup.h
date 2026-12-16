@@ -88,12 +88,13 @@ public:
 	Panel *GetContextPanel();
 
 	// Get the list of panels in the buildgroup
-	CUtlVector<PHandle> *GetPanelList(); 
+	CUtlVector<vgui::Panel *> *GetPanelList(); 
 
 	// Get the resource file name used
 	const char *GetResourceName(void) { return m_pResourceName; }
 
 	void PanelAdded(Panel* panel);
+	void PanelRemoved(Panel *panel);
 
 	bool MousePressed(MouseCode code,Panel* panel);
 	bool MouseReleased(MouseCode code,Panel* panel);
@@ -160,7 +161,7 @@ private:
 	int       _dragStartCursorPos[2];
 	int		  _dragStartPanelSize[ 2 ];
 	Panel   * _currentPanel;
-	CUtlVector<PHandle> _panelDar;
+	CUtlVector<vgui::Panel *> _panelDar;
 	char	*m_pResourceName;
 	char	*m_pResourcePathID;
 	PHandle	 m_hBuildDialog;

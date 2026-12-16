@@ -42,7 +42,7 @@ $Configuration
 
 	$Linker
 	{
-		$AdditionalDependencies			"$BASE version.lib winmm.lib"
+		$AdditionalDependencies			"$BASE version.lib winmm.lib"	[$WINDOWS]
 	}
 }
 
@@ -126,15 +126,15 @@ $Project "stdshader_dx8"
 
 	$Folder	"Link Libraries"
 	{
-		$File	"$SRCDIR\dx9sdk\lib\d3dx9.lib"
+		$File	"$SRCDIR\dx9sdk\lib\d3dx9.lib" [!$SOURCESDK]
 		$Lib mathlib
 		$Lib shaderlib
 		$Lib	tier2
 	}
 
-	$File	"$SRCDIR\devtools\bin\fxc_prep.pl"
-	$File	"$SRCDIR\devtools\bin\vsh_prep.pl"
-	$File	"$SRCDIR\devtools\bin\psh_prep.pl"
+	$File	"$SRCDIR\devtools\bin\fxc_prep.pl"	[!$SOURCESDK]
+	$File	"$SRCDIR\devtools\bin\vsh_prep.pl"	[!$SOURCESDK]
+	$File	"$SRCDIR\devtools\bin\psh_prep.pl"	[!$SOURCESDK]
 
 	$Shaders	"stdshader_dx9_20b.txt"
 	$Shaders	"stdshader_dx9_30.txt"

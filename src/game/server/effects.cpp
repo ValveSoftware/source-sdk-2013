@@ -2313,6 +2313,7 @@ void EffectsPrecache( void *pUser )
 	CBaseEntity::PrecacheModel( "models/weapons/shells/shell_cigarrette.mdl" );
 	CBaseEntity::PrecacheModel( "models/player/gibs/soldiergib007.mdl" );
 	CBaseEntity::PrecacheModel( "models/player/gibs/soldiergib008.mdl" );
+	CBaseEntity::PrecacheModel( "models/player/gibs/demogib006.mdl" );
 #endif
 }
 

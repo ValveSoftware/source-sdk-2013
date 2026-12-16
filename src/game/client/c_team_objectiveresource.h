@@ -44,29 +44,45 @@ public:
 	virtual void	SetCappingTeam( int index, int team );
 	void	SetCapLayout( const char *pszLayout );
 
+	static bool IsValidCPIndex( int index_ )
+	{
+		return index_ >= 0 && index_ < MAX_CONTROL_POINTS;
+	}
+
+	static bool IsValidCPTeamIndex( int index_, int team )
+	{
+		return IsValidCPIndex( index_ ) && team >= 0 && team < MAX_CONTROL_POINT_TEAMS;
+	}
+
 	// Is the point visible in the objective display
 	bool	IsCPVisible( int index_ )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPIndex( index_ ) )
+			return false;
 		return m_bCPIsVisible[index_];
 	}
 
 	bool	IsCPBlocked( int index_ )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPIndex( index_ ) )
+			return false;
 		return m_bBlocked[index_];
 	}
 
 	// Get the world location of this control point
-	Vector& GetCPPosition( int index_ )
+	const Vector& GetCPPosition( int index_ )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPIndex( index_ ) )
+			return vec3_origin;
 		return m_vCPPositions[index_];
 	}
 
 	int GetOwningTeam( int index_ )
 	{
-		if ( index_ >= m_iNumControlPoints )
+		if ( !IsValidCPIndex( index_ ) || index_ >= m_iNumControlPoints )
 			return TEAM_UNASSIGNED;
 
 		return m_iOwner[index_];
@@ -74,7 +90,7 @@ public:
 
 	int GetCappingTeam( int index_ )
 	{
-		if ( index_ >= m_iNumControlPoints )
+		if ( !IsValidCPIndex( index_ ) || index_ >= m_iNumControlPoints )
 			return TEAM_UNASSIGNED;
 
 		return m_iCappingTeam[index_];
@@ -82,7 +98,7 @@ public:
 
 	int GetTeamInZone( int index_ )
 	{
-		if ( index_ >= m_iNumControlPoints )
+		if ( !IsValidCPIndex( index_ ) || index_ >= m_iNumControlPoints )
 			return TEAM_UNASSIGNED;
 
 		return m_iTeamInZone[index_];
@@ -111,6 +127,8 @@ public:
 	int GetIconForTeam( int index_, int team )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPTeamIndex( index_, team ) )
+			return 0;
 		return m_iTeamIcons[ TEAM_ARRAY( index_,team) ];
 	}
 
@@ -118,6 +136,8 @@ public:
 	int GetOverlayForTeam( int index_, int team )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPTeamIndex( index_, team ) )
+			return 0;
 		return m_iTeamOverlays[ TEAM_ARRAY( index_,team) ];
 	}
 
@@ -125,6 +145,8 @@ public:
 	int GetNumPlayersInArea( int index_, int team )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPTeamIndex( index_, team ) )
+			return 0;
 		return m_iNumTeamMembers[ TEAM_ARRAY( index_,team) ];
 	}
 	
@@ -132,6 +154,8 @@ public:
 	int GetRequiredCappers( int index_, int team )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPTeamIndex( index_, team ) )
+			return 0;
 		return m_iTeamReqCappers[ TEAM_ARRAY( index_,team) ];
 	}
 
@@ -139,12 +163,16 @@ public:
 	int GetBaseIconForTeam( int team )
 	{
 		Assert( team < MAX_TEAMS );
+		if ( team < 0 || team >= MAX_TEAMS )
+			return 0;
 		return m_iTeamBaseIcons[ team ];
 	}
 
 	int GetBaseControlPointForTeam( int iTeam ) 
 	{ 
 		Assert( iTeam < MAX_TEAMS );
+		if ( iTeam < 0 || iTeam >= MAX_TEAMS )
+			return -1;
 		return m_iBaseControlPoints[iTeam]; 
 	}
 
@@ -152,6 +180,8 @@ public:
 	{
 		Assert( index_ < m_iNumControlPoints );
 		Assert( iPrevIndex >= 0 && iPrevIndex < MAX_PREVIOUS_POINTS );
+		if ( !IsValidCPTeamIndex( index_, team ) || iPrevIndex < 0 || iPrevIndex >= MAX_PREVIOUS_POINTS )
+			return -1;
 		int iIntIndex = iPrevIndex + (index_ * MAX_PREVIOUS_POINTS) + (team * MAX_CONTROL_POINTS * MAX_PREVIOUS_POINTS);
 		return m_iPreviousPoints[ iIntIndex ];
 	}
@@ -159,6 +189,8 @@ public:
 	bool TeamCanCapPoint( int index_, int team )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPTeamIndex( index_, team ) )
+			return false;
 		return m_bTeamCanCap[ TEAM_ARRAY( index_, team ) ];
 	}
 
@@ -166,23 +198,29 @@ public:
 	void GetCapLayoutCustomPosition( float& flCustomPositionX, float& flCustomPositionY ) { flCustomPositionX = m_flCustomPositionX; flCustomPositionY = m_flCustomPositionY; }
 
 	bool PlayingMiniRounds( void ){ return m_bPlayingMiniRounds; }
-	bool IsInMiniRound( int index_ ) { return m_bInMiniRound[index_]; }
+	bool IsInMiniRound( int index_ ) { return IsValidCPIndex( index_ ) ? m_bInMiniRound[index_] : false; }
 
 	int GetCapWarningLevel( int index_ )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPIndex( index_ ) )
+			return CP_WARN_NORMAL;
 		return m_iWarnOnCap[index_];
 	}
 
 	int GetCPGroup( int index_ )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPIndex( index_ ) )
+			return -1;
 		return m_iCPGroup[index_];
 	}
 
 	const char *GetWarnSound( int index_ )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPIndex( index_ ) )
+			return "";
 		return m_iszWarnSound[index_];
 	}
 
@@ -210,29 +248,42 @@ public:
 	int		GetTimerToShowInHUD( void ) { return m_iTimerToShowInHUD; }
 	int		GetStopWatchTimer( void ) { return m_iStopWatchTimer; }
 
+	float GetTeamCapTime( int index_, int team )
+	{
+		if ( !IsValidCPTeamIndex( index_, team ) )
+			return 0.0f;
+		return m_flTeamCapTime[ TEAM_ARRAY( index_, team ) ];
+	}
+
 	float GetPathDistance( int index_ )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPIndex( index_ ) )
+			return 0.0f;
 		return m_flPathDistance[index_];
 	}
 
 	bool GetCPLocked( int index_ )
 	{
 		Assert( index_ < m_iNumControlPoints );
+		if ( !IsValidCPIndex( index_ ) )
+			return false;
 		return m_bCPLocked[index_];
 	}
 
 	bool GetTrackAlarm( int index_ )
 	{
 		Assert( index_ < TEAM_TRAIN_MAX_TEAMS );
+		if ( index_ < 0 || index_ >= TEAM_TRAIN_MAX_TEAMS )
+			return false;
 		return m_bTrackAlarm[index_];
 	}
 
-	int GetNumNodeHillData( int team ){ return ( team < TEAM_TRAIN_MAX_TEAMS ) ? m_nNumNodeHillData[team] : 0; }
+	int GetNumNodeHillData( int team ){ return ( team >= 0 && team < TEAM_TRAIN_MAX_TEAMS ) ? m_nNumNodeHillData[team] : 0; }
 
 	void GetHillData( int team, int hill, float &flStart, float &flEnd )
 	{
-		if ( hill < TEAM_TRAIN_MAX_HILLS && team < TEAM_TRAIN_MAX_TEAMS )
+		if ( hill >= 0 && hill < TEAM_TRAIN_MAX_HILLS && team >= 0 && team < TEAM_TRAIN_MAX_TEAMS )
 		{
 			int index_ = ( hill * TEAM_TRAIN_FLOATS_PER_HILL ) + ( team * TEAM_TRAIN_MAX_HILLS * TEAM_TRAIN_FLOATS_PER_HILL );
 			if ( index_ < TEAM_TRAIN_HILLS_ARRAY_SIZE - 1 ) // - 1 because we want to look at 2 entries
@@ -245,7 +296,7 @@ public:
 
 	void SetTrainOnHill( int team, int hill, bool state )
 	{
-		if ( team < TEAM_TRAIN_MAX_TEAMS && hill < TEAM_TRAIN_MAX_HILLS )
+		if ( team >= 0 && team < TEAM_TRAIN_MAX_TEAMS && hill >= 0 && hill < TEAM_TRAIN_MAX_HILLS )
 		{
 			int index_ = hill + ( team * TEAM_TRAIN_MAX_HILLS );
 			m_bTrainOnHill[index_] = state;
@@ -254,7 +305,7 @@ public:
 
 	bool IsTrainOnHill( int team, int hill )
 	{
-		if ( team < TEAM_TRAIN_MAX_TEAMS && hill < TEAM_TRAIN_MAX_HILLS )
+		if ( team >= 0 && team < TEAM_TRAIN_MAX_TEAMS && hill >= 0 && hill < TEAM_TRAIN_MAX_HILLS )
 		{
 			return m_bTrainOnHill[hill + ( team * TEAM_TRAIN_MAX_HILLS )];
 		}
@@ -264,7 +315,7 @@ public:
 
 	bool IsHillDownhill( int team, int hill )
 	{
-		if ( team < TEAM_TRAIN_MAX_TEAMS && hill < TEAM_TRAIN_MAX_HILLS )
+		if ( team >= 0 && team < TEAM_TRAIN_MAX_TEAMS && hill >= 0 && hill < TEAM_TRAIN_MAX_HILLS )
 		{
 			return m_bHillIsDownhill[hill + ( team * TEAM_TRAIN_MAX_HILLS )];
 		}

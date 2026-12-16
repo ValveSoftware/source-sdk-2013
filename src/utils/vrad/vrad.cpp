@@ -12,13 +12,12 @@
 #include "physdll.h"
 #include "lightmap.h"
 #include "tier1/strtools.h"
-#include "vmpi.h"
 #include "macro_texture.h"
-#include "vmpi_tools_shared.h"
 #include "leaf_ambient_lighting.h"
 #include "tools_minidump.h"
 #include "loadcmdline.h"
 #include "byteswap.h"
+#include "vphysics_dll.h"
 
 #define ALLOWDEBUGOPTIONS (0 || _DEBUG)
 
@@ -1757,19 +1756,6 @@ void RadWorld_Start()
 
 	if (luxeldensity < 1.0)
 	{
-		// Remember the old lightmap vectors.
-		float oldLightmapVecs[MAX_MAP_TEXINFO][2][4];
-		for (i = 0; i < texinfo.Count(); i++)
-		{
-			for( int j=0; j < 2; j++ )
-			{
-				for( int k=0; k < 3; k++ )
-				{
-					oldLightmapVecs[i][j][k] = texinfo[i].lightmapVecsLuxelsPerWorldUnits[j][k];
-				}
-			}
-		}
-
 		// rescale luxels to be no denser than "luxeldensity"
 		for (i = 0; i < texinfo.Count(); i++)
 		{
@@ -2107,7 +2093,7 @@ FileHandle_t pFileSamples[4][4];
 
 void LoadPhysicsDLL( void )
 {
-	PhysicsDLLPath( "VPHYSICS.DLL" );
+	PhysicsDLLPath( VPhysicsDLLName() );
 }
 
 
@@ -2698,6 +2684,10 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
 				return -1;
 			}
 		}
+		else if ( !Q_stricmp( argv[i], VPHYSICS_RUBIKON_PARAM ) )
+		{
+			// Handled by VPhysicsDLLName().
+		}
 
 #if ALLOWDEBUGOPTIONS
 		else if (!Q_stricmp(argv[i],"-scale"))
@@ -2823,6 +2813,7 @@ void PrintUsage( int argc, char **argv )
 		"  -final          : High quality processing. equivalent to -extrasky 16.\n"
 		"  -extrasky n     : trace N times as many rays for indirect light and sky ambient.\n"
 		"  -low            : Run as an idle-priority process.\n"
+		"  -rubikon        : Use Rubikon for collision.\n"
 #ifdef MPI
 		"  -mpi            : Use VMPI to distribute computations.\n"
 #endif

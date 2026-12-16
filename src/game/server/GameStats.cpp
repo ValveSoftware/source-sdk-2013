@@ -488,7 +488,7 @@ bool CBaseGameStats::UploadStatsFileNOW( void )
 
 	// Update the registry
 #ifndef SWDS
-	IRegistry *reg = InstanceRegistry( "Steam" );
+	IRegistry *reg = InstanceRegistry( g_pFullFileSystem, "Steam" );
 	Assert( reg );
 	reg->WriteInt( GetStatUploadRegistryKeyName(), CBGSDriver.m_tLastUpload );
 	ReleaseInstancedRegistry( reg );
@@ -658,7 +658,7 @@ bool CBaseGameStats_Driver::Init()
 	{
 		// FIXME: Load m_tLastUpload from registry and save it back out, too
 #ifndef SWDS
-		IRegistry *reg = InstanceRegistry( "Steam" );
+		IRegistry *reg = InstanceRegistry( g_pFullFileSystem, "Steam" );
 		Assert( reg );
 		m_tLastUpload = reg->ReadInt( gamestats->GetStatUploadRegistryKeyName(), 0 );
 		ReleaseInstancedRegistry( reg );

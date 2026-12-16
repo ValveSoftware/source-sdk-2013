@@ -91,7 +91,7 @@ public:
 	}
 
 	// Hit an error, report it and the parsing stack for context
-	void ReportError( const char *pError )
+	void ReportError( KeyValues *pKV, const char *pError )
 	{
 		bool bSpewCR = false;
 
@@ -102,11 +102,11 @@ public:
 			{
 				if ( i < m_errorIndex )
 				{
-					Warning( "%s, ", KeyValues::CallGetStringForSymbol(m_errorStack[i]) );
+					Warning( "%s, ", pKV->GetStringForSymbol(m_errorStack[i]) );
 				}
 				else
 				{
-					Warning( "(*%s*), ", KeyValues::CallGetStringForSymbol(m_errorStack[i]) );
+					Warning( "(*%s*), ", pKV->GetStringForSymbol(m_errorStack[i]) );
 				}
 
 				bSpewCR = true;
@@ -221,6 +221,14 @@ static CLeakTrack track;
 
 #endif
 
+static const int k_nDefaultGrowableStringTableCapacity =
+#ifdef PLATFORM_64BITS
+	4 * 512 * 1024;
+#else
+	512 * 1024;
+#endif
+
+static const int k_nDefaultLocalStringTableCapacity = 256;
 
 //-----------------------------------------------------------------------------
 // Purpose: An arbitrarily growable string table for KeyValues key names. 
@@ -230,13 +238,9 @@ class CKeyValuesGrowableStringTable
 {
 public: 
 	// Constructor
-	CKeyValuesGrowableStringTable() :
-		#ifdef PLATFORM_64BITS
-			m_vecStrings( 0, 4 * 512 * 1024 )
-		#else
-			m_vecStrings( 0, 512 * 1024 )
-		#endif
-		, m_hashLookup( 2048, 0, 0, m_Functor, m_Functor )
+	CKeyValuesGrowableStringTable( int nCapacity = k_nDefaultGrowableStringTableCapacity )
+		: m_vecStrings( 0, nCapacity )
+		, m_hashLookup( Min( 2048, nCapacity ), 0, 0, m_Functor, m_Functor )
 	{
 		m_vecStrings.AddToTail( '\0' );
 	}
@@ -244,6 +248,9 @@ public:
 	// Translates a string to an index
 	int GetSymbolForString( const char *name, bool bCreate = true )
 	{
+		if ( !name )
+			return -1;
+
 		AUTO_LOCK( m_mutex );
 
 		// Put the current details into our hash functor
@@ -275,6 +282,9 @@ public:
 	// Translates an index back to a string
 	const char *GetStringForSymbol( int symbol )
 	{
+		if ( symbol == -1 )
+			return "";
+
 		return (const char *)m_vecStrings.Base() + symbol;
 	}
 
@@ -368,6 +378,26 @@ const char *KeyValues::GetStringForSymbolGrowable( int symbol )
 	return s_pGrowableStringTable->GetStringForSymbol( symbol );
 }
 
+int KeyValues::GetSymbolForString( const char *name, bool bCreate )
+{
+	if ( m_bLocalStringTable )
+		return m_pLocalStringTable->GetSymbolForString( name, bCreate );
+
+	return s_pfGetSymbolForString( name, bCreate );
+}
+
+const char *KeyValues::GetStringForSymbol( int symbol ) const
+{
+	if ( m_bLocalStringTable )
+		return m_pLocalStringTable->GetStringForSymbol( symbol );
+
+	return s_pfGetStringForSymbol( symbol );
+}
+
+bool KeyValues::IsUsingLocalStorage()
+{
+	return m_bLocalStringTable;
+}
 
 
 //-----------------------------------------------------------------------------
@@ -375,6 +405,9 @@ const char *KeyValues::GetStringForSymbolGrowable( int symbol )
 //-----------------------------------------------------------------------------
 KeyValues::KeyValues( const char *setName )
 {
+	m_bLocalStringTable = false;
+	m_bOwnsLocalStringTable = false;
+
 	TRACK_KV_ADD( this, setName );
 
 	Init();
@@ -384,8 +417,66 @@ KeyValues::KeyValues( const char *setName )
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
+KeyValues::KeyValues( const char *setName, bool bLocalStorage )
+{
+	m_bLocalStringTable = false;
+	m_bOwnsLocalStringTable = false;
+
+	if ( bLocalStorage )
+	{
+		m_pLocalStringTable = new CKeyValuesGrowableStringTable( k_nDefaultLocalStringTableCapacity );
+		m_bLocalStringTable = true;
+		m_bOwnsLocalStringTable = true;
+	}
+
+	TRACK_KV_ADD( this, setName );
+
+	Init();
+	SetName ( setName );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Constructor for a node that shares an existing local string table
+//	without owning it. See CreateChild().
+//-----------------------------------------------------------------------------
+KeyValues::KeyValues( const char *setName, CKeyValuesGrowableStringTable *pSharedStringTable )
+{
+	m_bLocalStringTable = false;
+	m_bOwnsLocalStringTable = false;
+
+	if ( pSharedStringTable )
+	{
+		m_pLocalStringTable = pSharedStringTable;
+		m_bLocalStringTable = true;
+		m_bOwnsLocalStringTable = false;
+	}
+
+	TRACK_KV_ADD( this, setName );
+
+	Init();
+	SetName ( setName );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Allocate a node to be used as a subkey or peer of this one, on the
+//	same string table that we use.
+//-----------------------------------------------------------------------------
+KeyValues *KeyValues::CreateChild( const char *setName ) const
+{
+	if ( m_bLocalStringTable )
+		return new KeyValues( setName, m_pLocalStringTable );
+
+	return new KeyValues( setName );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Constructor
+//-----------------------------------------------------------------------------
 KeyValues::KeyValues( const char *setName, const char *firstKey, const char *firstValue )
 {
+	m_bLocalStringTable = false;
+	m_bOwnsLocalStringTable = false;
+
 	TRACK_KV_ADD( this, setName );
 
 	Init();
@@ -398,6 +489,9 @@ KeyValues::KeyValues( const char *setName, const char *firstKey, const char *fir
 //-----------------------------------------------------------------------------
 KeyValues::KeyValues( const char *setName, const char *firstKey, const wchar_t *firstValue )
 {
+	m_bLocalStringTable = false;
+	m_bOwnsLocalStringTable = false;
+
 	TRACK_KV_ADD( this, setName );
 
 	Init();
@@ -410,6 +504,9 @@ KeyValues::KeyValues( const char *setName, const char *firstKey, const wchar_t *
 //-----------------------------------------------------------------------------
 KeyValues::KeyValues( const char *setName, const char *firstKey, int firstValue )
 {
+	m_bLocalStringTable = false;
+	m_bOwnsLocalStringTable = false;
+
 	TRACK_KV_ADD( this, setName );
 
 	Init();
@@ -422,6 +519,9 @@ KeyValues::KeyValues( const char *setName, const char *firstKey, int firstValue 
 //-----------------------------------------------------------------------------
 KeyValues::KeyValues( const char *setName, const char *firstKey, const char *firstValue, const char *secondKey, const char *secondValue )
 {
+	m_bLocalStringTable = false;
+	m_bOwnsLocalStringTable = false;
+
 	TRACK_KV_ADD( this, setName );
 
 	Init();
@@ -435,6 +535,9 @@ KeyValues::KeyValues( const char *setName, const char *firstKey, const char *fir
 //-----------------------------------------------------------------------------
 KeyValues::KeyValues( const char *setName, const char *firstKey, int firstValue, const char *secondKey, int secondValue )
 {
+	m_bLocalStringTable = false;
+	m_bOwnsLocalStringTable = false;
+
 	TRACK_KV_ADD( this, setName );
 
 	Init();
@@ -461,9 +564,6 @@ void KeyValues::Init()
 	
 	m_bHasEscapeSequences = false;
 	m_bEvaluateConditionals = true;
-
-	// for future proof
-	memset( unused, 0, sizeof(unused) );
 }
 
 //-----------------------------------------------------------------------------
@@ -474,6 +574,18 @@ KeyValues::~KeyValues()
 	TRACK_KV_REMOVE( this );
 
 	RemoveEverything();
+
+	if ( m_bLocalStringTable ) // autumna: Need to key off this for ABI compat...
+	{
+		if ( m_bOwnsLocalStringTable )
+		{
+			delete m_pLocalStringTable;
+			m_bOwnsLocalStringTable = false;
+		}
+
+		m_pLocalStringTable = nullptr;
+		m_bLocalStringTable = false;
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -528,7 +640,7 @@ void KeyValues::ChainKeyValue( KeyValues* pChain )
 //-----------------------------------------------------------------------------
 const char *KeyValues::GetName( void ) const
 {
-	return s_pfGetStringForSymbol( m_iKeyName );
+	return this->GetStringForSymbol( m_iKeyName );
 }
 
 //-----------------------------------------------------------------------------
@@ -610,7 +722,7 @@ const char *KeyValues::ReadToken( CUtlBuffer &buf, bool &wasQuoted, bool &wasCon
 		else if ( !bReportedError )
 		{
 			bReportedError = true;
-			g_KeyValuesErrorStack.ReportError(" ReadToken overflow" );
+			g_KeyValuesErrorStack.ReportError( this, " ReadToken overflow" );
 		}
 
 		buf.SeekGet( CUtlBuffer::SEEK_CURRENT, 1 );
@@ -677,7 +789,10 @@ bool KeyValues::LoadFromFile( IBaseFileSystem *filesystem, const char *resourceN
 	So all vmt's files can bypass sv_pure 1. And I believe this mod is mostly
 	made of vmt files, so valve's sv_pure 1 bull is pretty redundant.
 	*/
-	const bool bUseCache = false;
+	bool bUseCache = false;
+
+	if ( m_bLocalStringTable )
+		bUseCache = false;
 
 	// If pathID is null, we cannot cache the result because that has a weird iterate-through-a-bunch-of-locations behavior.
 	const bool bUseCacheForRead = bUseCache && !refreshCache && pathID != NULL; 
@@ -1001,7 +1116,7 @@ KeyValues *KeyValues::FindKey(const char *keyName, bool bCreate)
 	}
 
 	// lookup the symbol for the search string
-	HKeySymbol iSearchStr = s_pfGetSymbolForString( searchStr, bCreate );
+	HKeySymbol iSearchStr = this->GetSymbolForString( searchStr, bCreate );
 
 	if ( iSearchStr == INVALID_KEY_SYMBOL )
 	{
@@ -1034,7 +1149,7 @@ KeyValues *KeyValues::FindKey(const char *keyName, bool bCreate)
 		if (bCreate)
 		{
 			// we need to create a new key
-			dat = new KeyValues( searchStr );
+			dat = CreateChild( searchStr );
 //			Assert(dat != NULL);
 
 			dat->UsesEscapeSequences( m_bHasEscapeSequences != 0 );	// use same format as parent
@@ -1114,7 +1229,7 @@ KeyValues* KeyValues::CreateKey( const char *keyName )
 KeyValues* KeyValues::CreateKeyUsingKnownLastChild( const char *keyName, KeyValues *pLastChild )
 {
 	// Create a new key
-	KeyValues* dat = new KeyValues( keyName );
+	KeyValues* dat = CreateChild( keyName );
 
 	dat->UsesEscapeSequences( m_bHasEscapeSequences != 0 ); // use same format as parent does
 	dat->UsesConditionals( m_bEvaluateConditionals != 0 );
@@ -1131,6 +1246,8 @@ void KeyValues::AddSubkeyUsingKnownLastChild( KeyValues *pSubkey, KeyValues *pLa
 	// Make sure the subkey isn't a child of some other keyvalues
 	Assert( pSubkey != NULL );
 	Assert( pSubkey->m_pPeer == NULL );
+
+	Assert( SharesStringTableWith( pSubkey ) );
 
 	// Empty child list?
 	if ( pLastChild == NULL )
@@ -1166,6 +1283,8 @@ void KeyValues::AddSubKey( KeyValues *pSubkey )
 	// Make sure the subkey isn't a child of some other keyvalues
 	Assert( pSubkey != NULL );
 	Assert( pSubkey->m_pPeer == NULL );
+
+	Assert( SharesStringTableWith( pSubkey ) );
 
 	// add into subkey list
 	if ( m_pSub == NULL )
@@ -1730,7 +1849,7 @@ void KeyValues::SetFloat( const char *keyName, float value )
 
 void KeyValues::SetName( const char * setName )
 {
-	m_iKeyName = s_pfGetSymbolForString( setName, true );
+	m_iKeyName = this->GetSymbolForString( setName, true );
 }
 
 //-----------------------------------------------------------------------------
@@ -1756,6 +1875,8 @@ void KeyValues::CopyKeyValuesFromRecursive( const KeyValues& rootSrc )
 	// This code used to be recursive, which was more elegant. Unfortunately, it also blew the stack for large 
 	// KeyValues. So now we have the iterative version which is uglier but doesn't blow the stack.
 	// This uses breadth-first traversal.
+
+	Assert( SharesStringTableWith( &rootSrc ) );
 
 	struct CopyStruct
 	{
@@ -1783,13 +1904,13 @@ void KeyValues::CopyKeyValuesFromRecursive( const KeyValues& rootSrc )
 
 			// Add children to the queue to process later. 
 			if (cs.src->m_pSub) {
-				cs.dst->m_pSub = localDst = new KeyValues( NULL );
+				cs.dst->m_pSub = localDst = cs.dst->CreateChild( NULL );
 				nodeQ.Insert({ localDst, cs.src->m_pSub });
 			}
 
 			// Process siblings until we hit the end of the line. 
 			if (cs.src->m_pPeer) {
-				cs.dst->m_pPeer = new KeyValues( NULL );
+				cs.dst->m_pPeer = cs.dst->CreateChild( NULL );
 			}
 			else {
 				cs.dst->m_pPeer = NULL;
@@ -2282,7 +2403,7 @@ bool KeyValues::LoadFromBuffer( char const *resourceName, CUtlBuffer &buf, IBase
 
 			if ( !s || *s == 0 )
 			{
-				g_KeyValuesErrorStack.ReportError("#include is NULL " );
+				g_KeyValuesErrorStack.ReportError( this, "#include is NULL " );
 			}
 			else
 			{
@@ -2298,7 +2419,7 @@ bool KeyValues::LoadFromBuffer( char const *resourceName, CUtlBuffer &buf, IBase
 
 			if ( !s || *s == 0 )
 			{
-				g_KeyValuesErrorStack.ReportError("#base is NULL " );
+				g_KeyValuesErrorStack.ReportError( this, "#base is NULL " );
 			}
 			else
 			{
@@ -2310,7 +2431,7 @@ bool KeyValues::LoadFromBuffer( char const *resourceName, CUtlBuffer &buf, IBase
 
 		if ( !pCurrentKey )
 		{
-			pCurrentKey = new KeyValues( s );
+			pCurrentKey = CreateChild( s );
 			Assert( pCurrentKey );
 
 			pCurrentKey->UsesEscapeSequences( m_bHasEscapeSequences != 0 ); // same format has parent use
@@ -2344,7 +2465,7 @@ bool KeyValues::LoadFromBuffer( char const *resourceName, CUtlBuffer &buf, IBase
 		}
 		else
 		{
-			g_KeyValuesErrorStack.ReportError("LoadFromBuffer: missing {" );
+			g_KeyValuesErrorStack.ReportError( this, "LoadFromBuffer: missing {" );
 		}
 
 		if ( !bAccepted )
@@ -2429,7 +2550,7 @@ void KeyValues::RecursiveLoadFromBuffer( char const *resourceName, CUtlBuffer &b
 	bool wasConditional;
 	if ( errorReport.GetStackLevel() > 100 )
 	{
-		g_KeyValuesErrorStack.ReportError( "RecursiveLoadFromBuffer:  recursion overflow" );
+		g_KeyValuesErrorStack.ReportError( this, "RecursiveLoadFromBuffer:  recursion overflow" );
 		return;
 	}
 
@@ -2451,13 +2572,13 @@ void KeyValues::RecursiveLoadFromBuffer( char const *resourceName, CUtlBuffer &b
 
 		if ( !name )	// EOF stop reading
 		{
-			g_KeyValuesErrorStack.ReportError("RecursiveLoadFromBuffer:  got EOF instead of keyname" );
+			g_KeyValuesErrorStack.ReportError( this, "RecursiveLoadFromBuffer:  got EOF instead of keyname" );
 			break;
 		}
 
 		if ( !*name ) // empty token, maybe "" or EOF
 		{
-			g_KeyValuesErrorStack.ReportError("RecursiveLoadFromBuffer:  got empty keyname" );
+			g_KeyValuesErrorStack.ReportError( this, "RecursiveLoadFromBuffer:  got empty keyname" );
 			break;
 		}
 
@@ -2483,13 +2604,13 @@ void KeyValues::RecursiveLoadFromBuffer( char const *resourceName, CUtlBuffer &b
 
 		if ( !value )
 		{
-			g_KeyValuesErrorStack.ReportError("RecursiveLoadFromBuffer:  got NULL key" );
+			g_KeyValuesErrorStack.ReportError( this, "RecursiveLoadFromBuffer:  got NULL key" );
 			break;
 		}
 		
 		if ( *value == '}' && !wasQuoted )
 		{
-			g_KeyValuesErrorStack.ReportError("RecursiveLoadFromBuffer:  got } in key" );
+			g_KeyValuesErrorStack.ReportError( this, "RecursiveLoadFromBuffer:  got } in key" );
 			break;
 		}
 
@@ -2504,7 +2625,7 @@ void KeyValues::RecursiveLoadFromBuffer( char const *resourceName, CUtlBuffer &b
 		{
 			if ( wasConditional )
 			{
-				g_KeyValuesErrorStack.ReportError("RecursiveLoadFromBuffer:  got conditional between key and value" );
+				g_KeyValuesErrorStack.ReportError( this, "RecursiveLoadFromBuffer:  got conditional between key and value" );
 				break;
 			}
 			
@@ -2757,7 +2878,7 @@ bool KeyValues::ReadAsBinary( CUtlBuffer &buffer, int nStackDepth )
 		{
 		case TYPE_NONE:
 			{
-				dat->m_pSub = new KeyValues("");
+				dat->m_pSub = dat->CreateChild("");
 				if ( !dat->m_pSub->ReadAsBinary( buffer, nStackDepth + 1 ) )
 					return false;
 				break;
@@ -2777,7 +2898,8 @@ bool KeyValues::ReadAsBinary( CUtlBuffer &buffer, int nStackDepth )
 		case TYPE_WSTRING:
 			{
 				Assert( !"TYPE_WSTRING" ); // !! MERGE WARNING: Other branches were found to have security issues here, use caution if taking this from another branch (CS:GO known fixed)
-				break;
+				dat->m_iDataType = TYPE_NONE;
+				return false;
 			}
 
 		case TYPE_INT:
@@ -2831,7 +2953,7 @@ bool KeyValues::ReadAsBinary( CUtlBuffer &buffer, int nStackDepth )
 			break;
 
 		// new peer follows
-		dat->m_pPeer = new KeyValues("");
+		dat->m_pPeer = dat->CreateChild("");
 		dat = dat->m_pPeer;
 	}
 

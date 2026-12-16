@@ -13,8 +13,9 @@ $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories		"$BASE,..\common,..\vmpi,..\vmpi\mysql\mysqlpp\include,..\vmpi\mysql\include"
-		$PreprocessorDefinitions			"$BASE;MPI" [$WIN32]
+		$AdditionalIncludeDirectories		"$BASE,..\common,..\vmpi,..\vmpi\mysql\mysqlpp\include,..\vmpi\mysql\include" [!$SOURCESDK]
+		$AdditionalIncludeDirectories		"$BASE,..\common" [$SOURCESDK]
+		$PreprocessorDefinitions			"$BASE;MPI" [$WIN32 && !$SOURCESDK]
 		$PreprocessorDefinitions			"$BASE;PROTECTED_THINGS_DISABLE;VRAD"
 	}
 
@@ -39,11 +40,11 @@ $Project "VRAD"
 		$File	"$SRCDIR\public\loadcmdline.cpp"
 		$File	"$SRCDIR\public\lumpfiles.cpp"
 		$File	"macro_texture.cpp"
-		$File	"..\common\mpi_stats.cpp" [$WIN32]
-		$File	"mpivrad.cpp" [$WIN32]
+		$File	"..\common\mpi_stats.cpp" [$WIN32 && !$SOURCESDK]
+		$File	"mpivrad.cpp" [$WIN32 && !$SOURCESDK]
 		$File	"$SRCDIR\public\filesystem_init.cpp" [!$WIN32]
 		$File	"..\common\filesystem_tools.cpp" [!$WIN32]
-		$File	"..\common\MySqlDatabase.cpp"
+		$File	"..\common\MySqlDatabase.cpp" [!$SOURCESDK]
 		$File	"..\common\pacifier.cpp"
 		$File	"..\common\physdll.cpp"
 		$File	"radial.cpp"
@@ -51,8 +52,8 @@ $Project "VRAD"
 		$File	"trace.cpp"
 		$File	"..\common\utilmatlib.cpp"
 		$File	"vismat.cpp"
-		$File	"..\common\vmpi_tools_shared.cpp" [$WIN32]
-		$File	"..\common\vmpi_tools_shared.h" [$WIN32]
+		$File	"..\common\vmpi_tools_shared.cpp" [$WIN32 && !$SOURCESDK]
+		$File	"..\common\vmpi_tools_shared.h" [$WIN32 && !$SOURCESDK]
 		$File	"vrad.cpp"
 		$File	"VRAD_DispColl.cpp"
 		$File	"VradDetailProps.cpp"
@@ -95,7 +96,7 @@ $Project "VRAD"
 		$File	"lightmap.h"
 		$File	"macro_texture.h"
 		$File	"$SRCDIR\public\map_utils.h"
-		$File	"mpivrad.h" [$WIN32]
+		$File	"mpivrad.h" [$WIN32 && !$SOURCESDK]
 		$File	"radial.h"
 		$File	"$SRCDIR\public\bitmap\tgawriter.h"
 		$File	"vismat.h"
@@ -109,29 +110,28 @@ $Project "VRAD"
 			$File	"..\common\bsplib.h"
 			$File	"..\common\cmdlib.h"
 			$File	"..\common\consolewnd.h"
-			$File	"..\vmpi\ichannel.h" [$WIN32]
-			$File	"..\vmpi\imysqlwrapper.h" [$WIN32]
-			$File	"..\vmpi\iphelpers.h" [$WIN32]
+			$File	"..\vmpi\ichannel.h" [$WIN32 && !$SOURCESDK]
+			$File	"..\vmpi\imysqlwrapper.h" [$WIN32 && !$SOURCESDK]
+			$File	"..\vmpi\iphelpers.h" [$WIN32 && !$SOURCESDK]
 			$File	"..\common\ISQLDBReplyTarget.h"
 			$File	"..\common\map_shared.h"
-			$File	"..\vmpi\messbuf.h" [$WIN32]
-			$File	"..\common\mpi_stats.h" [$WIN32]
-			$File	"..\common\MySqlDatabase.h"
+			$File	"..\vmpi\messbuf.h" [$WIN32 && !$SOURCESDK]
+			$File	"..\common\mpi_stats.h" [$WIN32 && !$SOURCESDK]
+			$File	"..\common\MySqlDatabase.h" [!$SOURCESDK]
 			$File	"..\common\pacifier.h"
 			$File	"..\common\polylib.h"
 			$File	"..\common\scriplib.h"
-			$File	"..\vmpi\threadhelpers.h" [$WIN32]
+			$File	"..\vmpi\threadhelpers.h" [$WIN32 && !$SOURCESDK]
 			$File	"..\common\threads.h"
 			$File	"..\common\utilmatlib.h"
-			$File	"..\vmpi\vmpi_defs.h" [$WIN32]
-			$File	"..\vmpi\vmpi_dispatch.h" [$WIN32]
-			$File	"..\vmpi\vmpi_distribute_work.h" [$WIN32]
-			$File	"..\vmpi\vmpi_filesystem.h" [$WIN32]
+			$File	"..\vmpi\vmpi_defs.h" [$WIN32 && !$SOURCESDK]
+			$File	"..\vmpi\vmpi_dispatch.h" [$WIN32 && !$SOURCESDK]
+			$File	"..\vmpi\vmpi_distribute_work.h" [$WIN32 && !$SOURCESDK]
+			$File	"..\vmpi\vmpi_filesystem.h" [$WIN32 && !$SOURCESDK]
 		}
 
 		$Folder	"Public Header Files"
 		{
-			$File	"$SRCDIR\public\mathlib\amd3dx.h"
 			$File	"$SRCDIR\public\mathlib\ANORMS.H"
 			$File	"$SRCDIR\public\basehandle.h"
 			$File	"$SRCDIR\public\tier0\basetypes.h"
@@ -203,7 +203,7 @@ $Project "VRAD"
 			$File	"$SRCDIR\public\mathlib\vector2d.h"
 			$File	"$SRCDIR\public\mathlib\vector4d.h"
 			$File	"$SRCDIR\public\mathlib\vmatrix.h"
-			$File	"..\vmpi\vmpi.h" [$WIN32]
+			$File	"..\vmpi\vmpi.h" [$WIN32 && !$SOURCESDK]
 			$File	"$SRCDIR\public\vphysics_interface.h"
 			$File	"$SRCDIR\public\mathlib\vplane.h"
 			$File	"$SRCDIR\public\tier0\vprof.h"
@@ -220,7 +220,7 @@ $Project "VRAD"
 		$Lib mathlib
 		$Lib raytrace
 		$Lib tier2
-		$Lib vmpi [$WIN32]
+		$Lib vmpi [$WIN32 && !$SOURCESDK]
 		$Lib vtf
 		$Lib "$LIBCOMMON/lzma"
 		$File "$SRCDIR\thirdparty\libcurl\lib\win32\libcurl.lib" [$WIN32]

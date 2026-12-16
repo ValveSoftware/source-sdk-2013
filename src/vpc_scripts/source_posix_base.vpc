@@ -18,7 +18,7 @@ $Configuration "Debug"
 	{
 		$PreprocessorDefinitions			"$BASE;DEBUG;_DEBUG"
 		$OptimizerLevel					"-gdwarf-2 -g2 $(OptimizerLevel_CompilerSpecific)" [$OSXALL]
-		$OptimizerLevel					"-gdwarf-4 -g2 $(OptimizerLevel_CompilerSpecific)" [$LINUX]
+		$OptimizerLevel					"-gdwarf-4 -g2 $(OptimizerLevel_CompilerSpecific)" [$LINUX && !$NINJA]
 	}
 }
 
@@ -28,7 +28,7 @@ $Configuration "Release"
 	{
 		$PreprocessorDefinitions		"$BASE;NDEBUG"
 		$OptimizerLevel					"-gdwarf-2 -g2 $(OptimizerLevel_CompilerSpecific)" [$OSXALL]
-		$OptimizerLevel					"-gdwarf-4 -g2 $(OptimizerLevel_CompilerSpecific)" [$LINUX]
+		$OptimizerLevel					"-gdwarf-4 -g2 $(OptimizerLevel_CompilerSpecific)" [$LINUX && !$NINJA]
 		$PreprocessorDefinitions		"$BASE;RELEASEASSERTS" [$RELEASEASSERTS]
 	}
 }
@@ -52,6 +52,7 @@ $Configuration
 		$PreprocessorDefinitions		"$BASE;PLATFORM_64BITS" [$LINUX64]
 		$SymbolVisibility				"hidden" 					[$POSIX]
 		$PreprocessorDefinitions		"$BASE;POSIX;_POSIX"		[$POSIX]
+		$PreprocessorDefinitions		"$BASE;DONT_WRAP_FILEIO"	[$DISABLE_PATHWRAP]
 
 		$PreprocessorDefinitions		"$BASE;PLATFORM_64BITS"		[$OSX64]
 		$GCC_ExtraCompilerFlags			"$BASE -arch x86_64"		[$OSX64]

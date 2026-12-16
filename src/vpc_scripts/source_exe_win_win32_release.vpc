@@ -95,7 +95,7 @@ $Configuration "Release"
 		$BufferSecurityCheck					"Yes"	[!$RETAIL]
 		$EnableFunctionLevelLinking				"Yes (/Gy)"
 		$EnableEnhancedInstructionSet
-		$FloatingPointModel						"Fast (/fp:fast)"
+		$FloatingPointModel						"Precise (/fp:precise)"
 		$EnableFloatingPointExceptions
 
 		// Language
@@ -263,7 +263,7 @@ $Configuration "Release"
 		$UseFAT32WorkAround
 
 		// Input And Output
-		$AdditionalManifestFiles			"$SRCDIR\public\windows_default.manifest" [!$SOURCESDK]
+		$AdditionalManifestFiles			"$SRCDIR\public\windows_default.manifest"
 		$InputResourceManifests
 		$EmbedManifest
 		$OutputManifestFile

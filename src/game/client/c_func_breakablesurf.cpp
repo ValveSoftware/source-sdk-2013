@@ -202,7 +202,8 @@ END_DATADESC()
 bool C_BreakableSurface::InLegalRange(int nWidth, int nHeight)
 { 
 	return (nWidth < m_nNumWide && nHeight < m_nNumHigh && 
-		nWidth >=0 && nHeight >= 0 );
+		nWidth >=0 && nHeight >= 0 &&
+		nWidth < MAX_NUM_PANELS && nHeight < MAX_NUM_PANELS );
 }
 
 bool C_BreakableSurface::IsPanelSolid(int nWidth, int nHeight)
@@ -266,10 +267,15 @@ void C_BreakableSurface::OnRestore()
 }
 
 
+static void RecvProxy_NumPanels( const CRecvProxyData *pData, void *pStruct, void *pOut )
+{
+	*(int *)pOut = clamp( pData->m_Value.m_Int, 0, MAX_NUM_PANELS );
+}
+
 //Receive datatable
 IMPLEMENT_CLIENTCLASS_DT( C_BreakableSurface, DT_BreakableSurface, CBreakableSurface )
-	RecvPropInt( RECVINFO( m_nNumWide ) ),
-	RecvPropInt( RECVINFO( m_nNumHigh ) ),
+	RecvPropInt( RECVINFO( m_nNumWide ), 0, RecvProxy_NumPanels ),
+	RecvPropInt( RECVINFO( m_nNumHigh ), 0, RecvProxy_NumPanels ),
 	RecvPropFloat( RECVINFO( m_flPanelWidth) ),
 	RecvPropFloat( RECVINFO( m_flPanelHeight) ),
 	RecvPropVector( RECVINFO( m_vNormal ) ),

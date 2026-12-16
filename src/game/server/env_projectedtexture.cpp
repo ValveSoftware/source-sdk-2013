@@ -221,7 +221,7 @@ void CEnvProjectedTexture::InputSetAmbient( inputdata_t &inputdata )
 
 void CEnvProjectedTexture::InputSetSpotlightTexture( inputdata_t &inputdata )
 {
-	Q_strcpy( m_SpotlightTextureName.GetForModify(), inputdata.value.String() );
+	V_strncpy( m_SpotlightTextureName.GetForModify(), inputdata.value.String(), sizeof( m_SpotlightTextureName ) );
 }
 
 void CEnvProjectedTexture::Activate( void )

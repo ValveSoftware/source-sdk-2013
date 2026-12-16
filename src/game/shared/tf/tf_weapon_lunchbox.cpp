@@ -256,32 +256,32 @@ void CTFLunchBox::SecondaryAttack( void )
 		Vector vecVelocity = vecForward * 500.0;
 		
 		int iFestivized = 0;
-		CALL_ATTRIB_HOOK_INT(iFestivized, is_festivized);
+		CALL_ATTRIB_HOOK_INT( iFestivized, is_festivized );
 
-		switch (nLunchBoxType)
+		switch ( nLunchBoxType )
 		{
 		case LUNCHBOX_ADDS_MINICRITS:
-			pMedKit->SetModel((iFestivized) ? LUNCHBOX_STEAK_DROP_MODEL_FESTIVIZED : LUNCHBOX_STEAK_DROP_MODEL);
+			pMedKit->SetModel( iFestivized ? LUNCHBOX_STEAK_DROP_MODEL_FESTIVIZED : LUNCHBOX_STEAK_DROP_MODEL );
 			break;
 		case LUNCHBOX_STANDARD_ROBO:
-			pMedKit->SetModel((iFestivized) ? LUNCHBOX_ROBOT_DROP_MODEL_FESTIVIZED : LUNCHBOX_ROBOT_DROP_MODEL);
+			pMedKit->SetModel( iFestivized ? LUNCHBOX_ROBOT_DROP_MODEL_FESTIVIZED : LUNCHBOX_ROBOT_DROP_MODEL );
 			break;
 		case LUNCHBOX_STANDARD_FESTIVE:
-			pMedKit->SetModel(LUNCHBOX_FESTIVE_DROP_MODEL);
+			pMedKit->SetModel( LUNCHBOX_FESTIVE_DROP_MODEL );
 			break;
 		case LUNCHBOX_CHOCOLATE_BAR:
-			pMedKit->SetModel((iFestivized) ? LUNCHBOX_CHOCOLATE_BAR_DROP_MODEL_FESTIVIZED : LUNCHBOX_CHOCOLATE_BAR_DROP_MODEL);
+			pMedKit->SetModel( iFestivized ? LUNCHBOX_CHOCOLATE_BAR_DROP_MODEL_FESTIVIZED : LUNCHBOX_CHOCOLATE_BAR_DROP_MODEL );
 			break;
 		case LUNCHBOX_BANANA:
-			pMedKit->SetModel((iFestivized) ? LUNCHBOX_BANANA_DROP_MODEL_FESTIVIZED : LUNCHBOX_BANANA_DROP_MODEL);
+			pMedKit->SetModel( iFestivized ? LUNCHBOX_BANANA_DROP_MODEL_FESTIVIZED : LUNCHBOX_BANANA_DROP_MODEL );
 			break;
 		case LUNCHBOX_FISHCAKE:
-			pMedKit->SetModel((iFestivized) ? LUNCHBOX_FISHCAKE_DROP_MODEL_FESTIVIZED : LUNCHBOX_FISHCAKE_DROP_MODEL);
+			pMedKit->SetModel( iFestivized ? LUNCHBOX_FISHCAKE_DROP_MODEL_FESTIVIZED : LUNCHBOX_FISHCAKE_DROP_MODEL );
 			break;
 		default:
-			pMedKit->SetModel((iFestivized) ? LUNCHBOX_DROP_MODEL_FESTIVIZED : LUNCHBOX_DROP_MODEL);
+			pMedKit->SetModel( iFestivized ? LUNCHBOX_DROP_MODEL_FESTIVIZED : LUNCHBOX_DROP_MODEL );
 		}
-		pMedKit->m_nSkin = (pPlayer->GetTeamNumber() == TF_TEAM_RED) ? 0 : 1;
+		pMedKit->m_nSkin = ( pPlayer->GetTeamNumber() == TF_TEAM_RED ) ? 0 : 1;
 
 		// clear out the overrides so the thrown sandvich/steak look correct in either vision mode
 		pMedKit->ClearModelIndexOverrides();

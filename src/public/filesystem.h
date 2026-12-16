@@ -269,6 +269,7 @@ enum FilesystemOpenExFlags_t
 	FSOPEN_FORCE_TRACK_CRC	= (1 << 1),		// This makes it calculate a CRC for the file (if the file came from disk) regardless 
 											// of the IFileList passed to RegisterFileWhitelist.
 	FSOPEN_NEVERINPACK	    = (1 << 2),		// 360 only, hint to FS that file is not allowed to be in pack file
+	FSOPEN_NOT_IN_BSP		= (1 << 3),
 };
 
 #define FILESYSTEM_INVALID_HANDLE	( FileHandle_t )0

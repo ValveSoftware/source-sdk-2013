@@ -59,9 +59,9 @@ public:
 #endif // GAME_DLL
 
 	void SetOwner( CTFPlayer *pPlayer );
-	void SetReviver( CTFPlayer *pPlayer ) { m_pReviver = pPlayer; }
+	void SetReviver( CTFPlayer *pPlayer ) { m_hReviver = pPlayer; }
 	CTFPlayer *GetOwner( void ) const { return m_hOwner; }
-	CTFPlayer *GetReviver( void ) const { return m_pReviver; }
+	CTFPlayer *GetReviver( void ) const { return m_hReviver; }
 #ifdef GAME_DLL
 	void AddMarkerHealth( float flAmount );
 	bool IsReviveInProgress( void );
@@ -74,7 +74,7 @@ public:
 
 private:
 	CNetworkHandle( CTFPlayer, m_hOwner );
-	CTFPlayer *m_pReviver;
+	CHandle< CTFPlayer > m_hReviver;
 	CNetworkVar( uint16, m_nRevives );
 #ifdef GAME_DLL
 	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_iHealth );

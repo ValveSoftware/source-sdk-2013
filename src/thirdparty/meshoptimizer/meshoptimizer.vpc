@@ -1,0 +1,43 @@
+//-----------------------------------------------------------------------------
+//	MESHOPTIMIZER.VPC
+//
+//	Project Script
+//-----------------------------------------------------------------------------
+
+$Macro SRCDIR		"..\.."
+
+$Include "$SRCDIR\vpc_scripts\source_lib_base.vpc"
+
+$Project "meshoptimizer"
+{
+	$Folder "Source Files"
+	{
+		$File	"src/allocator.cpp"
+		$File	"src/clusterizer.cpp"
+		$File	"src/indexanalyzer.cpp"
+		$File	"src/indexcodec.cpp"
+		$File	"src/indexgenerator.cpp"
+		$File	"src/meshletcodec.cpp"
+		$File	"src/meshletutils.cpp"
+		$File	"src/meshoptimizer.h"
+		$File	"src/opacitymap.cpp"
+		$File	"src/overdrawoptimizer.cpp"
+		$File	"src/partition.cpp"
+		$File	"src/quantization.cpp"
+		$File	"src/rasterizer.cpp"
+		$File	"src/remesher.cpp"
+		$File	"src/simplifier.cpp"
+		$File	"src/spatialorder.cpp"
+		$File	"src/stripifier.cpp"
+		$File	"src/tangentspace.cpp"
+		$File	"src/vcacheoptimizer.cpp"
+		$File	"src/vertexcodec.cpp"
+		$File	"src/vertexfilter.cpp"
+		$File	"src/vfetchoptimizer.cpp"
+	}
+
+	$Folder "Header Files"
+	{
+		$File	"src\meshoptimizer.h"
+	}
+}

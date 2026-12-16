@@ -48,10 +48,6 @@ CSteamWorksGameStatsUploader& GetSteamWorksSGameStatsUploader()
 // Purpose: Constructor. Sets up the steam callbacks accordingly depending on client/server dll 
 //-----------------------------------------------------------------------------
 CSteamWorksGameStatsUploader::CSteamWorksGameStatsUploader() : CAutoGameSystemPerFrame( "CSteamWorksGameStatsUploader" )
-#if !defined(NO_STEAM) && defined(GAME_DLL) 
-, m_CallbackSteamSessionInfoIssued(this, &CSteamWorksGameStatsUploader::Steam_OnSteamSessionInfoIssued)
-, m_CallbackSteamSessionInfoClosed(this, &CSteamWorksGameStatsUploader::Steam_OnSteamSessionInfoClosed)
-#endif
 {
 }
 
@@ -131,21 +127,6 @@ void CSteamWorksGameStatsUploader::ClearSessionID()
 }
 
 #ifndef	NO_STEAM
-
-//-----------------------------------------------------------------------------
-// Purpose: The steam callback used to get our session IDs.
-//-----------------------------------------------------------------------------
-void CSteamWorksGameStatsUploader::Steam_OnSteamSessionInfoIssued( GameStatsSessionIssued_t *pGameStatsSessionInfo )
-{
-
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: The steam callback to notify us that we've submitted stats.
-//-----------------------------------------------------------------------------
-void CSteamWorksGameStatsUploader::Steam_OnSteamSessionInfoClosed( GameStatsSessionClosed_t *pGameStatsSessionInfo )
-{
-}
 
 //-----------------------------------------------------------------------------
 // Purpose: Per frame think. Used to periodically check if we have queued operations.

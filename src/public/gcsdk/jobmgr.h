@@ -323,7 +323,7 @@ inline void Job_SetJobType( CJob &job, const JobType_t *pJobType )
 //-----------------------------------------------------------------------------
 #define GC_REG_JOB( parentclass, jobclass, jobname, msg, servertype ) \
 	GCSDK::CJob *CreateJob_##jobclass( parentclass *pParent, void * pvStartParam ); \
-	static const GCSDK::JobType_t g_JobType_##jobclass = { jobname, (GCSDK::MsgType_t)msg, servertype, (GCSDK::JobCreationFunc_t)CreateJob_##jobclass }; \
+	static const GCSDK::JobType_t g_JobType_##jobclass = { jobname, (GCSDK::MsgType_t)msg, servertype, (GCSDK::JobCreationFunc_t)CreateJob_##jobclass, jobclass::k_eMsgFormat }; \
 	GCSDK::CJob *CreateJob_##jobclass( parentclass *pParent, void * pvStartParam ) \
 	{ \
 		GCSDK::CJob *job = GCSDK::CJob::AllocateJob<jobclass>( pParent ); \
@@ -352,7 +352,7 @@ inline void Job_SetJobType( CJob &job, const JobType_t *pJobType )
 //-----------------------------------------------------------------------------
 #define REG_WEBAPI_JOB( parentclass, jobclass, jobname, servertype ) \
 	CJob *CreateJob_##jobclass( parentclass *pParent, void * pvStartParam ); \
-	static const JobType_t g_JobType_##jobclass = { jobname, k_EGCMsgInvalid, servertype, (JobCreationFunc_t)CreateJob_##jobclass }; \
+	static const JobType_t g_JobType_##jobclass = { jobname, k_EGCMsgInvalid, servertype, (JobCreationFunc_t)CreateJob_##jobclass, jobclass::k_eMsgFormat }; \
 	CJob *CreateJob_##jobclass( parentclass *pParent, void * pvStartParam ) \
 { \
 	CJob *job = CJob::AllocateJob<jobclass>( pParent ); \

@@ -1066,6 +1066,8 @@ public:
 	float GetPercentInvisible( void ) { return m_flPercentInvisible; }
 	bool IsCloaked( void ) { return m_bCloaked; }
 
+	virtual ShadowType_t ShadowCastType( void ) OVERRIDE;
+
 	int GetRagdollTeam( void ) { return m_iTeam; }
 
 	float GetHeadScale() const { return m_flHeadScale; }

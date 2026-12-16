@@ -2321,8 +2321,7 @@ void CQuickplayPanelBase::ApplySchemeSettings( vgui::IScheme *pScheme )
 	{
 		m_iCurrentItem = tf_quickplay_lastviewedmode.GetInt();
 		static bool bForcedOnce = false;
-		//tagES need to remove this when Operation Gun Mettle is finished
-		if ( /* bHalloween && */ !bForcedOnce )
+		if ( !bForcedOnce )
 		{
 			m_iCurrentItem = 0;
 			bForcedOnce = true;

@@ -7007,9 +7007,9 @@ void CTFPlayerShared::OnAddStealthed( void )
 	// set our offhand weapon to be the invis weapon, but only for the spy's stealth
 	if ( InCond( TF_COND_STEALTHED ) )
 	{
-		for (int i = 0; i < m_pOuter->WeaponCount(); i++) 
+		for ( int i = 0; i < m_pOuter->WeaponCount(); i++ )
 		{
-			CTFWeaponInvis *pWpn = (CTFWeaponInvis *) m_pOuter->GetWeapon(i);
+			CTFWeaponInvis *pWpn = (CTFWeaponInvis *)m_pOuter->GetWeapon( i );
 			if ( !pWpn )
 				continue;
 
@@ -7054,7 +7054,7 @@ void CTFPlayerShared::OnRemoveStealthed( void )
 
 	if ( bFirstPrediction )
 	{
-		CTFWeaponInvis* pWpn = (CTFWeaponInvis*)m_pOuter->Weapon_OwnsThisID( TF_WEAPON_INVIS );
+		CTFWeaponInvis *pWpn = (CTFWeaponInvis *)m_pOuter->Weapon_OwnsThisID( TF_WEAPON_INVIS );
 
 		int iReducedCloak = 0;
 		CALL_ATTRIB_HOOK_INT_ON_OTHER( m_pOuter, iReducedCloak, set_quiet_unstealth );
@@ -7074,7 +7074,7 @@ void CTFPlayerShared::OnRemoveStealthed( void )
 
 		if ( m_pOuter->IsLocalPlayer() && !InCond( TF_COND_STEALTHED_USER_BUFF_FADING ) )
 		{
-			IMaterial* pMaterial = view->GetScreenOverlayMaterial();
+			IMaterial *pMaterial = view->GetScreenOverlayMaterial();
 			if ( pMaterial && FStrEq( pMaterial->GetName(), TF_SCREEN_OVERLAY_MATERIAL_STEALTH ) )
 			{
 				view->SetScreenOverlayMaterial( NULL );

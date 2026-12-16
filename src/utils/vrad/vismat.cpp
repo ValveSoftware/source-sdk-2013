@@ -7,7 +7,6 @@
 //=============================================================================//
 
 #include "vrad.h"
-#include "vmpi.h"
 #ifdef MPI
 #include "messbuf.h"
 static MessageBuffer mb;

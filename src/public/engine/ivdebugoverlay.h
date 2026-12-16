@@ -19,7 +19,9 @@
 #pragma once
 #endif
 
-class Vector;
+#include "mathlib/vector.h"
+#include "mathlib/mathlib.h"
+#include "materialsystem/imaterialsystem.h"
 
 #define VDEBUG_OVERLAY_INTERFACE_VERSION	"VDebugOverlay003"
 
@@ -28,6 +30,25 @@ class Vector;
 #define NDEBUG_PERSIST_TILL_NEXT_SERVER (0.0f)
 
 class OverlayText_t;
+
+class IMesh;
+class IRefCounted;
+
+struct DebugOverlayMeshDesc_t
+{
+	IMesh *pMesh;
+	matrix3x4_t matTransform;
+	float flDuration;
+	bool bIgnoreZ;
+	bool bWireframe;
+	bool bClearRT;
+	bool bClearDepth;
+	color32 colClearColor;
+	color32 colModulateColor;
+	MaterialCullMode_t eCullMode;
+	bool bPip;
+	IRefCounted *pOwner;
+};
 
 abstract_class IVDebugOverlay
 {
@@ -56,6 +77,8 @@ public:
 	virtual void AddBoxOverlay2( const Vector& origin, const Vector& mins, const Vector& max, QAngle const& orientation, const Color& faceColor, const Color& edgeColor, float duration ) = 0;
 
 	virtual void AddScreenTextOverlay2(float flXPos, float flYPos, int iLine, float flDuration, int r, int g, int b, int a, const char *text) = 0;
+
+	virtual void DrawMesh( const DebugOverlayMeshDesc_t &meshDesc ) = 0;
 
 	// misyl: compat.
 	// must be a 2 otherwise msvc will dump overloads in the middle of the vtable

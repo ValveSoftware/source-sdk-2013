@@ -185,11 +185,14 @@ void CTFWeaponPDA::OnDataChanged( DataUpdateType_t type )
 
 void CTFWeaponPDA::UpdateOnRemove()
 {
-	CHudBaseBuildMenu *pBuildMenu = GetBuildMenu();
-	Assert( pBuildMenu );
-	if ( pBuildMenu )
+	if ( GetOwner() == C_TFPlayer::GetLocalTFPlayer() )
 	{
-		pBuildMenu->SetBuilderEquipped( false );
+		CHudBaseBuildMenu *pBuildMenu = GetBuildMenu();
+		Assert( pBuildMenu );
+		if ( pBuildMenu )
+		{
+			pBuildMenu->SetBuilderEquipped( false );
+		}
 	}
 	return BaseClass::UpdateOnRemove();
 }

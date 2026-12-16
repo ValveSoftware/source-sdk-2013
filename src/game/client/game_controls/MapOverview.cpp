@@ -432,6 +432,9 @@ bool CMapOverview::CanPlayerNameBeSeen(MapPlayer_t *player)
 
 void CMapOverview::SetPlayerPositions(int index, const Vector &position, const QAngle &angle)
 {
+	if ( index < 0 || index >= MAX_PLAYERS )
+		return;
+
 	MapPlayer_t *p = &m_Players[index];
 
 	p->angle = angle;

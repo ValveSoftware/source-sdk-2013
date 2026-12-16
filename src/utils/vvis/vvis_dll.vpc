@@ -13,8 +13,9 @@ $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories		"$BASE,..\common,..\vmpi,..\vmpi\mysql\include"
-		$PreprocessorDefinitions			"$BASE;MPI" [$WIN32]
+		$AdditionalIncludeDirectories		"$BASE,..\common,..\vmpi,..\vmpi\mysql\include" [!$SOURCESDK]
+		$AdditionalIncludeDirectories		"$BASE,..\common" [$SOURCESDK]
+		$PreprocessorDefinitions			"$BASE;MPI" [$WIN32 && !$SOURCESDK]
 		$PreprocessorDefinitions			"$BASE;PROTECTED_THINGS_DISABLE"
 	}
 
@@ -37,11 +38,11 @@ $Project "VVIS"
 		$File	"flow.cpp"
 		$File	"$SRCDIR\public\loadcmdline.cpp"
 		$File	"$SRCDIR\public\lumpfiles.cpp"
-		$File	"..\common\mpi_stats.cpp" [$WIN32]
-		$File	"mpivis.cpp" [$WIN32]
+		$File	"..\common\mpi_stats.cpp" [$WIN32 && !$SOURCESDK]
+		$File	"mpivis.cpp" [$WIN32 && !$SOURCESDK]
 		$File	"$SRCDIR\public\filesystem_init.cpp" [!$WIN32]
 		$File	"..\common\filesystem_tools.cpp" [!$WIN32]
-		$File	"..\common\MySqlDatabase.cpp"
+		$File	"..\common\MySqlDatabase.cpp" [!$SOURCESDK]
 		$File	"..\common\pacifier.cpp"
 		$File	"$SRCDIR\public\scratchpad3d.cpp"
 		$File	"..\common\scratchpad_helpers.cpp"
@@ -49,7 +50,7 @@ $Project "VVIS"
 		$File	"..\common\threads.cpp"
 		$File	"..\common\tools_minidump.cpp"
 		$File	"..\common\tools_minidump.h"
-		$File	"..\common\vmpi_tools_shared.cpp" [$WIN32]
+		$File	"..\common\vmpi_tools_shared.cpp" [$WIN32 && !$SOURCESDK]
 		$File	"vvis.cpp"
 		$File	"WaterDist.cpp"
 		$File	"$SRCDIR\public\zip_utils.cpp"
@@ -57,7 +58,6 @@ $Project "VVIS"
 
 	$Folder	"Header Files"
 	{
-		$File	"$SRCDIR\public\mathlib\amd3dx.h"
 		$File	"$SRCDIR\public\tier0\basetypes.h"
 		$File	"$SRCDIR\public\BSPFILE.H"
 		$File	"$SRCDIR\public\bspflags.h"
@@ -73,8 +73,8 @@ $Project "VVIS"
 		$File	"$SRCDIR\public\GameBSPFile.h"
 		$File	"..\common\ISQLDBReplyTarget.h"
 		$File	"$SRCDIR\public\mathlib\mathlib.h"
-		$File	"mpivis.h" [$WIN32]
-		$File	"..\common\MySqlDatabase.h"
+		$File	"mpivis.h" [$WIN32 && !$SOURCESDK]
+		$File	"..\common\MySqlDatabase.h" [!$SOURCESDK]
 		$File	"..\common\pacifier.h"
 		$File	"..\common\scriplib.h"
 		$File	"$SRCDIR\public\tier1\strtools.h"
@@ -89,8 +89,8 @@ $Project "VVIS"
 		$File	"$SRCDIR\public\mathlib\vector.h"
 		$File	"$SRCDIR\public\mathlib\vector2d.h"
 		$File	"vis.h"
-		$File	"..\vmpi\vmpi_distribute_work.h" [$WIN32]
-		$File	"..\common\vmpi_tools_shared.h" [$WIN32]
+		$File	"..\vmpi\vmpi_distribute_work.h" [$WIN32 && !$SOURCESDK]
+		$File	"..\common\vmpi_tools_shared.h" [$WIN32 && !$SOURCESDK]
 		$File	"$SRCDIR\public\vstdlib\vstdlib.h"
 		$File	"$SRCDIR\public\wadtypes.h"
 	}
@@ -99,7 +99,7 @@ $Project "VVIS"
 	{
 		$Lib mathlib
 		$Lib tier2
-		$Lib vmpi [$WIN32]
+		$Lib vmpi [$WIN32 && !$SOURCESDK]
 		$Lib "$LIBCOMMON/lzma"
 		$File "$SRCDIR\thirdparty\libcurl\lib\win32\libcurl.lib" [$WIN32]
 	}

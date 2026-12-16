@@ -546,9 +546,9 @@ int DmeEstimateMemorySize( T* pElement )
 			return IsA( typeSymbol );				\
 		}											\
 													\
-		template< class T > bool IsA() const		\
+		template< class J > bool IsA() const		\
 		{											\
-			return IsA( T::GetStaticTypeSymbol() ); \
+			return IsA( J::GetStaticTypeSymbol() ); \
 		}											\
 													\
 		virtual int GetInheritanceDepth( UtlSymId_t typeSymbol ) const	\
@@ -607,12 +607,15 @@ int DmeEstimateMemorySize( T* pElement )
 																								\
 	private:																					\
 		typedef baseClassName BaseClass; 														\
-		template <class T> friend class CDmElementFactory;										\
-		template <class T> friend class CDmAbstractElementFactory;										\
+		template <class J> friend class CDmElementFactory;										\
+		template <class J> friend class CDmAbstractElementFactory;										\
 		static CUtlSymbol m_classType
 
 #define IMPLEMENT_ELEMENT( className ) \
 	CUtlSymbol className::m_classType = UTL_INVAL_SYMBOL;
 
+#define IMPLEMENT_ELEMENT_TEMPLATE( className ) \
+	template <> \
+	CUtlSymbol className::m_classType = UTL_INVAL_SYMBOL;
 
 #endif // DMELEMENT_H

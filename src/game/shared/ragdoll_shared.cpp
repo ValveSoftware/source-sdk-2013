@@ -72,10 +72,11 @@ void CRagdollLowViolenceManager::SetLowViolence( const char *pMapName )
 class CRagdollCollisionRules : public IVPhysicsKeyHandler
 {
 public:
-	CRagdollCollisionRules( IPhysicsCollisionSet *pSet )
+	CRagdollCollisionRules( IPhysicsCollisionSet *pSet, int nElementCount )
 	{
 		m_pSet = pSet;
 		m_bSelfCollisions = true;
+		m_nElementCount = clamp( nElementCount, 0, 32 );
 	}
 	virtual void ParseKeyValue( void *pData, const char *pKey, const char *pValue )
 	{
@@ -95,6 +96,14 @@ public:
 				nexttoken( szToken, pStr, ',' );
 				int index1 = atoi(szToken);
 
+				if ( !m_pSet ||
+					index0 < 0 || index0 >= m_nElementCount ||
+					index1 < 0 || index1 >= m_nElementCount )
+				{
+					Warning( "Ragdoll collisionpair %d,%d out of range (%d elements), ignoring\n", index0, index1, m_nElementCount );
+					return;
+				}
+
 				m_pSet->EnableCollisions( index0, index1 );
 			}
 			else
@@ -107,6 +116,7 @@ public:
 
 private:
 	IPhysicsCollisionSet *m_pSet;
+	int					m_nElementCount;
 	bool				m_bSelfCollisions;
 };
 
@@ -176,6 +186,12 @@ void RagdollSetupAnimatedFriction( IPhysicsEnvironment *pPhysEnv, ragdoll_t *rag
 
 static void RagdollAddSolid( IPhysicsEnvironment *pPhysEnv, ragdoll_t &ragdoll, const ragdollparams_t &params, solid_t &solid )
 {
+	if ( ragdoll.listCount < 0 || ragdoll.listCount >= RAGDOLL_MAX_ELEMENTS )
+	{
+		DevMsg( 1, "Too many solids on ragdoll %s\n", params.pStudioHdr->pszName() );
+		return;
+	}
+
 	if ( solid.index >= 0 && solid.index < params.pCollide->solidCount)
 	{
 		Assert( ragdoll.listCount == solid.index );
@@ -198,6 +214,8 @@ static void RagdollAddSolid( IPhysicsEnvironment *pPhysEnv, ragdoll_t &ragdoll, 
 
 			solid.params.pName = params.pStudioHdr->pszName();
 			ragdoll.list[ragdoll.listCount].pObject = pPhysEnv->CreatePolyObject( params.pCollide->solids[solid.index], surfaceData, vec3_origin, vec3_angle, &solid.params );
+			if ( !ragdoll.list[ragdoll.listCount].pObject )
+				return;
 			ragdoll.list[ragdoll.listCount].pObject->SetPositionMatrix( params.pCurrentBones[boneIndex], true );
 			ragdoll.list[ragdoll.listCount].parentIndex = -1;
 			ragdoll.list[ragdoll.listCount].pObject->SetGameIndex( ragdoll.listCount );
@@ -220,10 +238,21 @@ static void RagdollAddConstraint( IPhysicsEnvironment *pPhysEnv, ragdoll_t &ragd
 		constraint.childIndex = -1;
 		constraint.parentIndex = -1;
 	}
+	int nMaxIndex = MIN( ragdoll.listCount, RAGDOLL_MAX_ELEMENTS );
+	if ( constraint.childIndex >= nMaxIndex || constraint.parentIndex >= nMaxIndex )
+	{
+		DevMsg( 1, "Bogus constraint on ragdoll %s\n", params.pStudioHdr->pszName() );
+		return;
+	}
 	if ( constraint.childIndex >= 0 && constraint.parentIndex >= 0 )
 	{
 		Assert(constraint.childIndex<ragdoll.listCount);
 
+		if ( !ragdoll.list[constraint.childIndex].pObject || !ragdoll.list[constraint.parentIndex].pObject )
+		{
+			DevMsg( 1, "Bogus constraint on ragdoll %s\n", params.pStudioHdr->pszName() );
+			return;
+		}
 
 		ragdollelement_t &childElement = ragdoll.list[constraint.childIndex];
 		// save parent index
@@ -296,8 +325,15 @@ static void RagdollCreateObjects( IPhysicsEnvironment *pPhysEnv, ragdoll_t &ragd
 		else if ( !strcmpi( pBlock, "collisionrules" ) )
 		{
 			IPhysicsCollisionSet *pSet = physics->FindOrCreateCollisionSet( params.modelIndex, ragdoll.listCount );
-			CRagdollCollisionRules rules(pSet);
-			pParse->ParseCustom( (void *)&rules, &rules );
+			if ( pSet )
+			{
+				CRagdollCollisionRules rules( pSet, ragdoll.listCount );
+				pParse->ParseCustom( (void *)&rules, &rules );
+			}
+			else
+			{
+				pParse->SkipBlock();
+			}
 		}
 		else if ( !strcmpi( pBlock, "animatedfriction") ) 
 		{
@@ -334,9 +370,16 @@ void RagdollSetupCollisions( ragdoll_t &ragdoll, vcollide_t *pCollide, int model
 			if ( !strcmpi( pBlock, "collisionrules" ) )
 			{
 				IPhysicsCollisionSet *pSetRules = physics->FindOrCreateCollisionSet( modelIndex, ragdoll.listCount );
-				CRagdollCollisionRules rules( pSetRules );
-				pParse->ParseCustom( (void *)&rules, &rules );
-				bFoundRules = true;
+				if ( pSetRules )
+				{
+					CRagdollCollisionRules rules( pSetRules, ragdoll.listCount );
+					pParse->ParseCustom( (void *)&rules, &rules );
+					bFoundRules = true;
+				}
+				else
+				{
+					pParse->SkipBlock();
+				}
 			}
 			else
 			{

@@ -113,6 +113,8 @@ bool SchemaMMGroup_t::IsCategoryValid() const
 //-----------------------------------------------------------------------------
 bool CTFCraftingRecipeDefinition::ItemListMatchesInputs( CUtlVector<CEconItem*> *vecCraftingItems, KeyValues *out_pkvCraftParams, bool bIgnoreSlop, CUtlVector<uint64> *vecChosenItems ) const
 {
+	VPROF_BUDGET( "CTFCraftingRecipeDefinition::ItemListMatchesInputs()", VPROF_BUDGETGROUP_STEAM );
+
 	CUtlVector<CEconItem*> vecTmp;
 	vecTmp = *vecCraftingItems;
 

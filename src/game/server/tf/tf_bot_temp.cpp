@@ -1431,20 +1431,23 @@ void BotGenerateAndWearItem( CTFPlayer *pBot, CEconItemView *pItem )
 	// we need to force translating the name here.
 	// GiveNamedItem will not translate if we force creating the item
 	const char *pTranslatedWeaponName = TranslateWeaponEntForClass( pItem->GetStaticData()->GetItemClass(), iClass );
-	CTFWeaponBase *pNewItem = dynamic_cast<CTFWeaponBase*>( pBot->GiveNamedItem( pTranslatedWeaponName, 0, pItem, true ) );
+	CEconEntity *pNewItem = dynamic_cast<CEconEntity*>( pBot->GiveNamedItem( pTranslatedWeaponName, 0, pItem, true ) );
 	if ( pNewItem )
 	{
-		CTFWeaponBuilder *pBuilder = dynamic_cast<CTFWeaponBuilder*>( (CBaseEntity*)pNewItem );
-		if ( pBuilder )
+		if ( dynamic_cast<CTFWeaponBase*>( pNewItem ) )
 		{
-			pBuilder->SetSubType( pBot->GetPlayerClass()->GetData()->m_aBuildable[0] );
-		}
+			CTFWeaponBuilder *pBuilder = dynamic_cast<CTFWeaponBuilder*>( (CBaseEntity*)pNewItem );
+			if ( pBuilder )
+			{
+				pBuilder->SetSubType( pBot->GetPlayerClass()->GetData()->m_aBuildable[0] );
+			}
 
-		// make sure we removed our current weapon				
-		if ( pWeapon )
-		{
-			pBot->Weapon_Detach( pWeapon );
-			UTIL_Remove( pWeapon );
+			// make sure we removed our current weapon
+			if ( pWeapon )
+			{
+				pBot->Weapon_Detach( pWeapon );
+				UTIL_Remove( pWeapon );
+			}
 		}
 
 		pNewItem->MarkAttachedEntityAsValidated();
@@ -1490,6 +1493,8 @@ void BotMirrorPlayerClassAndItems( CTFPlayer *pBot, CTFPlayer *pPlayer )
 	{
 		pBot->ManageBuilderWeapons( pData );
 	}
+
+	pBot->PostInventoryApplication();
 }
 
 //------------------------------------------------------------------------------

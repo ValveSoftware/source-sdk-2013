@@ -276,6 +276,12 @@ RecvProp RecvPropDataTable(
 	ret.SetDataTableProxyFn( varProxy );
 	ret.SetDataTable( pTable );
 
+	// autumna: See comment in dt_recv_eng.cpp SetupClientSendTableHierarchy.
+	if ( ( varProxy == DataTableRecvProxy_StaticDataTable ) && ( offset == 0 ) )
+	{
+		ret.m_Flags |= SPROP_RECV_ALLOW_COLLAPSE;
+	}
+
 	return ret;
 }
 

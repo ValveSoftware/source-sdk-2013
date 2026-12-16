@@ -12,6 +12,7 @@
 #endif
 
 #include "game_item_schema.h"			// needed for GameItemDefinition_t
+#include "tier0/vprof.h"
 
 class CAttribute_String;
 class CAttribute_DynamicRecipeComponent;
@@ -384,7 +385,8 @@ inline void CAttributeIterator_GetTypedAttributeValue<CAttribute_String, const c
 template < typename TAttributeContainerType >
 bool FindAttribute( const TAttributeContainerType *pSomethingThatHasAnIterateAttributesFunction, const CEconItemAttributeDefinition *pAttrDef )
 {
-#ifdef CLIENT_DLL
+	// Very hot GC-side, VPROF overhead here is significant, so opt-in outside the client
+#if defined( CLIENT_DLL ) || defined( VPROF_FINDATTRIBUTE )
 	VPROF_BUDGET( "IEconItemInterface::FindAttribute", VPROF_BUDGETGROUP_FINDATTRIBUTE );
 #endif
 	if ( !pAttrDef )
@@ -401,7 +403,7 @@ bool FindAttribute( const TAttributeContainerType *pSomethingThatHasAnIterateAtt
 template < typename TActualTypeInMemory, typename TTreatAsThisType, typename TAttributeContainerType >
 bool FindAttribute_UnsafeBitwiseCast( const TAttributeContainerType *pSomethingThatHasAnIterateAttributesFunction, const CEconItemAttributeDefinition *pAttrDef, TTreatAsThisType *out_pValue )
 {
-#ifdef CLIENT_DLL
+#if defined( CLIENT_DLL ) || defined( VPROF_FINDATTRIBUTE )
 	VPROF_BUDGET( "IEconItemInterface::FindAttribute_UnsafeBitwiseCast", VPROF_BUDGETGROUP_FINDATTRIBUTEUNSAFE );
 #endif
 	if ( !pAttrDef )
@@ -452,6 +454,7 @@ public:
 	virtual bool IsCommodity() const;
 	virtual bool IsUsableInCrafting() const;
 	virtual bool IsMarketable() const;				// can this item be listed on the Marketplace?
+	bool IsRestorable() const;						// can users remove customizations (paint, name, etc.) from this item?
 
 	bool IsTemporaryItem() const;					// returns whether this item is a temporary instance of an item that is not by nature temporary (ie., a preview item, an item with an attribute expiration timer)
 	RTime32 GetExpirationDate() const;				// will return RTime32( 0 ) if this item will not expire, otherwise the time that it will auto-delete itself; this looks at both static and dynamic ways of expiring timers

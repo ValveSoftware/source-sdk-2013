@@ -539,15 +539,6 @@ public:
 #ifdef VPROF_VTUNE_GROUP
 #	define MAX_GROUP_STACK_DEPTH 1024
 
-	void EnableVTuneGroup( const tchar *pGroupName )
-	{
-		m_nVTuneGroupID = BudgetGroupNameToBudgetGroupID( pGroupName );
-		m_bVTuneGroupEnabled = true;
-	}
-	void DisableVTuneGroup( void )
-	{
-		m_bVTuneGroupEnabled = false;
-	}
 	
 	inline void PushGroup( int nGroupID );
 	inline void PopGroup( void );
@@ -610,14 +601,6 @@ protected:
 	void FreeNodes_R( CVProfNode *pNode );
 
 #ifdef VPROF_VTUNE_GROUP
-	bool VTuneGroupEnabled()
-	{ 
-		return m_bVTuneGroupEnabled; 
-	}
-	int VTuneGroupID() 
-	{ 
-		return m_nVTuneGroupID; 
-	}
 #endif
 
 	void SumTimes( const tchar *pszStartNode, int budgetGroupID );
@@ -627,8 +610,8 @@ protected:
 	int AddBudgetGroupName( const tchar *pBudgetGroupName, int budgetFlags );
 
 #ifdef VPROF_VTUNE_GROUP
-	bool		m_bVTuneGroupEnabled;
-	int			m_nVTuneGroupID;
+	bool		m_bUnusedGroupFlag;
+	int			m_nUnusedGroupID;
 	int			m_GroupIDStack[MAX_GROUP_STACK_DEPTH];
 	int			m_GroupIDStackDepth;
 #endif
@@ -734,12 +717,6 @@ inline void CVProfile::PushGroup( int nGroupID )
 	Assert( m_GroupIDStackDepth < MAX_GROUP_STACK_DEPTH );
 	m_GroupIDStack[m_GroupIDStackDepth] = nGroupID;
 	m_GroupIDStackDepth++;
-	if( m_GroupIDStack[m_GroupIDStackDepth-2] != nGroupID && 
-		VTuneGroupEnabled() &&
-		nGroupID == VTuneGroupID() )
-	{
-		vtune( true );
-	}
 }
 #endif // VPROF_VTUNE_GROUP
 
@@ -750,12 +727,6 @@ inline void CVProfile::PopGroup( void )
 	// There is always at least one item on the stack since we force 
 	// the first element to be VPROF_BUDGETGROUP_OTHER_UNACCOUNTED.
 	Assert( m_GroupIDStackDepth > 0 );
-	if(	m_GroupIDStack[m_GroupIDStackDepth] != m_GroupIDStack[m_GroupIDStackDepth+1] && 
-		VTuneGroupEnabled() &&
-		m_GroupIDStack[m_GroupIDStackDepth+1] == VTuneGroupID() )
-	{
-		vtune( false );
-	}
 }
 #endif // VPROF_VTUNE_GROUP
 

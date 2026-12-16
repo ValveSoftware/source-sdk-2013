@@ -94,10 +94,10 @@ public:
 	void					UpdateParticleSystems( void );
 	virtual bool			ShouldDrawParticleSystems( void );
 	void					SetParticleSystemsVisible( ParticleSystemState_t bVisible );
-	void					UpdateSingleParticleSystem( bool bVisible, const attachedparticlesystem_t *pSystem );
+	void					UpdateSingleParticleSystem( bool bVisible, const attachedparticlesystem_t *pSystem, bool bIsUnusualEffect = false );
 	virtual void			UpdateAttachmentModels( void );
 	virtual bool			AttachmentModelsShouldBeVisible( void ) { return true; }
-	void					GetEconParticleSystems( CUtlVector<const attachedparticlesystem_t *> *out_pvecParticleSystems ) const;
+	void					GetEconParticleSystems( CUtlVector<const attachedparticlesystem_t *> *out_pvecParticleSystems, const attachedparticlesystem_t **out_ppUnusualSystem = NULL ) const;
 
 	// Model swaping
 	bool					ShouldDraw( void );

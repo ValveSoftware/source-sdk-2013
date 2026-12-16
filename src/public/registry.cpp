@@ -13,6 +13,8 @@
 #include "iregistry.h"
 #include "tier0/dbg.h"
 #include "tier1/strtools.h"
+#include "tier1/KeyValues.h"
+#include "filesystem.h"
 #include <stdio.h>
 #if defined( _X360 )
 #include "xbox/xbox_win32stubs.h"
@@ -30,8 +32,8 @@ public:
 							CRegistry( void );
 	virtual					~CRegistry( void );
 
-	virtual bool			Init( const char *platformName );
-	virtual bool			DirectInit( const char *subDirectoryUnderValve );
+	virtual bool			Init( IFileSystem *pFileSystem, const char *platformName );
+	virtual bool			DirectInit( IFileSystem *pFileSystem, const char *subDirectoryUnderValve );
 	virtual void			Shutdown( void );
 	
 	virtual int				ReadInt( const char *key, int defaultValue = 0);
@@ -50,14 +52,18 @@ private:
 	bool			m_bValid;
 #ifdef WIN32
 	HKEY			m_hKey;
+#else
+	IFileSystem     *m_pFileSystem = nullptr;
+	KeyValues 		*m_pKeyValues = nullptr;
+	char 			m_szModelKey[ 1024 ] = {};
 #endif
 };
 
 // Creates it and calls Init
-IRegistry *InstanceRegistry( char const *subDirectoryUnderValve )
+IRegistry *InstanceRegistry( IFileSystem *pFileSystem, char const *subDirectoryUnderValve )
 {
 	CRegistry *instance = new CRegistry();
-	instance->DirectInit( subDirectoryUnderValve );
+	instance->DirectInit( pFileSystem, subDirectoryUnderValve );
 	return instance;
 }
 
@@ -272,7 +278,7 @@ void CRegistry::WriteString( const char *key, const char *value )
 
 
 
-bool CRegistry::DirectInit( const char *subDirectoryUnderValve )
+bool CRegistry::DirectInit( IFileSystem *pFileSystem, const char *subDirectoryUnderValve )
 {
 	LONG lResult;           // Registry function result code
 	ULONG dwDisposition;    // Type of key opening event
@@ -305,11 +311,11 @@ bool CRegistry::DirectInit( const char *subDirectoryUnderValve )
 //-----------------------------------------------------------------------------
 // Purpose: Open default launcher key based on game directory
 //-----------------------------------------------------------------------------
-bool CRegistry::Init( const char *platformName )
+bool CRegistry::Init( IFileSystem *pFileSystem, const char *platformName )
 {
 	char subDir[ 512 ];
 	wsprintf( subDir, "%s\\Settings", platformName );
-	return DirectInit( subDir );
+	return DirectInit( pFileSystem, subDir );
 }
 
 //-----------------------------------------------------------------------------
@@ -327,18 +333,14 @@ void CRegistry::Shutdown( void )
 
 #else
 
-
-
-
-
+const char *g_pszRegistryFileName = "registry.kv";
+const char *g_pszRegistryPathID = "EXECUTABLE_PATH";
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 CRegistry::CRegistry( void )
 {
-	// Assume failure
-	m_bValid	= false;
 }
 
 //-----------------------------------------------------------------------------
@@ -346,6 +348,12 @@ CRegistry::CRegistry( void )
 //-----------------------------------------------------------------------------
 CRegistry::~CRegistry( void )
 {
+	if ( m_pKeyValues )
+	{
+		m_pKeyValues->SaveToFile( m_pFileSystem, g_pszRegistryFileName, g_pszRegistryPathID );
+		m_pKeyValues->deleteThis();
+		m_pKeyValues = nullptr;
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -356,7 +364,9 @@ CRegistry::~CRegistry( void )
 //-----------------------------------------------------------------------------
 int CRegistry::ReadInt( const char *key, int defaultValue /*= 0*/ )
 {
-	return 0;
+	char szFinalKey[ 1024 ];
+	V_snprintf( szFinalKey, sizeof( szFinalKey ), "%s\\%s", m_szModelKey, key );
+	return m_pKeyValues->GetInt( szFinalKey, defaultValue );
 }
 
 //-----------------------------------------------------------------------------
@@ -366,6 +376,9 @@ int CRegistry::ReadInt( const char *key, int defaultValue /*= 0*/ )
 //-----------------------------------------------------------------------------
 void CRegistry::WriteInt( const char *key, int value )
 {
+	char szFinalKey[ 1024 ];
+	V_snprintf( szFinalKey, sizeof( szFinalKey ), "%s\\%s", m_szModelKey, key );
+	m_pKeyValues->SetInt( szFinalKey, value );
 }
 
 //-----------------------------------------------------------------------------
@@ -376,7 +389,9 @@ void CRegistry::WriteInt( const char *key, int value )
 //-----------------------------------------------------------------------------
 const char *CRegistry::ReadString( const char *key, const char *defaultValue /* = NULL */ )
 {
-	return 0;
+	char szFinalKey[ 1024 ];
+	V_snprintf( szFinalKey, sizeof( szFinalKey ), "%s\\%s", m_szModelKey, key );
+	return m_pKeyValues->GetString( szFinalKey, defaultValue );
 }
 
 //-----------------------------------------------------------------------------
@@ -386,24 +401,46 @@ const char *CRegistry::ReadString( const char *key, const char *defaultValue /* 
 //-----------------------------------------------------------------------------
 void CRegistry::WriteString( const char *key, const char *value )
 {
+	char szFinalKey[ 1024 ];
+	V_snprintf( szFinalKey, sizeof( szFinalKey ), "%s\\%s", m_szModelKey, key );
+	m_pKeyValues->SetString( szFinalKey, value );
 }
 
 
 
-bool CRegistry::DirectInit( const char *subDirectoryUnderValve )
+bool CRegistry::DirectInit( IFileSystem *pFileSystem, const char *subDirectoryUnderValve )
 {
+	Assert( !m_pFileSystem || m_pFileSystem == pFileSystem );
+	m_pFileSystem = pFileSystem;
 
+	V_sprintf_safe( m_szModelKey, "Software\\Valve\\%s", subDirectoryUnderValve );
+
+	if ( m_pKeyValues )
+	{
+		m_pKeyValues->deleteThis();
+		m_pKeyValues = NULL;
+		m_bValid = false;
+	}
+		
+	m_pKeyValues = new KeyValues( "Registry" );
+	if ( m_pFileSystem->FileExists( g_pszRegistryFileName, g_pszRegistryPathID ) )
+	{
+		if ( !m_pKeyValues->LoadFromFile( m_pFileSystem, g_pszRegistryFileName, g_pszRegistryPathID ) )
+			Warning( "Failed to load registry file %s. Is it corrupt?\n", g_pszRegistryFileName );
+	}
+
+	m_bValid = true;
 	return true;
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: Open default launcher key based on game directory
 //-----------------------------------------------------------------------------
-bool CRegistry::Init( const char *platformName )
+bool CRegistry::Init( IFileSystem *pFileSystem, const char *platformName )
 {
 	char subDir[ 512 ];
-	snprintf( subDir, sizeof(subDir), "%s\\Settings", platformName );
-	return DirectInit( subDir );
+	V_snprintf( subDir, sizeof(subDir), "%s\\Settings", platformName );
+	return DirectInit( pFileSystem, subDir );
 }
 
 //-----------------------------------------------------------------------------

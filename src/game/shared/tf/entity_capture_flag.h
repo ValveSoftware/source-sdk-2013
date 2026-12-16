@@ -425,6 +425,8 @@ private:
 	COutputEvent	m_OnCapTeam1;
 	COutputEvent	m_OnCapTeam2;
 	COutputEvent	m_OnTouchSameTeam;
+	COutputEvent	m_outputOnDropTeam1;
+	COutputEvent	m_outputOnDropTeam2;
 
 	bool			m_bAllowOwnerPickup;
 

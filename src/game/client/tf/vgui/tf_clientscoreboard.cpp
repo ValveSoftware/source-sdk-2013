@@ -514,9 +514,11 @@ void CTFClientScoreBoardDialog::OnCommand( const char *command )
 					return;
 
 				int playerIndex = pIssueKeyValues->GetInt( "playerIndex", 0 );
-				if ( playerIndex > 0 && playerIndex <= MAX_PLAYERS )
+				player_info_t pi;
+				if ( ( playerIndex > 0 ) && ( playerIndex <= MAX_PLAYERS ) && engine->GetPlayerInfo( playerIndex, &pi ) )
 				{
-					engine->ClientCmd_Unrestricted( VarArgs( "spec_player %d\n", playerIndex ) );
+					// spec_player takes a SteamID, #userid or partial name; a bare number is never an entity index
+					engine->ClientCmd_Unrestricted( VarArgs( "spec_player #%d\n", pi.userID ) );
 				}
 			}
 		}

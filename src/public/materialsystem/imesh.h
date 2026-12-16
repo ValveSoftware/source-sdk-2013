@@ -611,6 +611,8 @@ private:
 	// The current vertex and index
 	mutable int m_nCurrentVertex;
 
+	unsigned int m_nPackedNormal;
+
 	// Optimization: Pointer to the current pos, norm, texcoord, and color
 	mutable float			*m_pCurrPosition;
 	mutable float			*m_pCurrNormal;
@@ -1767,7 +1769,8 @@ template <VertexCompressionType_t T> inline void CVertexBuilder::CompressedNorma
 		Assert( m_bWrittenUserData == false );
 		m_bWrittenNormal = true;
 #endif
-		PackNormal_UBYTE4( nx, ny, nz, (unsigned int *)m_pCurrNormal );
+		PackNormal_UBYTE4( nx, ny, nz, &m_nPackedNormal );
+		*(unsigned int *)m_pCurrNormal = m_nPackedNormal;
 #endif
 	}
 	else
@@ -2355,10 +2358,7 @@ template <VertexCompressionType_t T> inline void CVertexBuilder::CompressedUserD
 		float *pUserData = OffsetFloatPointer( m_pUserData, m_nCurrentVertex, m_VertexSize_UserData );
 		PackNormal_SHORT2( pData, (unsigned int *)pUserData, binormalSign );
 #else //( COMPRESSED_NORMALS_TYPE == COMPRESSED_NORMALS_COMBINEDTANGENTS_UBYTE4 ) 
-		// FIXME: add a combined CompressedNormalAndTangent() accessor, to avoid reading back from write-combined memory here
-		// The normal should have already been written into the lower 16
-		// bits - here, we OR in the tangent into the upper 16 bits
-		unsigned int existingNormalData = *(unsigned int *)m_pCurrNormal;
+		unsigned int existingNormalData = m_nPackedNormal;
 		Assert( ( existingNormalData & 0xFFFF0000 ) == 0 );
 #ifdef _DEBUG
 		Assert( m_bWrittenNormal == true );

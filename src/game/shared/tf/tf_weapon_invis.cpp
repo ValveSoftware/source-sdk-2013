@@ -28,7 +28,7 @@ IMPLEMENT_NETWORKCLASS_ALIASED( TFWeaponInvis, DT_TFWeaponInvis )
 BEGIN_NETWORK_TABLE( CTFWeaponInvis, DT_TFWeaponInvis )
 END_NETWORK_TABLE()
 
-#if defined( CLIENT_DLL ) 
+#if defined( CLIENT_DLL )
 BEGIN_PREDICTION_DATA( CTFWeaponInvis )
 	DEFINE_PRED_FIELD( m_flHideTime, FIELD_FLOAT, 0 )
 END_PREDICTION_DATA()
@@ -172,6 +172,8 @@ bool CTFWeaponInvis::Holster( CBaseCombatWeapon *pSwitchingTo )
 
 	return bHolster;
 }
+
+
 
 //-----------------------------------------------------------------------------
 void CTFWeaponInvis::PrimaryAttack( void )

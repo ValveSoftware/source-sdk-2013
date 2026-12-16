@@ -10,7 +10,6 @@
 #include "disp_vbsp.h"
 #include "tier0/dbg.h"
 #include "vbsp.h"
-#include "mstristrip.h"
 #include "writebsp.h"
 #include "pacifier.h"
 #include "disp_ivp.h"

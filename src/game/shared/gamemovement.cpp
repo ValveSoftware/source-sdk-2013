@@ -53,11 +53,12 @@ ConVar xc_uncrouch_on_jump( "xc_uncrouch_on_jump", "1", FCVAR_ARCHIVE, "Uncrouch
 ConVar player_limit_jump_speed( "player_limit_jump_speed", "1", FCVAR_REPLICATED );
 #endif
 
+ConVar sv_wallbug( "sv_wallbug", "0", FCVAR_REPLICATED );
+
 // option_duck_method is a carrier convar. Its sole purpose is to serve an easy-to-flip
 // convar which is ONLY set by the X360 controller menu to tell us which way to bind the
 // duck controls. Its value is meaningless anytime we don't have the options window open.
 ConVar option_duck_method("option_duck_method", "1", FCVAR_REPLICATED|FCVAR_ARCHIVE );// 0 = HOLD to duck, 1 = Duck is a toggle
-
 
 // [MD] I'll remove this eventually. For now, I want the ability to A/B the optimizations.
 bool g_bMovementOptimizations = true;
@@ -2581,16 +2582,31 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace, floa
 	allFraction = 0;
 	time_left = gpGlobals->frametime;   // Total time for this movement operation.
 
+	const bool bAllowWallbugs = sv_wallbug.GetBool();
+	const bool bIsInAir = player->GetGroundEntity() == NULL;
+	const float flLen = Max( 1.0f, primal_velocity.Length() );
+
 	new_velocity.Init();
 
 	for (bumpcount=0 ; bumpcount < numbumps; bumpcount++)
 	{
-		if ( mv->m_vecVelocity.Length() == 0.0 )
+		const float flSpeed = mv->m_vecVelocity.Length();
+		if ( flSpeed == 0.0f )
 			break;
 
 		// Assume we can move all the way from the current origin to the
 		//  end point.
 		VectorMA( mv->GetAbsOrigin(), time_left, mv->m_vecVelocity, end );
+
+		if ( !bAllowWallbugs )
+		{
+			// sometimes this computation ends up with a movement vector that crosses the plane we are sliding against
+			// even though we have specifically avoided that in ClipVelocity().  Go ahead and bias the result here to compensate
+			if ( numplanes == 1 )
+			{
+				end += planes[ 0 ] * DIST_EPSILON;
+			}
+		}
 
 		// See if we can make it from origin to end point.
 		if ( g_bMovementOptimizations )
@@ -2616,6 +2632,21 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace, floa
 			TracePlayerBBox( mv->GetAbsOrigin(), end, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
 		}
 
+		if ( !bAllowWallbugs )
+		{
+			float flMaxDist = flSpeed * time_left;
+
+			// if we haven't move yet, try accumulating all nearby contacts so we can do a single move with 1.0 fraction
+			if ( allFraction == 0.0f )
+			{
+				if ( pm.fraction < 1.0f && flMaxDist >= DIST_EPSILON && ( pm.fraction * flMaxDist < DIST_EPSILON ) )
+				{
+					// we made a very short move so just collect the contact plane and don't move
+					pm.fraction = 0.0f;
+				}
+			}
+		}
+
 		allFraction += pm.fraction;
 
 		// If we started in a solid object, or we were in solid space
@@ -2628,10 +2659,11 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace, floa
 			return 4;
 		}
 
+		const double flFractionEpsilon = bAllowWallbugs ? 0 : DIST_EPSILON;
 		// If we moved some portion of the total distance, then
 		//  copy the end position into the pmove.origin and 
 		//  zero the plane counter.
-		if( pm.fraction > 0 )
+		if( pm.fraction * flLen > flFractionEpsilon )
 		{	
 			if ( numbumps > 0 && pm.fraction == 1 )
 			{
@@ -2701,6 +2733,21 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace, floa
 			//Con_DPrintf("Too many planes 4\n");
 
 			break;
+		}
+
+		if ( !bAllowWallbugs )
+		{
+			// if we landed on a standable surface with a very small horizontal velocity, zero it because if we switched to WalkMove at this instant
+			// that's what would happen.  If we don't do this, the airmove code will slide along the ground, which is probably not what the player wants.
+			if ( bIsInAir && mv->m_vecVelocity.z < 0.0f && pm.plane.normal[ 2 ] >= 0.7f )
+			{
+				if ( mv->m_vecVelocity.Length2D() < 1.0f )
+				{
+					// stopped on ground
+					VectorCopy( vec3_origin, mv->m_vecVelocity );
+					break;
+				}
+			}
 		}
 
 		// Set up next clipping plane
@@ -2789,7 +2836,7 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace, floa
 		}
 	}
 
-	if ( allFraction == 0 )
+	if ( allFraction == 0 && ( bAllowWallbugs || numplanes > 0 ) )
 	{
 		VectorCopy (vec3_origin, mv->m_vecVelocity);
 	}
@@ -3156,30 +3203,57 @@ int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float 
 	if (!angle)				// If the plane has no Z, it is vertical (wall/step)
 		blocked |= 0x02;	// 
 	
-
-	// Determine how far along plane to slide based on incoming direction.
-	float flBlocked = DotProduct (in, normal);
-	backoff = flBlocked * overbounce;
-
-	for (i=0 ; i<3 ; i++)
+	if ( sv_wallbug.GetBool() )
 	{
-		change = normal[i]*backoff;
-		out[i] = in[i] - change; 
-	}
+		// Determine how far along plane to slide based on incoming direction.
+		float flBlocked = DotProduct (in, normal);
+		backoff = flBlocked * overbounce;
+
+		for (i=0 ; i<3 ; i++)
+		{
+			change = normal[i]*backoff;
+			out[i] = in[i] - change; 
+		}
 	
-	// iterate once to make sure we aren't still moving through the plane
-	float adjust = DotProduct( out, normal );
-	if( adjust < 0.0f )
-	{
-		out -= ( normal * adjust );
-//		Msg( "Adjustment = %lf\n", adjust );
-	}
+		// iterate once to make sure we aren't still moving through the plane
+		float adjust = DotProduct( out, normal );
+		if( adjust < 0.0f )
+		{
+			out -= ( normal * adjust );
+	//		Msg( "Adjustment = %lf\n", adjust );
+		}
 
-	if ( flRedirectCoeff > 0.f )
+		if ( flRedirectCoeff > 0.f )
+		{
+			// Redirect clipped velocity along angle of movement
+			float flLen = out.Length();
+			out *= ( -1.f * flBlocked * flRedirectCoeff + flLen ) / flLen;
+		}
+	}
+	else
 	{
-		// Redirect clipped velocity along angle of movement
-		float flLen = out.Length();
-		out *= ( -1.f * flBlocked * flRedirectCoeff + flLen ) / flLen;
+		// Determine how far along plane to slide based on incoming direction.
+		float flBlocked = -DotProduct(in, normal) * overbounce;
+		// sometimes this is called when clipping is not necessary, clamp to zero to avoid adding error
+		flBlocked = Max(flBlocked, 0.0f);
+		// offset slightly to avoid slowly getting closer due to precision artifacts while moving parallel to the surface
+		constexpr float flErrorAdjust = DIST_EPSILON;
+		out = in + (normal * (flBlocked + flErrorAdjust));
+	
+		// iterate once to make sure we aren't still moving through the plane
+		float adjust = DotProduct( out, normal );
+		if( adjust < 0.0f )
+		{
+			out -= ( normal * adjust );
+	//		Msg( "Adjustment = %lf\n", adjust );
+		}
+
+		if ( flRedirectCoeff > 0.f )
+		{
+			// Redirect clipped velocity along angle of movement
+			float flLen = out.Length();
+			out *= ( flBlocked * flRedirectCoeff + flLen ) / flLen;
+		}
 	}
 
 	// Return blocking flags.
@@ -4019,7 +4093,9 @@ void CGameMovement::ResetDuckLatched()
 {
 #ifdef CLIENT_DLL
 	if ( !player->InFirstPersonView() )
+	{
 		player->ResetLatched();
+	}
 #endif
 }
 

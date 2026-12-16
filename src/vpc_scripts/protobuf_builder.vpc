@@ -4,26 +4,36 @@ $MacroRequired GENERATED_PROTO_DIR
 // If set, included on the commandline
 $MacroRequiredAllowEmpty ADDITIONAL_PROTOC_ARGS
 
+$Macro PROTOC_EXE	"$SRCDIR\devtools\bin$PLATSUBDIR\protoc.exe"	[$WINDOWS]
+$Macro PROTOC_EXE	"$SRCDIR/devtools/bin/protoc"				[$LINUX32]
+$Macro PROTOC_EXE	"$SRCDIR/devtools/bin$PLATSUBDIR/protoc"	[$LINUXALL && !$LINUX32]
+
 
 $CustomBuildStep "proto"
 {
 	$Description	"Running Protocol Buffer Compiler on $(InputFileName)..."
 	$CommandLine	"if not exist $GENERATED_PROTO_DIR mkdir $GENERATED_PROTO_DIR" "\n" \
-					"$SRCDIR\thirdparty\protobuf-2.6.1\bin\win64\2015\staticcrt\release\protoc.exe --proto_path=$SRCDIR\thirdparty\protobuf-2.6.1\src" \
+					"$PROTOC_EXE --proto_path=$SRCDIR\thirdparty\protobuf-2.6.1\src" \
 					" --proto_path=$(InputDir) --proto_path=$SRCDIR\gcsdk --proto_path=$SRCDIR\game\shared" \
 					" $ADDITIONAL_PROTOC_ARGS --cpp_out=$GENERATED_PROTO_DIR $(InputPath)" [$WINDOWS]
 
 	$CommandLine	"mkdir -p $GENERATED_PROTO_DIR 2> /dev/null;"  \
-					"$SRCDIR/thirdparty/protobuf-2.6.1/bin/linux32/protoc --proto_path=$SRCDIR\thirdparty\protobuf-2.6.1\src" \
+					"$PROTOC_EXE --proto_path=$SRCDIR\thirdparty\protobuf-2.6.1\src" \
 					" --proto_path=$(InputDir) --proto_path=$SRCDIR\gcsdk --proto_path=$SRCDIR\game\shared" \
 					" $ADDITIONAL_PROTOC_ARGS --cpp_out=$GENERATED_PROTO_DIR $(InputPath)" [$LINUXALL]
 
+	$AdditionalDependencies	"$PROTOC_EXE"
 	$Outputs		"$GENERATED_PROTO_DIR\$(InputName).pb.cc;$GENERATED_PROTO_DIR\$(InputName).pb.h"
 }
 
 
 $Configuration
 {
+	$General
+	{
+		$AdditionalProjectDependencies		"$BASE;protoc"
+	}
+
 	$Compiler
 	{
 		// General

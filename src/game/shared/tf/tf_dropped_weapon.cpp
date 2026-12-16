@@ -290,10 +290,10 @@ bool CTFDroppedWeapon::OnInternalDrawModel( ClientModelRenderInfo_t *pInfo )
 	IMaterial* pMaterialOverride = NULL;
 	OverrideType_t nMaterialOverrideType = OVERRIDE_NORMAL;
 
-	if ((pInfo->flags & STUDIO_NO_OVERRIDE_FOR_ATTACH) != 0)
+	if ( ( pInfo->flags & STUDIO_NO_OVERRIDE_FOR_ATTACH ) != 0 )
 	{
-		modelrender->GetMaterialOverride(&pMaterialOverride, &nMaterialOverrideType);
-		modelrender->ForcedMaterialOverride(NULL, nMaterialOverrideType);
+		modelrender->GetMaterialOverride( &pMaterialOverride, &nMaterialOverrideType );
+		modelrender->ForcedMaterialOverride( NULL, nMaterialOverrideType );
 	}
 
 	// Draw Attached Models
@@ -323,8 +323,10 @@ bool CTFDroppedWeapon::OnInternalDrawModel( ClientModelRenderInfo_t *pInfo )
 		}
 	}
 
-	if (pMaterialOverride != NULL)
-		modelrender->ForcedMaterialOverride(pMaterialOverride, nMaterialOverrideType);
+	if ( pMaterialOverride != NULL )
+	{
+		modelrender->ForcedMaterialOverride( pMaterialOverride, nMaterialOverrideType );
+	}
 
 	return true;
 }

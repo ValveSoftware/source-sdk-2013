@@ -1682,7 +1682,11 @@ ConVarRef suitcharger( "sk_suitcharger" );
 				if ( !pPlayer->ShouldAnnounceAchievement() )
 					return;
 
-				int nAchievementID = pKeyValues->GetInt( "achievementID" );
+				KeyValues *pAchievementIDKey = pKeyValues->FindKey( "achievementID" );
+				if ( !pAchievementIDKey )
+					return;
+
+				int nAchievementID = pAchievementIDKey->GetInt();
 
 #ifdef TF_DLL
 				// Josh:

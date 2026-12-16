@@ -540,6 +540,68 @@ void CTFWearable::UpdateDisguiseBodygroups( CTFPlayer *pTFOwner, CTFPlayer *pDis
 		::SetBodygroup( pDisguiseTarget->GetModelPtr(), iDisguiseBody, iBodyGroup, iState );
 	}
 
+	const CEconStyleInfo *pStyle = pItem->GetStaticData()->GetStyleInfo( pItem->GetStyle() );
+	if ( pStyle )
+	{
+		FOR_EACH_VEC( pStyle->GetAdditionalHideBodygroups(), i )
+		{
+			int iBodyGroup = pDisguiseTarget->FindBodygroupByName( pStyle->GetAdditionalHideBodygroups()[i] );
+
+			if ( iBodyGroup == -1 )
+				continue;
+
+			::SetBodygroup( pDisguiseTarget->GetModelPtr(), iDisguiseBody, iBodyGroup, iState );
+		}
+	}
+
+	pTFOwner->m_Shared.SetDisguiseBody( iDisguiseBody );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTFWearable::UpdateDisguiseForcedBodygroups( CTFPlayer *pTFOwner, CTFPlayer *pDisguiseTarget )
+{
+	if ( !pTFOwner || !pDisguiseTarget )
+		return;
+
+	int iDisguiseBody = pTFOwner->m_Shared.GetDisguiseBody();
+
+	for ( int i = 0; i < pTFOwner->GetNumWearables(); ++i )
+	{
+		CTFWearable *pWearable = dynamic_cast<CTFWearable*>( pTFOwner->GetWearable( i ) );
+		if ( !pWearable || !pWearable->IsDisguiseWearable() )
+			continue;
+
+		// Skip the same wearables CEconWearable::UpdateWearableBodyGroups treats as not visible.
+		if ( pWearable->IsDynamicModelLoading() )
+			continue;
+
+#ifdef CLIENT_DLL
+		if ( pWearable->EntityDeemedInvalid() || pWearable->ShouldHideForVisionFilterFlags() )
+			continue;
+#endif
+
+		CEconItemView *pItem = pWearable->GetAttributeContainer()->GetItem();
+		if ( !pItem || !pItem->IsValid() )
+			continue;
+
+		const CEconStyleInfo *pStyle = pItem->GetStaticData()->GetStyleInfo( pItem->GetStyle() );
+		if ( !pStyle )
+			continue;
+
+		FOR_EACH_VEC( pStyle->GetAdditionalForcedBodygroups(), j )
+		{
+			const CEconStyleInfo::ForcedBodygroup_t &forcedBodygroup = pStyle->GetAdditionalForcedBodygroups()[j];
+			int iBodyGroup = pDisguiseTarget->FindBodygroupByName( forcedBodygroup.m_strName );
+
+			if ( iBodyGroup == -1 )
+				continue;
+
+			::SetBodygroup( pDisguiseTarget->GetModelPtr(), iDisguiseBody, iBodyGroup, forcedBodygroup.m_iValue );
+		}
+	}
+
 	pTFOwner->m_Shared.SetDisguiseBody( iDisguiseBody );
 }
 
@@ -580,19 +642,27 @@ bool CTFWearable::UpdateBodygroups( CBaseCombatCharacter* pOwner, int iState )
 			// We must use team 0 for disguise weapons.
 			UpdateDisguiseBodygroups( pTFOwner, pDisguiseTarget, pItem, 0, iState );
 
-			CTFMechanicalArm* pMechArm = dynamic_cast<CTFMechanicalArm*>(pDisguiseWeapon);
-			if (pMechArm) {
+			CTFMechanicalArm* pMechArm = dynamic_cast<CTFMechanicalArm*>( pDisguiseWeapon );
+			if ( pMechArm ) 
+			{
 				// Hack, Short circuit is special case and should be off if it is the disguise weapon.
 				// Directly set the bodygroup since UpdateDisguiseBodygroups doesn't work for this weapon
 				int iDisguiseBody = pTFOwner->m_Shared.GetDisguiseBody();
 				int iBodyGroup = pDisguiseTarget->FindBodygroupByName("rightarm");
-				if (iBodyGroup != -1)
+				if ( iBodyGroup != -1 )
 				{
-					::SetBodygroup(pDisguiseTarget->GetModelPtr(), iDisguiseBody, iBodyGroup, 2);
-					pTFOwner->m_Shared.SetDisguiseBody(iDisguiseBody);
+					::SetBodygroup( pDisguiseTarget->GetModelPtr(), iDisguiseBody, iBodyGroup, 2 );
+					pTFOwner->m_Shared.SetDisguiseBody( iDisguiseBody );
 				}
 			}
 		}
+	}
+
+	// Reapply forced bodygroup values from our disguise wearables' styles last, so the
+	// disguise weapon above can't undo them.
+	if ( m_bDisguiseWearable || pDisguiseWeapon )
+	{
+		UpdateDisguiseForcedBodygroups( pTFOwner, pTFOwner->m_Shared.GetDisguiseTarget() );
 	}
 
 	CEconItemView *pItem = GetAttributeContainer() ? GetAttributeContainer()->GetItem() : NULL;

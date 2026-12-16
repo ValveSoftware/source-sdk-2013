@@ -322,7 +322,7 @@ void ResizeWindowControls( EditablePanel *pWindow, int tall, int wide, int offse
 	if (!pWindow || !pWindow->GetBuildGroup() || !pWindow->GetBuildGroup()->GetPanelList())
 		return;
 
-	CUtlVector<PHandle> *panelList = pWindow->GetBuildGroup()->GetPanelList();
+	CUtlVector<vgui::Panel *> *panelList = pWindow->GetBuildGroup()->GetPanelList();
 	CUtlVector<Panel *> resizedPanels;
 	CUtlVector<Panel *> movedPanels;
 
@@ -330,9 +330,7 @@ void ResizeWindowControls( EditablePanel *pWindow, int tall, int wide, int offse
 	{
 		for ( int i = 0; i < panelList->Size(); ++i )
 		{
-			PHandle handle = (*panelList)[i];
-
-			Panel *panel = handle.Get();
+			Panel *panel = (*panelList)[i];
 
 			bool found = false;
 			for ( int j = 0; j < resizedPanels.Size(); ++j )
@@ -358,9 +356,7 @@ void ResizeWindowControls( EditablePanel *pWindow, int tall, int wide, int offse
 	// and now re-center them.  Woohoo!
 	for ( int i = 0; i < panelList->Size(); ++i )
 	{
-		PHandle handle = (*panelList)[i];
-
-		Panel *panel = handle.Get();
+		Panel *panel = (*panelList)[i];
 
 		bool found = false;
 		for ( int j = 0; j < movedPanels.Size(); ++j )

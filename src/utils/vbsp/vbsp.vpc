@@ -13,7 +13,8 @@ $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories		"$BASE,..\common,..\vmpi"
+		$AdditionalIncludeDirectories		"$BASE,..\common,..\vmpi,$SRCDIR\thirdparty\meshoptimizer\src" [!$SOURCESDK]
+		$AdditionalIncludeDirectories		"$BASE,..\common,$SRCDIR\thirdparty\meshoptimizer\src" [$SOURCESDK]
 		$PreprocessorDefinitions			"$BASE;MACRO_MATHLIB;PROTECTED_THINGS_DISABLE"
 	}
 
@@ -49,7 +50,6 @@ $Project "VBSP"
 		$File	"manifest.cpp"
 		$File	"materialpatch.cpp"
 		$File	"materialsub.cpp"
-		$File	"..\common\mstristrip.cpp"
 		$File	"nodraw.cpp"
 		$File	"normals.cpp"
 		$File	"overlay.cpp"
@@ -122,14 +122,13 @@ $Project "VBSP"
 			$File	"..\common\polylib.h"
 			$File	"$SRCDIR\public\tier1\tokenreader.h"
 			$File	"..\common\utilmatlib.h"
-			$File	"..\vmpi\vmpi.h"
+			$File	"..\vmpi\vmpi.h" [!$SOURCESDK]
 			$File	"$SRCDIR\public\zip_uncompressed.h"
 		}
 	}
 
 	$Folder	"Public Headers"
 	{
-		$File	"$SRCDIR\public\mathlib\amd3dx.h"
 		$File	"$SRCDIR\public\arraystack.h"
 		$File	"$SRCDIR\public\tier0\basetypes.h"
 		$File	"$SRCDIR\public\BSPFILE.H"
@@ -144,7 +143,6 @@ $Project "VBSP"
 		$File	"$SRCDIR\public\disp_common.h"
 		$File	"$SRCDIR\public\IScratchPad3D.h"
 		$File	"$SRCDIR\public\mathlib\mathlib.h"
-		$File	"..\common\mstristrip.h"
 		$File	"$SRCDIR\public\nmatrix.h"
 		$File	"$SRCDIR\public\NTree.h"
 		$File	"$SRCDIR\public\nvector.h"
@@ -177,6 +175,7 @@ $Project "VBSP"
 		$Lib bitmap
 		$Lib fgdlib
 		$Lib mathlib
+		$Lib meshoptimizer
 		$Lib tier2
 		$Lib vtf
 		$Lib "$LIBCOMMON/lzma"
