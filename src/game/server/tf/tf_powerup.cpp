@@ -201,6 +201,9 @@ void CTFPowerup::DropSingleInstance( Vector &vecLaunchVel, CBaseCombatCharacter 
 	m_bThrownSingleInstance = true;
 	AddSpawnFlags( SF_NORESPAWN );
 
+	if ( pThrower->IsPlayer() )
+		m_bIsPlayerDropped = true;
+
 	SetOwnerEntity( pThrower );
 	m_flThrowerTouchTime = gpGlobals->curtime + flThrowerTouchDelay;
 
