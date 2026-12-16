@@ -330,6 +330,8 @@ void CTFBotMissionSuicideBomber::Detonate( CTFBot *me )
 		if ( event )
 		{
 			event->SetInt( "sentry_buster", me->entindex() );
+			CTFPlayer *pAttacker = TFGameRules()->GetRecentDamager( me, 0, 5.0f );
+			event->SetInt( "attacker", pAttacker ? pAttacker->GetUserID() : 0 );
 			gameeventmanager->FireEvent( event );
 		}
 	}

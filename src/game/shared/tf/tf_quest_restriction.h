@@ -75,6 +75,7 @@ public:
 
 	void SetParent( CTFQuestCondition *pParent ) { m_pParent = pParent; }
 	CTFQuestCondition *GetParent() const { return m_pParent; }
+	bool m_bAllowsMvM = false;
 
 	virtual CTFQuestCondition* AddChildByName( const char *pszChildName ) { Assert( 0 );  return NULL; }
 

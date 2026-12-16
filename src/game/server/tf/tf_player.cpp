@@ -12298,6 +12298,7 @@ void CTFPlayer::Event_Killed( const CTakeDamageInfo &info )
 			if ( event )
 			{
 				event->SetInt( "level", nLevel );
+				event->SetInt( "attacker", pPlayerAttacker ? pPlayerAttacker->GetUserID() : 0 );
 				gameeventmanager->FireEvent( event );
 			}
 		}
