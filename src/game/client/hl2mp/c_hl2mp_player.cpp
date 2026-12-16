@@ -1222,9 +1222,4 @@ void C_HL2MP_Player::PostThink( void )
 
 	// Store the eye angles pitch so the client can compute its animation state correctly.
 	m_angEyeAngles = EyeAngles();
-
-	if ( GetFlags() & FL_DUCKING )
-	{
-		SetCollisionBounds( VEC_CROUCH_TRACE_MIN, VEC_CROUCH_TRACE_MAX );
-	}
 }

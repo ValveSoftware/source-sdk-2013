@@ -613,11 +613,6 @@ void CHL2MP_Player::PreThink( void )
 void CHL2MP_Player::PostThink( void )
 {
 	BaseClass::PostThink();
-	
-	if ( GetFlags() & FL_DUCKING )
-	{
-		SetCollisionBounds( VEC_CROUCH_TRACE_MIN, VEC_CROUCH_TRACE_MAX );
-	}
 
 	m_PlayerAnimState.Update();
 
