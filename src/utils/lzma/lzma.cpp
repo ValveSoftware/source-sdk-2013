@@ -242,7 +242,7 @@ unsigned char *LZMA_OpportunisticCompress( unsigned char *pInput,
                               unsigned int  *pOutputSize )
 {
 	unsigned char *pRet = LZMA_Compress( pInput, inputSize, pOutputSize );
-	if ( *pOutputSize <= inputSize )
+	if ( *pOutputSize >= inputSize )
 	{
 		// compression got worse or stayed the same
 		free( pRet );
