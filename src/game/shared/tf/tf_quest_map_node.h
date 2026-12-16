@@ -70,8 +70,9 @@ public:
 	bool BIsMedalOffered( EQuestPoints eType ) const; 
 
 	const char* GetNameLocToken() const;
-	float GetXPos() const					{ return m_msgData.x_pos(); }
-	float GetYPos() const					{ return m_msgData.y_pos(); }
+	float GetXPos() const					{ return m_msgData.has_x_pos() ? m_msgData.x_pos() : m_flAutoXPos; }
+	float GetYPos() const					{ return m_msgData.has_y_pos() ? m_msgData.y_pos() : m_flAutoYPos; }
+	void SetAutoPos( float flXPos, float flYPos ) { m_flAutoXPos = flXPos; m_flAutoYPos = flYPos; }
 
 	// The region we live in
 	uint32 GetRegionDefIndex() const		{ return m_msgData.owning_region().defindex(); }
@@ -100,6 +101,8 @@ private:
 	bool m_bEvaluatingLinks = false;
 #endif
 	EdgeVec_t m_vecConnectedNodes;
+	float m_flAutoXPos = 0.f;
+	float m_flAutoYPos = 0.f;
 	const CEconOperationDefinition* m_pAssociatedOperationDef;
 };
 
