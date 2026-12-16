@@ -20288,6 +20288,15 @@ void CTFPlayer::AwardAchievement( int iAchievement, int iCount )
 		}
 	}
 
+	IGameEvent *event = gameeventmanager->CreateEvent( "player_achievement_progress" );
+	if ( event )
+	{
+		event->SetInt( "userid", GetUserID() );
+		event->SetInt( "achievement", iAchievement );
+		event->SetInt( "count", iCount );
+		gameeventmanager->FireEvent( event, true );
+	}
+
 	BaseClass::AwardAchievement( iAchievement, iCount );
 }
 
