@@ -129,6 +129,8 @@ void RegisterUserMessages()
 
 	usermessages->Register( "BuiltObject", 3 ); // object type, object mode (entrance vs. exit), index
 
+	usermessages->Register( "QuestLocalCommit", 8 + 1 + 1 + 1 );
+
 	// NVNT register haptic user messages
 	RegisterHapticMessages();
 	RegisterScriptMessages();

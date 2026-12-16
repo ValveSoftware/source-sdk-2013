@@ -1273,6 +1273,7 @@ CHudItemAttributeTracker::CHudItemAttributeTracker( const char *pElementName )
 	ListenForGameEvent( "client_disconnect" );
 	ListenForGameEvent( "localplayer_changeclass" );
 	ListenForGameEvent( "quest_objective_completed" );
+	ListenForGameEvent( "quest_map_data_changed" );
 
 	RegisterForRenderGroup( "weapon_selection" );
 }
@@ -1455,7 +1456,9 @@ void CHudItemAttributeTracker::OnThink()
 //-----------------------------------------------------------------------------
 bool CHudItemAttributeTracker::ShouldDraw( void )
 {
-	return false;
+	const CQuest* pActiveQuest = GetQuestMapHelper().GetActiveQuest();
+	if ( !pActiveQuest || !GetQuestMapHelper().BIsLocalQuest( pActiveQuest ) )
+		return false;
 
 	if ( engine->IsPlayingDemo() )
 		return false;
@@ -1492,6 +1495,18 @@ bool CHudItemAttributeTracker::ShouldDraw( void )
 //-----------------------------------------------------------------------------
 void CHudItemAttributeTracker::FireGameEvent( IGameEvent *pEvent )
 {
+	if ( FStrEq( pEvent->GetName(), "quest_map_data_changed" ) || FStrEq( pEvent->GetName(), "player_spawn" ) )
+	{
+		const CUtlVector< CQuest* >& vecQuests = GetQuestMapHelper().GetAllQuests();
+		FOR_EACH_VEC( vecQuests, i )
+		{
+			if ( GetQuestMapHelper().BIsLocalQuest( vecQuests[ i ] ) )
+			{
+				HandleSOEvent( GetQuestMapHelper().GetOwnerSteamID(), vecQuests[ i ] );
+			}
+		}
+	}
+
 	if ( FStrEq( pEvent->GetName(), "player_spawn" ) 
 	  || FStrEq( pEvent->GetName(), "inventory_updated" ) 
 	  || FStrEq( pEvent->GetName(), "client_disconnect" ) 
