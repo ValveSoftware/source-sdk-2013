@@ -1267,7 +1267,8 @@ class CAchievementTFDemoman_EnvironmentalKill : public CBaseTFAchievement
 				( !pAttacker || (pAttacker == pVictim) ) || // He killed himself!
 				( custom == TF_DMG_CUSTOM_SUICIDE ) ||
 				( custom == TF_DMG_CUSTOM_TRIGGER_HURT ) ||  // A trigger-hurt got him! 
-				( custom == TF_DMG_CUSTOM_CROC ) ) // a croc got him!
+				( custom == TF_DMG_CUSTOM_CROC ) || // a croc got him!
+				( custom == TF_DMG_CUSTOM_NUTCRACKER ) )
 			{
 				IncrementCount();
 			}

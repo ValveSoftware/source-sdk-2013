@@ -561,16 +561,7 @@ void FileOpenDialog::Init( const char *title, KeyValues *pContextKeyValues )
 	m_pFolderUpButton->GetTooltip()->SetText( "#FileOpenDialog_ToolTip_Up" );
 	m_pNewFolderButton = new Button( this, "NewFolderButton", "", this );
 	m_pNewFolderButton->GetTooltip()->SetText( "#FileOpenDialog_ToolTip_NewFolder" );
-	m_pOpenInExplorerButton = new Button( this, "OpenInExplorerButton", "", this );
 
-#if defined ( OSX )	
-	m_pOpenInExplorerButton->GetTooltip()->SetText( "#FileOpenDialog_ToolTip_OpenInFinderButton" );
-#elif defined ( POSIX )
-	m_pOpenInExplorerButton->GetTooltip()->SetText( "#FileOpenDialog_ToolTip_OpenInDesktopManagerButton" );
-#else // Assume Windows / Explorer
-	m_pOpenInExplorerButton->GetTooltip()->SetText( "#FileOpenDialog_ToolTip_OpenInExplorerButton" );
-#endif
-	
 	Label *lookIn  = new Label( this, "LookInLabel", "#FileOpenDialog_Look_in" );
 	Label *fileName = new Label( this, "FileNameLabel", 
 		( m_DialogType != FOD_SELECT_DIRECTORY ) ? "#FileOpenDialog_File_name" : "#FileOpenDialog_Directory_Name" );
@@ -586,7 +577,6 @@ void FileOpenDialog::Init( const char *title, KeyValues *pContextKeyValues )
 	m_pFullPathEdit->SetBounds( QuickPropScale(67 ), QuickPropScale( 32 ), QuickPropScale( 310 ), QuickPropScale( 24 ));
 	m_pFolderUpButton->SetBounds( QuickPropScale(362 ), QuickPropScale( 32 ), QuickPropScale( 24 ), QuickPropScale( 24 ));
 	m_pNewFolderButton->SetBounds( QuickPropScale(392 ), QuickPropScale( 32 ), QuickPropScale( 24 ), QuickPropScale( 24 ));
-	m_pOpenInExplorerButton->SetBounds( QuickPropScale(332 ), QuickPropScale( 32 ), QuickPropScale( 24 ), QuickPropScale( 24 ));
 	m_pFileList->SetBounds( QuickPropScale(10 ), QuickPropScale( 60 ), QuickPropScale( 406 ), QuickPropScale( 130 ));
 	m_pFileNameEdit->SetBounds( QuickPropScale( nFileEditLeftSide ), QuickPropScale( 194 ), QuickPropScale( 238 ), QuickPropScale( 24 ));
 	m_pFileTypeCombo->SetBounds( QuickPropScale( nFileEditLeftSide ), QuickPropScale( 224 ), QuickPropScale( 238 ), QuickPropScale( 24 ));
@@ -603,7 +593,6 @@ void FileOpenDialog::Init( const char *title, KeyValues *pContextKeyValues )
 
 	m_pFolderUpButton->SetPinCorner( Panel::PIN_TOPRIGHT, QuickPropScale( -40 ), QuickPropScale( 32 ) );
 	m_pNewFolderButton->SetPinCorner( Panel::PIN_TOPRIGHT, QuickPropScale( -10 ), QuickPropScale( 32 ) );
-	m_pOpenInExplorerButton->SetPinCorner( Panel::PIN_TOPRIGHT, QuickPropScale( -70 ), QuickPropScale( 32 ) );
 	m_pOpenButton->SetPinCorner( Panel::PIN_BOTTOMRIGHT, QuickPropScale( -16 ), QuickPropScale( -42 ) );
 	m_pCancelButton->SetPinCorner( Panel::PIN_BOTTOMRIGHT, QuickPropScale( -16 ), QuickPropScale( -12 ) );
 	lookIn->SetPinCorner( Panel::PIN_TOPLEFT, QuickPropScale( 10 ), QuickPropScale( 32 ) );
@@ -639,7 +628,6 @@ void FileOpenDialog::Init( const char *title, KeyValues *pContextKeyValues )
 	m_pCancelButton->SetCommand( "CloseModal" );
 	m_pFolderUpButton->SetCommand( new KeyValues( "OnFolderUp" ) );
 	m_pNewFolderButton->SetCommand( new KeyValues( "OnNewFolder" ) );
-	m_pOpenInExplorerButton->SetCommand( new KeyValues( "OpenInExplorer" ) );
 
 	SetSize( QuickPropScale( 600 ), QuickPropScale( 384 ) );
 
@@ -685,7 +673,6 @@ void FileOpenDialog::ApplySchemeSettings(IScheme *pScheme)
 	m_pFolderIcon->SetImage(scheme()->GetImage("resource/icon_folder", false));
 	m_pFolderUpButton->AddImage(scheme()->GetImage("resource/icon_folderup", false), -3);
 	m_pNewFolderButton->AddImage( scheme()->GetImage("resource/icon_newfolder", false), -3 );
-	m_pOpenInExplorerButton->AddImage( scheme()->GetImage("resource/icon_play_once", false), -3 );
 
 	ImageList *imageList = new ImageList(false);
 	imageList->AddImage(scheme()->GetImage("resource/icon_file", false));
@@ -848,27 +835,6 @@ void FileOpenDialog::OnNewFolder()
 		m_hInputDialog->SetMultiline( false );
 		m_hInputDialog->DoModal( pContextKeyValues );
 	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Opens the current file/folder in explorer
-//-----------------------------------------------------------------------------
-void FileOpenDialog::OnOpenInExplorer()
-{
-	char pCurrentDirectory[MAX_PATH];
-	GetCurrentDirectory( pCurrentDirectory, sizeof(pCurrentDirectory) );
-#if !defined( _X360 ) && defined( WIN32 )
-	ShellExecute( NULL, NULL, pCurrentDirectory, NULL, NULL, SW_SHOWNORMAL );
-#elif defined( OSX )
-	char szCmd[ MAX_PATH * 2];
-	Q_snprintf( szCmd, sizeof(szCmd), "/usr/bin/open \"%s\"", pCurrentDirectory );
-	::system( szCmd );
-#elif defined( LINUX )
-	char szCmd[ MAX_PATH * 2 ];	
-	Q_snprintf( szCmd, sizeof(szCmd), "xdg-open \"%s\" &", pCurrentDirectory );
-	::system( szCmd );
-#endif
 }
 
 
@@ -1499,7 +1465,7 @@ void FileOpenDialog::OnOpen()
 	GetSelectedFileName( pFileName, sizeof( pFileName ) );
 
 	int nLen = Q_strlen( pFileName );
-	bool bSpecifiedDirectory = ( pFileName[nLen-1] == '/' || pFileName[nLen-1] == '\\' ) && (!IsOSX() || ( IsOSX() && !Q_stristr( pFileName, ".app" ) ) );
+	bool bSpecifiedDirectory = ( nLen > 0 ) && ( pFileName[nLen-1] == '/' || pFileName[nLen-1] == '\\' ) && (!IsOSX() || ( IsOSX() && !Q_stristr( pFileName, ".app" ) ) );
 	Q_StripTrailingSlash( pFileName );
 
 	if ( !stricmp(pFileName, "..") )

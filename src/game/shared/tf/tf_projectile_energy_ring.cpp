@@ -24,6 +24,7 @@
 #include "halloween/merasmus/merasmus_trick_or_treat_prop.h"
 #include "tf_robot_destruction_robot.h"
 #include "tf_generic_bomb.h"
+#include "tf_gamerules.h"
 #endif
 
 #define ENERGY_RING_DISPATCH_EFFECT			"ClientProjectile_EnergyRing"
@@ -298,6 +299,10 @@ void CTFProjectile_EnergyRing::ProjectileTouch( CBaseEntity *pOther )
 	{
 		SetAbsVelocity( vec3_origin	);
 		AddSolidFlags( FSOLID_NOT_SOLID );
+	}
+	else
+	{
+		ApplyProjectileImpulseToPhysicsProp( pOther, GetAbsVelocity(), pTrace->endpos, 2.0f );
 	}
 
 	PlayImpactEffects( pTrace->endpos, false );

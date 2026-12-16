@@ -298,6 +298,11 @@ public:
 	// dumps info about the collide to Msg()
 	virtual void			OutputDebugInfo( const CPhysCollide *pCollide ) = 0;
 	virtual unsigned int	ReadStat( int statID ) = 0;
+
+	// Get an AABB for an oriented collision model
+	virtual float			CollideGetRadius( const CPhysCollide *pCollide ) = 0;
+
+	virtual void			DuplicateAndScale( vcollide_t *pOut, const vcollide_t *pIn, float flScale ) = 0;
 };
 
 // this can be used to post-process a collision model
@@ -657,6 +662,9 @@ public:
 
 	virtual void EnableConstraintNotify( bool bEnable ) = 0;
 	virtual void DebugCheckContacts(void) = 0;
+
+	virtual void PreSave() = 0;
+	virtual void PostSave() = 0;
 };
 
 enum callbackflags

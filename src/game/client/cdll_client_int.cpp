@@ -1578,6 +1578,14 @@ void CHLClient::StartStatsReporting( HANDLE handle, bool bArbitrated )
 //-----------------------------------------------------------------------------
 void CHLClient::InvalidateMdlCache()
 {
+	// Model panels (CMDLPanel) cache CStudioHdrs, which hold virtualmodel_t pointers that
+	// an MDL cache flush (r_flushlod, flush, flush_locked) frees. Bump the vgui serial so
+	// they rebuild them, otherwise they'll read freed memory.
+	if ( vgui::ivgui() )
+	{
+		vgui::ivgui()->InvalidateMdlCache();
+	}
+
 	C_BaseAnimating *pAnimating;
 	for ( C_BaseEntity *pEntity = ClientEntityList().FirstBaseEntity(); pEntity; pEntity = ClientEntityList().NextBaseEntity(pEntity) )
 	{

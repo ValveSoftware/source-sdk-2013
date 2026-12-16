@@ -1013,6 +1013,26 @@ struct CParticleControlPoint
 	int m_nParent = 0;
 };
 
+template< class T >
+class CParticleControlPointIndexedArray
+{
+public:
+	T &operator[]( int nIndex )
+	{
+		Assert( ( nIndex >= 0 ) && ( nIndex < MAX_PARTICLE_CONTROL_POINTS ) );
+		return m_Elements[ ( ( nIndex >= 0 ) && ( nIndex < MAX_PARTICLE_CONTROL_POINTS ) ) ? nIndex : 0 ];
+	}
+
+	const T &operator[]( int nIndex ) const
+	{
+		Assert( ( nIndex >= 0 ) && ( nIndex < MAX_PARTICLE_CONTROL_POINTS ) );
+		return m_Elements[ ( ( nIndex >= 0 ) && ( nIndex < MAX_PARTICLE_CONTROL_POINTS ) ) ? nIndex : 0 ];
+	}
+
+private:
+	T m_Elements[MAX_PARTICLE_CONTROL_POINTS];
+};
+
 
 // struct for simd xform to transform a point from an identitiy coordinate system to that of the control point
 struct CParticleSIMDTransformation
@@ -1336,10 +1356,10 @@ public:
 	// control point data.  Don't set these directly, or they won't propagate down to children
 	// particle control points can act as emitter centers, repulsions points, etc.  what they are
 	// used for depends on what operators and parameters your system has.
-	CParticleControlPoint m_ControlPoints[MAX_PARTICLE_CONTROL_POINTS];
+	CParticleControlPointIndexedArray< CParticleControlPoint > m_ControlPoints;
 	FORCEINLINE const CParticleControlPoint &ControlPoint( int nIdx ) const;
 	
-	CModelHitBoxesInfo m_ControlPointHitBoxes[MAX_PARTICLE_CONTROL_POINTS];
+	CParticleControlPointIndexedArray< CModelHitBoxesInfo > m_ControlPointHitBoxes;
 
 	// public so people can call methods
 	uint8 *m_pOperatorContextData;
@@ -1584,6 +1604,8 @@ inline void CParticleCollection::ResetControlPoints( void )
 inline void CParticleCollection::SetControlPointIndex( int nWhichPoint )
 {
 	Assert( ( nWhichPoint >= 0 ) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_nHighestCP = MAX( m_nHighestCP, nWhichPoint );
 	m_nTargetCP = nWhichPoint;
 	for ( CParticleCollection *i = m_Children.m_pHead; i; i = i->m_pNext )
@@ -1595,6 +1617,8 @@ inline void CParticleCollection::SetControlPointIndex( int nWhichPoint )
 inline void CParticleCollection::SetControlPoint( int nWhichPoint, const Vector &v )
 {
 	Assert( ( nWhichPoint >= 0) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_nHighestCP = MAX( m_nHighestCP, nWhichPoint );
 	m_ControlPoints[ nWhichPoint ].m_Position = v;
 	for( CParticleCollection *i = m_Children.m_pHead; i; i=i->m_pNext )
@@ -1606,6 +1630,8 @@ inline void CParticleCollection::SetControlPoint( int nWhichPoint, const Vector 
 inline void CParticleCollection::SetControlPointObject( int nWhichPoint, void *pObject )
 {
 	Assert( ( nWhichPoint >= 0) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_ControlPoints[ nWhichPoint ].m_pObject = pObject;
 	for( CParticleCollection *i = m_Children.m_pHead; i; i=i->m_pNext )
 	{
@@ -1617,6 +1643,8 @@ inline void CParticleCollection::SetControlPointOrientation( int nWhichPoint, co
 								const Vector &right, const Vector &up )
 {
 	Assert( ( nWhichPoint >= 0) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 
 	// check perpendicular
 	if ( fabs( DotProduct( forward, up ) ) <= 0.1f
@@ -1666,6 +1694,8 @@ inline void CParticleCollection::SetControlPointOrientation( int nWhichPoint, co
 inline void CParticleCollection::SetControlPointForwardVector( int nWhichPoint, const Vector &v)
 {
 	Assert( ( nWhichPoint >= 0) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_ControlPoints[ nWhichPoint ].m_ForwardVector = v;
 	for( CParticleCollection *i = m_Children.m_pHead; i; i=i->m_pNext )
 	{
@@ -1676,6 +1706,8 @@ inline void CParticleCollection::SetControlPointForwardVector( int nWhichPoint, 
 inline void CParticleCollection::SetControlPointUpVector( int nWhichPoint, const Vector &v)
 {
 	Assert( ( nWhichPoint >= 0) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_ControlPoints[ nWhichPoint ].m_UpVector = v;
 	for( CParticleCollection *i = m_Children.m_pHead; i; i=i->m_pNext )
 	{
@@ -1686,6 +1718,8 @@ inline void CParticleCollection::SetControlPointUpVector( int nWhichPoint, const
 inline void CParticleCollection::SetControlPointRightVector( int nWhichPoint, const Vector &v)
 {
 	Assert( ( nWhichPoint >= 0) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_ControlPoints[ nWhichPoint ].m_RightVector = v;
 	for( CParticleCollection *i = m_Children.m_pHead; i; i=i->m_pNext )
 	{
@@ -1696,6 +1730,10 @@ inline void CParticleCollection::SetControlPointRightVector( int nWhichPoint, co
 inline void CParticleCollection::SetControlPointParent( int nWhichPoint, int n )
 {
 	Assert( ( nWhichPoint >= 0) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
+	if ( ( n < 0 ) || ( n >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_ControlPoints[ nWhichPoint ].m_nParent = n;
 	for( CParticleCollection *i = m_Children.m_pHead; i; i=i->m_pNext )
 	{
@@ -1706,6 +1744,8 @@ inline void CParticleCollection::SetControlPointParent( int nWhichPoint, int n )
 inline void CParticleCollection::SetControlPointVelocity( int nWhichPoint, Vector vVelocity )
 {
 	//AssertDbg( ( nWhichPoint >= 0 ) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_nHighestCP = MAX( m_nHighestCP, nWhichPoint );
 	CParticleControlPoint *pControlPoint = &m_ControlPoints[ nWhichPoint ];
 	if ( pControlPoint )
@@ -1721,6 +1761,8 @@ inline void CParticleCollection::SetControlPointVelocity( int nWhichPoint, Vecto
 inline void CParticleCollection::SetControlPointDensity( int nWhichPoint, float flDensity )
 {
 	//AssertDbg( ( nWhichPoint >= 0 ) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_nHighestCP = MAX( m_nHighestCP, nWhichPoint );
 	CParticleControlPoint *pControlPoint = &m_ControlPoints[ nWhichPoint ];
 	if ( pControlPoint )
@@ -1736,6 +1778,8 @@ inline void CParticleCollection::SetControlPointDensity( int nWhichPoint, float 
 inline void CParticleCollection::SetControlPointDuration( int nWhichPoint, float flDuration )
 {
 	//AssertDbg( ( nWhichPoint >= 0 ) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_nHighestCP = MAX( m_nHighestCP, nWhichPoint );
 	CParticleControlPoint *pControlPoint = &m_ControlPoints[nWhichPoint];
 	if ( pControlPoint )
@@ -1751,6 +1795,8 @@ inline void CParticleCollection::SetControlPointDuration( int nWhichPoint, float
 inline void CParticleCollection::SetControlPointRadius( int nWhichPoint, float flRadius )
 {
 	//AssertDbg( ( nWhichPoint >= 0 ) && ( nWhichPoint < MAX_PARTICLE_CONTROL_POINTS ) );
+	if ( ( nWhichPoint < 0 ) || ( nWhichPoint >= MAX_PARTICLE_CONTROL_POINTS ) )
+		return;
 	m_nHighestCP = MAX( m_nHighestCP, nWhichPoint );
 	CParticleControlPoint *pControlPoint = &m_ControlPoints[ nWhichPoint ];
 	if ( pControlPoint )

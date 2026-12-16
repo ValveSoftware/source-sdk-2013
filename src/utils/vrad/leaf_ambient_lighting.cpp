@@ -13,9 +13,6 @@
 #include "coordsize.h"
 #include "vstdlib/random.h"
 #include "bsptreedata.h"
-#include "messbuf.h"
-#include "vmpi.h"
-#include "vmpi_distribute_work.h"
 
 static TableVector g_BoxDirections[6] = 
 {

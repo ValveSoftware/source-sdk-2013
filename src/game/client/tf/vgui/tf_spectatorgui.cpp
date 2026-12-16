@@ -1280,7 +1280,13 @@ void CTFSpectatorGUI::SelectSpec( int iSlot )
 	{
 		if ( m_PlayerPanels[i]->GetSpecIndex() == iSlot )
 		{
-			engine->ClientCmd_Unrestricted( VarArgs( "spec_player %d\n", m_PlayerPanels[i]->GetPlayerIndex() ) );
+			// spec_player takes a SteamID, #userid or partial name; a bare number is never an entity index
+			int iPlayerIndex = m_PlayerPanels[i]->GetPlayerIndex();
+			player_info_t pi;
+			if ( ( iPlayerIndex > 0 ) && ( iPlayerIndex <= MAX_PLAYERS ) && engine->GetPlayerInfo( iPlayerIndex, &pi ) )
+			{
+				engine->ClientCmd_Unrestricted( VarArgs( "spec_player #%d\n", pi.userID ) );
+			}
 			return;
 		}
 	}

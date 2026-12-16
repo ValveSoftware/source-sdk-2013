@@ -127,7 +127,7 @@ CTFStorePage2::CTFStorePage2(Panel *parent, const CEconStoreCategoryManager::Sto
 			bool bIsNew = m_pPageData->m_vecSubcategories[i]->m_unID == CEconStoreCategoryManager::k_CategoryID_New;
 
 			// We include all of the sale items in the Featured tab currently, so we don't need to add these categories back in at the moment
-			bAtLeastOneItemIsOnSale = false;
+			// bAtLeastOneItemIsOnSale = false;
 
 			if ( ( !bIsPopularCategory && !bIsOnSaleCategory && !bIsNew ) || ( bAtLeastOneItemIsOnSale && bIsOnSaleCategory ) )
 			{

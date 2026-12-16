@@ -50,10 +50,12 @@ struct ParticleEffectList_t
 	ParticleEffectList_t()
 	{
 		pParticleEffect = NULL;
+		bUseItemHeadOrigin = false;
 	}
 
 	CUtlVector<ParticleControlPoint_t>	pControlPoints;
 	CSmartPtr<CNewParticleEffect>		pParticleEffect;
+	bool								bUseItemHeadOrigin;
 };
 
 extern int GetAttachTypeFromString( const char *pszString );
@@ -83,6 +85,8 @@ public:
 
 	inline void			SetControlPointParent( CNewParticleEffect *pEffect, int whichControlPoint, int parentIdx );
 	void				SetControlPointParent( int iEffectIndex, int whichControlPoint, int parentIdx );
+
+	void				SetUseItemHeadOrigin( CNewParticleEffect *pEffect, bool bUseItemHeadOrigin );
 
 	// Commands
 	void				StopEmission( CNewParticleEffect *pEffect = NULL, bool bWakeOnStop = false, bool bDestroyAsleepSystems = false );

@@ -30,12 +30,14 @@ static short PHYS_SAVE_RESTORE_VERSION = 5;
 struct PhysBlockHeader_t
 {
 	int				nSaved;
-	IPhysicsObject	*pWorldObject;
+	uint32			pWorldObject;
+	uint32			nWorldObjectHigh;
 
 	inline void Clear()
 	{
 		nSaved = 0;
 		pWorldObject = 0;
+		nWorldObjectHigh = 0;
 	}
 
 	DECLARE_SIMPLE_DATADESC();
@@ -44,6 +46,7 @@ BEGIN_SIMPLE_DATADESC( PhysBlockHeader_t )
 	DEFINE_FIELD( nSaved,	FIELD_INTEGER ),
 	// NOTE: We want to save the actual address here for remapping, so use an integer
 	DEFINE_FIELD( pWorldObject, FIELD_INTEGER ),	
+	DEFINE_FIELD( nWorldObjectHigh, FIELD_INTEGER ),
 END_DATADESC()
 
 #if defined(_STATIC_LINKED) && defined(CLIENT_DLL)
@@ -142,13 +145,18 @@ public:
 	virtual void PreSave( CSaveRestoreData * ) 
 	{
 		m_blockHeader.Clear();
+		if ( physenv )
+		{
+			physenv->PreSave();
+		}
 	}
 	
 	//---------------------------------
 
 	virtual void Save( ISave *pSave ) 
 	{
-		m_blockHeader.pWorldObject = g_PhysWorldObject;
+		m_blockHeader.pWorldObject = (uint32)(uintp)g_PhysWorldObject;
+		m_blockHeader.nWorldObjectHigh = (uint32)( (uint64)(uintp)g_PhysWorldObject >> 32 );
 		m_blockHeader.nSaved = m_QueuedSaves.Count();
 
 		while ( m_QueuedSaves.Count() )
@@ -193,6 +201,10 @@ public:
 	virtual void PostSave() 
 	{
 		m_QueuedSaves.Purge();
+		if ( physenv )
+		{
+			physenv->PostSave();
+		}
 	}
 	
 	//---------------------------------
@@ -220,6 +232,7 @@ public:
 		short version = pRestore->ReadShort();
 		m_fDoLoad = ( version == PHYS_SAVE_RESTORE_VERSION );
 
+		m_blockHeader.Clear();
 		pRestore->ReadAll( &m_blockHeader );
 	}
 
@@ -234,7 +247,9 @@ public:
 				physprerestoreparams_t params;
 				params.recreatedObjectCount = 1;
 				params.recreatedObjectList[0].pNewObject = g_PhysWorldObject;
-				params.recreatedObjectList[0].pOldObject = m_blockHeader.pWorldObject;
+				uint64 nWorldObjectLow = m_blockHeader.pWorldObject;
+				uint64 nWorldObject = ( (uint64)m_blockHeader.nWorldObjectHigh << 32 ) | nWorldObjectLow;
+				params.recreatedObjectList[0].pOldObject = (void *)(uintp)nWorldObject;
 				physenv->PreRestore( params );
 			}
 

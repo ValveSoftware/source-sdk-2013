@@ -107,6 +107,22 @@ const char *CItemSelectionCriteria::GetFieldForFirstConditionOfType( EItemCriter
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Returns the value of the first required string== condition on
+//			pszField, or NULL if there is none.
+//-----------------------------------------------------------------------------
+const char *CItemSelectionCriteria::GetRequiredStringEQValueForField( const char *pszField ) const
+{
+	FOR_EACH_VEC( m_vecConditions, i )
+	{
+		const ICondition *pCondition = m_vecConditions[i];
+		if ( pCondition->GetEOp() == k_EOperator_String_EQ && pCondition->BRequired() && !V_stricmp( pCondition->GetField(), pszField ) )
+			return pCondition->GetValue();
+	}
+
+	return NULL;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Initialize from a KV structure
 //-----------------------------------------------------------------------------
 bool CItemSelectionCriteria::BInitFromKV( KeyValues *pKVCriteria )

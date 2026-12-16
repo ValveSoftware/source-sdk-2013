@@ -37,6 +37,7 @@ BEGIN_DATADESC( CTFMiniGame )
 	DEFINE_KEYFIELD( m_iszYourTeamScoreSound, FIELD_STRING, "your_team_score_sound" ),
 	DEFINE_KEYFIELD( m_iszEnemyTeamScoreSound, FIELD_STRING, "enemy_team_score_sound" ),
 	DEFINE_KEYFIELD( m_iszHudResFile, FIELD_STRING, "hud_res_file" ),
+	DEFINE_AUTO_ARRAY( m_pszHudResFile, FIELD_CHARACTER ),
 	DEFINE_KEYFIELD( m_pszTeamSpawnPoint[ TF_TEAM_RED ], FIELD_STRING, "RedSpawn" ),
 	DEFINE_KEYFIELD( m_pszTeamSpawnPoint[ TF_TEAM_BLUE ], FIELD_STRING, "BlueSpawn" ),
 	DEFINE_KEYFIELD( m_bMinigameAllowedInRamdomPool, FIELD_BOOLEAN, "InRandomPool" ),

@@ -86,7 +86,6 @@ protected:
 	MESSAGE_FUNC( OnSelectFolder, "SelectFolder" );
 	MESSAGE_FUNC( OnFolderUp, "OnFolderUp" );
 	MESSAGE_FUNC( OnNewFolder, "OnNewFolder" );
-	MESSAGE_FUNC( OnOpenInExplorer, "OpenInExplorer" );
 
 	MESSAGE_FUNC( PopulateFileList, "PopulateFileList" );
 	MESSAGE_FUNC( PopulateDriveList, "PopulateDriveList" );
@@ -140,7 +139,6 @@ private:
 	vgui::Button 		*m_pCancelButton;
 	vgui::Button 		*m_pFolderUpButton;
 	vgui::Button		*m_pNewFolderButton;
-	vgui::Button		*m_pOpenInExplorerButton;
 	vgui::ImagePanel 	*m_pFolderIcon;
 	vgui::Label			*m_pFileTypeLabel;
 

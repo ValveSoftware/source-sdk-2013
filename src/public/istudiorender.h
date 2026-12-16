@@ -165,6 +165,10 @@ enum
 // beyond this number of materials, you won't get info back from DrawModel
 #define MAX_DRAW_MODEL_INFO_MATERIALS 8
 
+// Max total strip groups in one model, summed over all LODs. Static prop color meshes keep one
+// entry per strip group in a fixed array of this size, so studiorender rejects models above it.
+#define MAX_STUDIO_COLORMESH_GROUPS 256
+
 struct DrawModelResults_t
 {
 	int m_ActualTriCount; 

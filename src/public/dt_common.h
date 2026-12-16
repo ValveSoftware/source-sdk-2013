@@ -83,8 +83,11 @@
 //  m_flAnimTime and m_flSimulationTime.  MODs shouldn't need to mess with this probably
 #define SPROP_ENCODED_AGAINST_TICKCOUNT	(1<<16)
 
+// Client-side only prop above the networked bits to indicate that SPROP_COLLAPSIBLE is allowed.
+#define SPROP_RECV_ALLOW_COLLAPSE		(1<<17)
+
 // See SPROP_NUMFLAGBITS_NETWORKED for the ones which are networked
-#define SPROP_NUMFLAGBITS				17
+#define SPROP_NUMFLAGBITS				18
 
 // Used by the SendProp and RecvProp functions to disable debug checks on type sizes.
 #define SIZEOF_IGNORE		-1

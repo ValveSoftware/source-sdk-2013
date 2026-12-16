@@ -34,19 +34,8 @@ void Test_CreateEntity( const CCommand &args )
 	// Don't allow regular users to create point_servercommand entities for the same reason as blocking ent_fire
 	if ( pPlayer && !Q_stricmp( pClassName, "point_servercommand" ) )
 	{
-		if ( engine->IsDedicatedServer() )
-		{
-			// We allow people with disabled autokick to do it, because they already have rcon.
-			if ( pPlayer->IsAutoKickDisabled() == false )
-				return;
-		}
-		else if ( gpGlobals->maxClients > 1 )
-		{
-			// On listen servers with more than 1 player, only allow the host to create point_servercommand.
-			CBasePlayer *pHostPlayer = UTIL_GetListenServerHost();
-			if ( pPlayer != pHostPlayer )
-				return;
-		}
+		if ( !UTIL_CanPlayerUseEntityIO( pPlayer ) )
+			return;
 	}
 
 	if ( !CreateEntityByName( pClassName ) )

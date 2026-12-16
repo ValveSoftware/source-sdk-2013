@@ -15,9 +15,7 @@
 #include "steam/steam_api.h"
 #include "utlvector.h"
 
-#ifndef	_X360
-#include "steam/isteamgamestats.h"
-#endif
+class ISteamGameStats;
 
 // Container to hold all the KeyValue stats to send only if the convar "steamworks_immediate_upload" is set to 0.
 // Otherwise, the stats are uploaded as they are received.
@@ -56,18 +54,10 @@ public:
 	void SetServerSessionID( uint64 serverID );
 	int	GetFriendCountInGame();
 
-#ifndef	NO_STEAM
-	STEAM_CALLBACK_MANUAL( CSteamWorksGameStatsUploader, Steam_OnSteamSessionInfoIssued, GameStatsSessionIssued_t, m_CallbackSteamSessionInfoIssued );
-	STEAM_CALLBACK_MANUAL( CSteamWorksGameStatsUploader, Steam_OnSteamSessionInfoClosed, GameStatsSessionClosed_t, m_CallbackSteamSessionInfoClosed );	
-#endif
 
 #endif
 
 #ifdef GAME_DLL
-#ifndef	NO_STEAM
-	STEAM_GAMESERVER_CALLBACK( CSteamWorksGameStatsUploader, Steam_OnSteamSessionInfoIssued, GameStatsSessionIssued_t, m_CallbackSteamSessionInfoIssued );
-	STEAM_GAMESERVER_CALLBACK( CSteamWorksGameStatsUploader, Steam_OnSteamSessionInfoClosed, GameStatsSessionClosed_t, m_CallbackSteamSessionInfoClosed );	
-#endif
 #endif
 
 	// Called each frame before entities think

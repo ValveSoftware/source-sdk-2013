@@ -196,11 +196,21 @@ void CHudTournament::PlaySounds( int nTime )
 			{
 				int nMaxWaves = TFObjectiveResource()->GetMannVsMachineMaxWaveCount();
 				int nCurWave = TFObjectiveResource()->GetMannVsMachineWaveCount();
+				bool bHasTank = false;
+				for ( int i = 0; i < MVM_CLASS_TYPES_PER_WAVE_MAX_NEW; ++i )
+				{
+	// 				int nClassCount = TFObjectiveResource()->GetMannVsMachineWaveClassCount( i );
+ 					const char *pchClassIconName = TFObjectiveResource()->GetMannVsMachineWaveClassName( i );
+					if( V_stristr( pchClassIconName, "tank" ))
+					{
+						bHasTank = true;
+					}
+				}
 				if( nCurWave == nMaxWaves )
 				{
 					pLocalPlayer->EmitSound( "music.mvm_start_last_wave" );	
 				}
-				else if( TFObjectiveResource()->GetMannVsMachineWaveHasTanks() )
+				else if( bHasTank )
 				{
 					pLocalPlayer->EmitSound( "music.mvm_start_tank_wave" );
 				}
@@ -1056,8 +1066,30 @@ void CHudTournamentSetup::Init( void )
 	m_flNextThink = gpGlobals->curtime;
 }
 
+static void SendTournamentTeamNameCommand( const char *pszText )
+{
+	char szSanitized[64];
+	int nOut = 0;
+	for ( const char *pszIn = pszText; *pszIn && nOut < (int)sizeof( szSanitized ) - 1; ++pszIn )
+	{
+		unsigned char c = (unsigned char)*pszIn;
+		if ( c < 0x20 || c == 0x7F || c == ';' || c == '"' )
+			continue;
+
+		szSanitized[nOut++] = (char)c;
+	}
+	szSanitized[nOut] = '\0';
+
+	if ( !szSanitized[0] )
+		return;
+
+	char szTeamName[64];
+	Q_snprintf( szTeamName, sizeof( szTeamName ), "tournament_teamname %s", szSanitized );
+	engine->ServerCmd( szTeamName );
+}
+
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CHudTournamentSetup::OnCommand( const char *command )
 {
@@ -1066,9 +1098,7 @@ void CHudTournamentSetup::OnCommand( const char *command )
 		char szText[64];
 		m_pNameEntry->GetText( szText, sizeof( szText ) );
 
-		char szTeamName[64];
-		Q_snprintf ( szTeamName, sizeof( szTeamName ), "tournament_teamname %s", szText );
-		engine->ClientCmd_Unrestricted( szTeamName );
+		SendTournamentTeamNameCommand( szText );
 
 		engine->ClientCmd_Unrestricted( "tournament_readystate 1" );
 		DisableInput();
@@ -1124,9 +1154,7 @@ bool CHudTournamentSetup::ToggleState( ButtonCode_t code )
 				char szText[64];
 				m_pNameEntry->GetText( szText, sizeof( szText ) );
 
-				char szTeamName[64];
-				Q_snprintf ( szTeamName, sizeof( szTeamName ), "tournament_teamname %s", szText );
-				engine->ClientCmd_Unrestricted( szTeamName );
+				SendTournamentTeamNameCommand( szText );
 
 				m_flNextThink = gpGlobals->curtime + TOURNAMENT_PANEL_UPDATE_INTERVAL;
 			}

@@ -513,6 +513,9 @@ bool CVoiceStatus::IsPlayerBlocked(int iPlayer)
 //-----------------------------------------------------------------------------
 bool CVoiceStatus::IsPlayerAudible(int iPlayer)
 {
+	if ( iPlayer < 1 || iPlayer > VOICE_MAX_PLAYERS )
+		return false;
+
 	return !!m_AudiblePlayers[iPlayer-1];
 }
 
@@ -522,6 +525,9 @@ bool CVoiceStatus::IsPlayerAudible(int iPlayer)
 //-----------------------------------------------------------------------------
 bool CVoiceStatus::IsPlayerSpeaking(int iPlayerIndex)
 {
+	if ( iPlayerIndex < 1 || iPlayerIndex > VOICE_MAX_PLAYERS )
+		return false;
+
 	return m_VoicePlayers[iPlayerIndex-1] != 0;
 }
 

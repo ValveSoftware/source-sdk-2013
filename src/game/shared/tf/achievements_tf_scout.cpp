@@ -674,7 +674,8 @@ class CAchievementTFScout_KnockIntoTrain : public CBaseTFAchievement
 				 ( !pAttacker || (pAttacker == pVictim) ) || // He killed himself!
 				 ( custom == TF_DMG_CUSTOM_SUICIDE ) ||
 				 ( custom == TF_DMG_CUSTOM_TRIGGER_HURT ) ||  // A trigger-hurt got him! 
-				 ( custom == TF_DMG_CUSTOM_CROC ) ) // a croc got him!
+				 ( custom == TF_DMG_CUSTOM_CROC ) || // a croc got him!
+				 ( custom == TF_DMG_CUSTOM_NUTCRACKER ) )
 			{
 				IncrementCount();
 			}
@@ -757,7 +758,8 @@ class CAchievementTFScout_StunIntoTrain : public CBaseTFAchievement
 				( !pAttacker || (pAttacker == pVictim) ) || // He killed himself!
 				( custom == TF_DMG_CUSTOM_SUICIDE ) ||
 				( custom == TF_DMG_CUSTOM_TRIGGER_HURT ) ||  // A trigger-hurt got him! 
-				( custom == TF_DMG_CUSTOM_CROC ) ) // a croc got him!
+				( custom == TF_DMG_CUSTOM_CROC ) || // a croc got him!
+				( custom == TF_DMG_CUSTOM_NUTCRACKER ) )
 			{
 				IncrementCount();
 			}
@@ -1431,7 +1433,7 @@ class CAchievementTFScout_TauntKill : public CBaseTFAchievement
 		else if ( FStrEq( pszEventName, "scout_slamdoll_landed" ) )
 		{
 			// Josh: This comes straight through from a GetRefEHandle().ToInt()
-			// so this is safe.
+			// on a valid player (C_TFRagdoll::ClientThink checks m_hPlayer) so this is safe.
 			CBaseHandle hPlayer = CBaseHandle::UnsafeFromIndex( event->GetInt( "target_index" ) );
 			C_TFPlayer *pPlayer = dynamic_cast< C_TFPlayer* >( hPlayer.Get() );
 			if ( pPlayer && (m_iTargetID == pPlayer->GetUserID()) &&

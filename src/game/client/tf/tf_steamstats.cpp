@@ -14,6 +14,7 @@
 #include "ipresence.h"
 #include "../game/shared/tf/tf_shareddefs.h"
 #include "../game/shared/tf/tf_gamestats_shared.h"
+#include "tier1/utldict.h"
 
 struct StatMap_t
 {
@@ -89,6 +90,24 @@ StatMap_t* g_SteamStats_Class[] = {
 StatMap_t g_SteamMapStats[] = {
 	{ "iPlayTime",				TFMAPSTAT_PLAYTIME,			PROPERTY_PLAY_TIME,				},
 };
+
+//-----------------------------------------------------------------------------
+// Purpose: Sets a stat in the local Steam context.  Steam rejects stats that
+//			aren't defined for the app in Steamworks, which otherwise silently
+//			drops them -- warn once per stat so missing definitions get noticed.
+//-----------------------------------------------------------------------------
+static void SetSteamStat( const char *pszStatName, int32 nData )
+{
+	if ( steamapicontext->SteamUserStats()->SetStat( pszStatName, nData ) )
+		return;
+
+	static CUtlDict< bool, int > s_dictRejectedStats;
+	if ( s_dictRejectedStats.Find( pszStatName ) != s_dictRejectedStats.InvalidIndex() )
+		return;
+
+	s_dictRejectedStats.Insert( pszStatName, true );
+	Warning( "Steam rejected stat \"%s\" (not defined in Steamworks?)\n", pszStatName );
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
@@ -274,17 +293,17 @@ void CTFSteamStats::UploadStats()
 			char szStatName[256];
 
 			Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.accum.%s", g_aPlayerClassNames_NonLocalized[iClass], g_SteamStats[iStat].pszName );
-			steamapicontext->SteamUserStats()->SetStat( szStatName, classStats.accumulated.m_iStat[g_SteamStats[iStat].iStat] );
+			SetSteamStat( szStatName, classStats.accumulated.m_iStat[g_SteamStats[iStat].iStat] );
 
 			Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.max.%s", g_aPlayerClassNames_NonLocalized[iClass], g_SteamStats[iStat].pszName );
-			steamapicontext->SteamUserStats()->SetStat( szStatName, classStats.max.m_iStat[g_SteamStats[iStat].iStat] );
+			SetSteamStat( szStatName, classStats.max.m_iStat[g_SteamStats[iStat].iStat] );
 
 			// MVM Stats
 			Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.mvm.accum.%s", g_aPlayerClassNames_NonLocalized[iClass], g_SteamStats[iStat].pszName );
-			steamapicontext->SteamUserStats()->SetStat( szStatName, classStats.accumulatedMVM.m_iStat[g_SteamStats[iStat].iStat] );
+			SetSteamStat( szStatName, classStats.accumulatedMVM.m_iStat[g_SteamStats[iStat].iStat] );
 
 			Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.mvm.max.%s", g_aPlayerClassNames_NonLocalized[iClass], g_SteamStats[iStat].pszName );
-			steamapicontext->SteamUserStats()->SetStat( szStatName, classStats.maxMVM.m_iStat[g_SteamStats[iStat].iStat] );
+			SetSteamStat( szStatName, classStats.maxMVM.m_iStat[g_SteamStats[iStat].iStat] );
 		}
 
 		// Set class specific stats:
@@ -297,17 +316,17 @@ void CTFSteamStats::UploadStats()
 				char szStatName[256];
 
 				Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.accum.%s", g_aPlayerClassNames_NonLocalized[iClass], pClassStatMap[iStat].pszName );
-				steamapicontext->SteamUserStats()->SetStat( szStatName, classStats.accumulated.m_iStat[pClassStatMap[iStat].iStat] );
+				SetSteamStat( szStatName, classStats.accumulated.m_iStat[pClassStatMap[iStat].iStat] );
 
 				Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.max.%s", g_aPlayerClassNames_NonLocalized[iClass], pClassStatMap[iStat].pszName );
-				steamapicontext->SteamUserStats()->SetStat( szStatName, classStats.max.m_iStat[pClassStatMap[iStat].iStat] );
+				SetSteamStat( szStatName, classStats.max.m_iStat[pClassStatMap[iStat].iStat] );
 
 				// MVM Stats
 				Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.mvm.accum.%s", g_aPlayerClassNames_NonLocalized[iClass], pClassStatMap[iStat].pszName );
-				steamapicontext->SteamUserStats()->SetStat( szStatName, classStats.accumulatedMVM.m_iStat[pClassStatMap[iStat].iStat] );
+				SetSteamStat( szStatName, classStats.accumulatedMVM.m_iStat[pClassStatMap[iStat].iStat] );
 
 				Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.mvm.max.%s", g_aPlayerClassNames_NonLocalized[iClass], pClassStatMap[iStat].pszName );
-				steamapicontext->SteamUserStats()->SetStat( szStatName, classStats.maxMVM.m_iStat[pClassStatMap[iStat].iStat] );
+				SetSteamStat( szStatName, classStats.maxMVM.m_iStat[pClassStatMap[iStat].iStat] );
 
 				iStat++;
 			}
@@ -320,6 +339,10 @@ void CTFSteamStats::UploadStats()
 	{
 		const MapDef_t* pMap = GetItemSchema()->GetMasterMapDefByIndex( i );
 
+		// Map 0 is the "Missing" placeholder, which has no stats in Steam
+		if ( pMap->m_nDefIndex == 0 )
+			continue;
+
 		// Set generic stats:
 		MapStats_t &mapStats = CTFStatPanel::GetMapStats( pMap->GetStatsIdentifier() );
 		for ( int iStat = 0; iStat < ARRAYSIZE( g_SteamMapStats ); iStat++ )
@@ -327,7 +350,7 @@ void CTFSteamStats::UploadStats()
 			char szStatName[256];
 
 			Q_snprintf( szStatName, ARRAYSIZE( szStatName ), "%s.accum.%s", pMap->pszMapName, g_SteamMapStats[iStat].pszName );
-			steamapicontext->SteamUserStats()->SetStat( szStatName, mapStats.accumulated.m_iStat[g_SteamMapStats[iStat].iStat] );
+			SetSteamStat( szStatName, mapStats.accumulated.m_iStat[g_SteamMapStats[iStat].iStat] );
 		}
 	}
 

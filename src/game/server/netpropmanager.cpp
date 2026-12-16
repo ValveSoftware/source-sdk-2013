@@ -27,6 +27,25 @@ const char *ArrayElementNameForIdx( size_t i )
 }
 
 //-----------------------------------------------------------------------------
+static bool IsSendPropDirectlyAddressable( const SendProp *pSendProp )
+{
+	if ( !pSendProp || pSendProp->GetExtraData() )
+		return false;
+
+	switch ( pSendProp->GetType() )
+	{
+	case DPT_DataTable:
+		return pSendProp->GetDataTableProxyFn() != SendProxy_DataTablePtrToDataTable;
+	case DPT_Array:
+		return pSendProp->GetElementStride() > 0 &&
+			!pSendProp->GetArrayLengthProxy() &&
+			IsSendPropDirectlyAddressable( pSendProp->GetArrayProp() );
+	default:
+		return true;
+	}
+}
+
+//-----------------------------------------------------------------------------
 CNetPropManager::~CNetPropManager()
 {
 	m_PropCache.PurgeAndDeleteElements();
@@ -52,7 +71,7 @@ SendProp *CNetPropManager::SearchSendTable( SendTable *pSendTable, const char *p
 
 		// Search nested tables
 		SendTable *pInternalSendTable = pSendProp->GetDataTable();
-		if ( pInternalSendTable && pSendProp->GetOffset() == 0 )
+		if ( pInternalSendTable && pSendProp->GetOffset() == 0 && IsSendPropDirectlyAddressable( pSendProp ) )
 		{
 			pSendProp = SearchSendTable( pInternalSendTable, pszProperty );
 			if ( pSendProp )
@@ -99,6 +118,53 @@ const char *s_pszBannedNetProps[]
 	"AccountID",
 };
 
+
+//-----------------------------------------------------------------------------
+// Finds the char array field in a datamap that contains the given byte offset
+// and returns the number of bytes from that offset to the end of the array, or
+// 0 if no such field is found. SendPropString does not keep the size of the
+// buffer it was declared with, so this is used to find the real size of a
+// networked string before writing to it.
+//-----------------------------------------------------------------------------
+static int FindCharArraySizeAtOffset( datamap_t *pMap, int nTargetOffset, int nBaseOffset = 0 )
+{
+	for ( ; pMap; pMap = pMap->baseMap )
+	{
+		for ( int field = 0; field < pMap->dataNumFields; field++ )
+		{
+			const typedescription_t &td = pMap->dataDesc[field];
+			if ( td.flags & ( FTYPEDESC_INPUT | FTYPEDESC_FUNCTIONTABLE | FTYPEDESC_PTR ) )
+				continue;
+
+			int nFieldStart = nBaseOffset + td.fieldOffset[TD_OFFSET_NORMAL];
+
+			if ( td.fieldType == FIELD_CHARACTER && td.fieldSize > 1 )
+			{
+				int nFieldEnd = nFieldStart + td.fieldSizeInBytes;
+				if ( nTargetOffset >= nFieldStart && nTargetOffset < nFieldEnd )
+					return nFieldEnd - nTargetOffset;
+			}
+			else if ( td.fieldType == FIELD_EMBEDDED && td.td && td.fieldSize > 0 )
+			{
+				// For embedded fields, fieldSizeInBytes is the size of ONE element, not the
+				// whole array (see DEFINE_EMBEDDED_ARRAY and the FIELD_EMBEDDED case in CSave::WriteFields)
+				int nStride = td.fieldSizeInBytes;
+				int nTotalSize = nStride * td.fieldSize;
+				if ( nStride <= 0 || nTargetOffset < nFieldStart || nTargetOffset >= nFieldStart + nTotalSize )
+					continue;
+
+				int nElement = ( nTargetOffset - nFieldStart ) / nStride;
+				int nSize = FindCharArraySizeAtOffset( td.td, nTargetOffset, nFieldStart + nElement * nStride );
+				if ( nSize > 0 )
+					return nSize;
+			}
+		}
+	}
+
+	return 0;
+}
+
+
 //-----------------------------------------------------------------------------
 inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEntity* pBaseEntity, const char *pszProperty, int element )
 {
@@ -137,6 +203,7 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 	int offset = 0;
 	bool bSendTableOnly = false;
 	bool bDataMapOnly = false;
+	bool bSendPropNotAddressable = false;
 	
 	typedescription_t *pTypeDesc = NULL;
 	SendProp *pSendProp = NULL;
@@ -183,6 +250,12 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 						if ( pSendProp )
 							offset += pSendProp->GetOffset();
 					}
+					break;
+				}
+
+				if ( !IsSendPropDirectlyAddressable( pSendProp ) )
+				{
+					bSendPropNotAddressable = true;
 					break;
 				}
 
@@ -235,7 +308,7 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 	PropInfo_t  propInfo;
 	if ( pSendProp )
 	{
-		if ( element < 0 )
+		if ( element < 0 || bSendPropNotAddressable || !IsSendPropDirectlyAddressable( pSendProp ) )
 		{
 			propInfo.m_eType = Type_InvalidOrMax;
 			propInfo.m_IsPropValid = false;
@@ -259,6 +332,12 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 				return propInfo;
 			}
 			pSendProp = pArrayTable.GetProp( element );
+			if ( !IsSendPropDirectlyAddressable( pSendProp ) )
+			{
+				propInfo.m_eType = Type_InvalidOrMax;
+				propInfo.m_IsPropValid = false;
+				return propInfo;
+			}
 			propInfo.m_nOffset += pSendProp->GetOffset();
 		}
 		else if ( ePropType == Type_Array )
@@ -274,6 +353,13 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 			propInfo.m_nOffset += ( element * pSendProp->GetElementStride() );
 			pSendProp = pSendProp->GetArrayProp();
 			propInfo.m_nOffset += pSendProp->GetOffset();
+		}
+
+		if ( propInfo.m_nOffset < (int)sizeof( void * ) )
+		{
+			propInfo.m_eType = Type_InvalidOrMax;
+			propInfo.m_IsPropValid = false;
+			return propInfo;
 		}
 
 		ePropType = (NetPropType)pSendProp->GetType();
@@ -302,7 +388,23 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 		propInfo.m_IsPropValid = true;
 
 		if ( propInfo.m_eType == Type_String )
-			propInfo.m_nPropLen = DT_MAX_STRING_BUFFERSIZE;
+		{
+			// The SendProp doesn't record its buffer size, so take it from the
+			// datadesc entry for the same memory. If the size can't be found,
+			// 0 makes SetPropString refuse the write.
+			// (pDataMap may have been walked into a nested map above, so use the root.)
+			datamap_t *pStringDataMap = pBaseEntity->GetDataDescMap();
+			if ( dynamic_cast<CGameRulesProxy*>( pBaseEntity ) )
+			{
+				// Send props on a game rules proxy point into the game rules object, not the
+				// proxy entity, so the size has to come from the game rules' own datadesc.
+				// If there isn't one, NULL refuses the write.
+				CGameRules *pGameRules = GameRules();
+				pStringDataMap = pGameRules ? pGameRules->GetNetPropDataMap() : NULL;
+			}
+			int nBufferSize = FindCharArraySizeAtOffset( pStringDataMap, propInfo.m_nOffset );
+			propInfo.m_nPropLen = MIN( nBufferSize, DT_MAX_STRING_BUFFERSIZE );
+		}
 	}
 	else if ( (pTypeDesc) && (!(pTypeDesc->flags & FTYPEDESC_INPUT) && !(pTypeDesc->flags & FTYPEDESC_OUTPUT) && !(pTypeDesc->flags & FTYPEDESC_FUNCTIONTABLE)) )
 	{
@@ -424,7 +526,8 @@ inline CNetPropManager::PropInfo_t CNetPropManager::GetEntityPropInfo( CBaseEnti
 			}
 		}
 
-		propInfo.m_nPropLen = pTypeDesc->fieldSize;
+		// m_nOffset already points at 'element', so only the rest of the array is writable
+		propInfo.m_nPropLen = pTypeDesc->fieldSize - element;
 	}
 	else
 	{
@@ -473,7 +576,7 @@ int CNetPropManager::GetPropIntArray( HSCRIPT hEnt, const char *pszProperty, int
 	PropInfo_t propInfo = GetEntityPropInfo( pBaseEntity, pszProperty, element );
 
 	// Property must be valid
-	if ( (!propInfo.m_IsPropValid) || (propInfo.m_eType != Type_Int && propInfo.m_eType != Type_Bool && propInfo.m_eType != Type_EHandle && propInfo.m_eType != Type_ClassPtr) )
+	if ( (!propInfo.m_IsPropValid) || (propInfo.m_eType != Type_Int && propInfo.m_eType != Type_Bool && propInfo.m_eType != Type_EHandle) )
 		return -1;
 
 	void *pBaseEntityOrGameRules = pBaseEntity;
@@ -539,7 +642,7 @@ void CNetPropManager::SetPropIntArray( HSCRIPT hEnt, const char *pszProperty, in
 
 	PropInfo_t propInfo = GetEntityPropInfo( pBaseEntity, pszProperty, element );
 
-	if ( (!propInfo.m_IsPropValid) || (propInfo.m_eType != Type_Int && propInfo.m_eType != Type_Bool && propInfo.m_eType != Type_EHandle && propInfo.m_eType != Type_ClassPtr) )
+	if ( (!propInfo.m_IsPropValid) || (propInfo.m_eType != Type_Int && propInfo.m_eType != Type_Bool && propInfo.m_eType != Type_EHandle) )
 		return;
 
 	void *pBaseEntityOrGameRules = pBaseEntity;
@@ -688,7 +791,11 @@ HSCRIPT CNetPropManager::GetPropEntityArray( HSCRIPT hEnt, const char *pszProper
 		pPropEntity = CBaseEntity::Instance( baseHandle );
 	}
 	else
+	{
 		pPropEntity = *(CBaseEntity **)pEntityPropData;
+		if ( !gEntList.IsEntityPtr( pPropEntity ) )
+			pPropEntity = NULL;
+	}
 
 	return ToHScript( pPropEntity );
 }
@@ -710,7 +817,7 @@ void CNetPropManager::SetPropEntityArray( HSCRIPT hEnt, const char *pszProperty,
 
 	PropInfo_t propInfo = GetEntityPropInfo( pBaseEntity, pszProperty, element );
 
-	if ( (!propInfo.m_IsPropValid) || (propInfo.m_eType != Type_EHandle && propInfo.m_eType != Type_ClassPtr) )
+	if ( (!propInfo.m_IsPropValid) || (propInfo.m_eType != Type_EHandle) )
 		return;
 
 	void *pBaseEntityOrGameRules = pBaseEntity;
@@ -724,16 +831,11 @@ void CNetPropManager::SetPropEntityArray( HSCRIPT hEnt, const char *pszProperty,
 	uint8 *pEntityPropData = (uint8 *)pBaseEntityOrGameRules + propInfo.m_nOffset;
 
 	CBaseEntity *pOtherEntity = ToEnt( hPropEnt );
-	if ( propInfo.m_eType == Type_EHandle )
-	{
-		CBaseHandle &baseHandle = *(CBaseHandle *)pEntityPropData;
-		if ( !pOtherEntity )
-			baseHandle.Set( NULL );
-		else
-			baseHandle.Set( (IHandleEntity *)pOtherEntity );
-	}
+	CBaseHandle &baseHandle = *(CBaseHandle *)pEntityPropData;
+	if ( !pOtherEntity )
+		baseHandle.Set( NULL );
 	else
-		*(CBaseEntity **)pEntityPropData = pOtherEntity;
+		baseHandle.Set( (IHandleEntity *)pOtherEntity );
 
 	if ( propInfo.m_bIsSendProp )
 	{
@@ -900,6 +1002,12 @@ void CNetPropManager::SetPropStringArray( HSCRIPT hEnt, const char *pszProperty,
 	}
 	else
 	{
+		if ( propInfo.m_nPropLen <= 0 )
+		{
+			Warning( "NetProps.SetPropString: can't determine the buffer size of '%s' on %s, not setting it\n", pszProperty, pBaseEntity->GetClassname() );
+			return;
+		}
+
 		char* strDest = (char *)pEntityPropData;
 		V_strncpy( strDest, value, propInfo.m_nPropLen );
 	}
@@ -1095,6 +1203,9 @@ void CNetPropManager::StoreSendPropValue( SendProp *pSendProp, CBaseEntity *pBas
 			return;
 	}
 
+	if ( !IsSendPropDirectlyAddressable( pSendProp ) || iOffset + pSendProp->GetOffset() < (int)sizeof( void * ) )
+		return;
+
 	uint8 *pEntityPropData = (uint8 *)pBaseEntityOrGameRules + iOffset + pSendProp->GetOffset();
 
 	switch (pSendProp->GetType())
@@ -1249,7 +1360,7 @@ void CNetPropManager::StoreDataPropValue( typedescription_t *pTypeDesc, CBaseEnt
 	case FIELD_CLASSPTR:
 		{
 			CBaseEntity *pPropEntity = *(CBaseEntity **)pEntityPropData;
-			if ( pPropEntity )
+			if ( pPropEntity && gEntList.IsEntityPtr( pPropEntity ) )
 				g_pScriptVM->SetValue( hTable, pszPropName, ToHScript( pPropEntity ) );
 			else
 				g_pScriptVM->SetValue( hTable, pszPropName, NULL );
@@ -1285,6 +1396,9 @@ void CNetPropManager::CollectNestedSendProps( SendTable *pSendTable, CBaseEntity
 	{
 		SendProp *pSendProp = pSendTable->GetProp( nPropIdx );
 		if ( pSendProp->IsExcludeProp() )
+			continue;
+
+		if ( !IsSendPropDirectlyAddressable( pSendProp ) )
 			continue;
 
 		const char *pszPropName = pSendProp->GetName();

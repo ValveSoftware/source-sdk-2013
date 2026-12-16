@@ -539,6 +539,10 @@ void CHudBaseDeathNotice::FireGameEvent( IGameEvent *event )
 				{
 					Q_strncpy( m_DeathNotices[ iMsg ].szIcon, "d_resurfacer", ARRAYSIZE( m_DeathNotices[ iMsg ].szIcon ) );
 				}
+				else if ( FStrEq( mapname, "koth_trainsawlaser" ) )
+				{
+					Q_strncpy( m_DeathNotices[ iMsg ].szIcon, "d_trainsawlaser", ARRAYSIZE( m_DeathNotices[ iMsg ].szIcon ) );
+				}
 				else
 #endif // TF_CLIENT_DLL
 				{

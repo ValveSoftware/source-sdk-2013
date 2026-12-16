@@ -463,6 +463,12 @@ void virtualmodel_t::AppendPoseParameters( int group, const studiohdr_t *pStudio
 		}
 		if (k == numCheck)
 		{
+			if ( pose.Count() >= MAXSTUDIOPOSEPARAM )
+			{
+				m_group[ group ].masterPose[ j ] = -1;
+				continue;
+			}
+
 			// no duplication
 			virtualgeneric_t tmp;
 			tmp.group = group;

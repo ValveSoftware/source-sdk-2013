@@ -12,6 +12,7 @@
 
 #include "tier0/platform.h"
 
+class IFileSystem;
 
 //-----------------------------------------------------------------------------
 // Purpose: Interface to registry
@@ -24,7 +25,7 @@ public:
 	virtual ~IRegistry() {}
 
 	// Init/shutdown
-	virtual bool			Init( const char *platformName ) = 0;
+	virtual bool			Init( IFileSystem *pFileSystem, const char *platformName ) = 0;
 	virtual void			Shutdown( void ) = 0;
 
 	// Read/write integers
@@ -45,7 +46,7 @@ public:
 extern IRegistry *registry;
 
 // Creates it and calls Init
-IRegistry *InstanceRegistry( char const *subDirectoryUnderValve );
+IRegistry *InstanceRegistry( IFileSystem *pFileSystem, char const *subDirectoryUnderValve );
 // Calls Shutdown and deletes it
 void ReleaseInstancedRegistry( IRegistry *reg );
 

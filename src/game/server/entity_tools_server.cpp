@@ -526,6 +526,19 @@ void CC_Ent_Keyvalue( const CCommand &args )
 	}
 
 	CBasePlayer *pPlayer = ToBasePlayer( UTIL_GetCommandClient() );
+
+	// Restrict unprivileged users for the same reason as ent_create keyvalues and ent_fire: keyvalues
+	// can wire up outputs (e.g. OnStartTouch -> RunScriptCode), which lets a client run arbitrary
+	// server commands or VScript. The server console/rcon and the listen-server host are allowed.
+	if ( !UTIL_IsCommandIssuedByServerAdmin() && !UTIL_CanPlayerUseEntityIO( pPlayer ) )
+	{
+		if ( pPlayer )
+		{
+			ClientPrint( pPlayer, HUD_PRINTCONSOLE, "ent_keyvalue: restricted to the server host/admin.\n" );
+		}
+		return;
+	}
+
 	CBaseEntity *pEnt;
 	if ( FStrEq( args[1], "" ) || FStrEq( args[1], "!picker" ) )
 	{

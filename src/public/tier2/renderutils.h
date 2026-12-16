@@ -22,6 +22,17 @@ class QAngle;
 class IMaterial;
 struct matrix3x4_t;
 
+enum EDebugMaterial
+{
+	kDebugMaterialWireframe,
+	kDebugMaterialWireframeIgnoreZ,
+	kDebugMaterialVertexColor,
+	kDebugMaterialVertexColorIgnoreZ,
+
+	kDebugMaterial_Count
+};
+
+IMaterial* RenderUtil_GetDebugMaterial( EDebugMaterial eMaterial );
 
 // Renders a wireframe sphere
 void RenderWireframeSphere( const Vector &vCenter, float flRadius, int nTheta, int nPhi, Color c, bool bZBuffer );

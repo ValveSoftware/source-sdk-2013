@@ -25,6 +25,7 @@ public:
 	virtual ~CTeam( void );
 
 	DECLARE_SERVERCLASS();
+	DECLARE_DATADESC();
 
 	virtual void Precache( void ) { return; };
 
