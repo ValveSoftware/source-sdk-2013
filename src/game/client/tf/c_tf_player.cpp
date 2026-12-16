@@ -757,6 +757,11 @@ void C_TFRagdoll::CreateTFRagdoll()
 		if ( !pPlayer->IsLocalPlayer() && pPlayer->IsInterpolationEnabled() )
 		{
 			Interp_Copy( pPlayer );
+			
+			Vector closestDist = ( ( ( pPlayer->GetRenderOrigin() - m_vecRagdollOrigin ).Length() <= 0 ) ? pPlayer->GetRenderOrigin() : m_vecRagdollOrigin );
+
+			SetNetworkOrigin( closestDist );
+			SetAbsOrigin( closestDist );
 
 			SetAbsAngles( pPlayer->GetRenderAngles() );
 			GetRotationInterpolator().Reset();
