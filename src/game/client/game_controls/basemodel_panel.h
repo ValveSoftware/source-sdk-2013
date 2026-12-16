@@ -178,6 +178,7 @@ public:
 	virtual void OnKeyCodeReleased( vgui::KeyCode code );
 	virtual void OnMousePressed ( vgui::MouseCode code );
 	virtual void OnMouseReleased( vgui::MouseCode code );
+	virtual void OnMouseDoublePressed( vgui::MouseCode code );
 	virtual void OnCursorMoved( int x, int y );
 	virtual void OnMouseWheeled( int delta );
 	bool		 BIsBeingManipulated() const { return m_bMousePressed; }
