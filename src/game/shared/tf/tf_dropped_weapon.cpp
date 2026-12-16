@@ -423,14 +423,13 @@ void CTFDroppedWeapon::ClientThink()
 	if ( bShouldGlowForLocalPlayer )
 	{
 		// ignore the item that the player's equipped
-		int iLoadoutSlot = 0;
-		CTFItemDefinition *pItemDef = m_Item.GetStaticData();
-		if ( pItemDef )
+		int iClass = pTFPlayer->GetPlayerClass()->GetClassIndex();
+		const CEconItemView *pPickupItem = GetItemForClass( iClass );
+		if ( pPickupItem )
 		{
-			int iClass = pTFPlayer->GetPlayerClass()->GetClassIndex();
-			iLoadoutSlot = pItemDef->GetLoadoutSlot( iClass );
+			int iLoadoutSlot = pPickupItem->GetStaticData()->GetLoadoutSlot( iClass );
 			CTFWeaponBase *pWeapon = dynamic_cast< CTFWeaponBase* >( pTFPlayer->GetEntityForLoadoutSlot( iLoadoutSlot ) );
-			if ( pWeapon && *pWeapon->GetAttributeContainer()->GetItem() == m_Item )
+			if ( pWeapon && *pWeapon->GetAttributeContainer()->GetItem() == *pPickupItem )
 			{
 				bShouldGlowForLocalPlayer = false;
 			}
@@ -481,6 +480,40 @@ bool CTFDroppedWeapon::IsVisibleToTargetID( void ) const
 }
 
 #endif // CLIENT_DLL
+
+//-----------------------------------------------------------------------------
+// Purpose: Returns the item a player of this class gets by picking this weapon up
+//-----------------------------------------------------------------------------
+const CEconItemView *CTFDroppedWeapon::GetItemForClass( int iClass ) const
+{
+	const CEconItemView *pItem = GetItem();
+	if ( !pItem->IsValid() )
+		return NULL;
+
+	const CTFItemDefinition *pItemDef = pItem->GetStaticData();
+	if ( !pItemDef )
+		return NULL;
+
+	if ( pItemDef->CanBeUsedByClass( iClass ) )
+		return pItem;
+
+	// Stock shotguns are separate items for each class, so use our own stock one
+	if ( !pItemDef->IsBaseItem() || !pItemDef->GetItemClass() )
+		return NULL;
+
+	const int iSlots[] = { LOADOUT_POSITION_PRIMARY, LOADOUT_POSITION_SECONDARY, LOADOUT_POSITION_MELEE };
+	for ( int i = 0; i < ARRAYSIZE( iSlots ); i++ )
+	{
+		const CEconItemView *pBaseItem = TFInventoryManager()->GetBaseItemForClass( iClass, iSlots[i] );
+		if ( !pBaseItem || !pBaseItem->IsValid() || !pBaseItem->GetStaticData()->GetItemClass() )
+			continue;
+
+		if ( !V_stricmp( pBaseItem->GetStaticData()->GetItemClass(), pItemDef->GetItemClass() ) )
+			return pBaseItem;
+	}
+
+	return NULL;
+}
 
 #ifdef GAME_DLL
 #define MAX_DROPPED_WEAPON_COUNT	32

@@ -14743,10 +14743,14 @@ bool CTFPlayer::CanPickupDroppedWeapon( const CTFDroppedWeapon *pWeapon )
 	if ( !GetActiveTFWeapon() || !GetActiveTFWeapon()->CanPickupOtherWeapon() )
 		return false;
 
-	int iItemSlot = pWeapon->GetItem()->GetStaticData()->GetLoadoutSlot( iClass );
+	const CEconItemView *pItem = pWeapon->GetItemForClass( iClass );
+	if ( !pItem )
+		return false;
+
+	int iItemSlot = pItem->GetStaticData()->GetLoadoutSlot( iClass );
 	CBaseEntity *pOwnedWeaponToDrop = GetEntityForLoadoutSlot( iItemSlot );
 
-	return pOwnedWeaponToDrop && pWeapon->GetItem()->GetStaticData()->CanBeUsedByClass( iClass ) && IsValidPickupWeaponSlot( iItemSlot );
+	return pOwnedWeaponToDrop && IsValidPickupWeaponSlot( iItemSlot );
 }
 
 
