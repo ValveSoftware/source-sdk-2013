@@ -171,6 +171,10 @@ CEconEntity::CEconEntity()
 	m_cFlexDelayedWeight = 0;
 	m_iNumOwnerValidationRetries = 0;
 #endif
+
+	m_mapTimedAttributes.SetLessFunc( UtlStringCaseInsensitiveLessFunc );
+
+	SetContextThink( &CEconEntity::EconEntityThink, gpGlobals->curtime, "EconEntityThink" );
 }
 
 //-----------------------------------------------------------------------------
@@ -325,6 +329,29 @@ float CEconEntity::ScriptGetAttribute( const char *pName, float flFallbackValue 
 	}
 
 	return flFallbackValue;
+}
+
+void CEconEntity::EconEntityThink()
+{
+	bool bShouldCheckCustomAttributes = m_mapTimedAttributes.Count() > 0;
+	while ( bShouldCheckCustomAttributes )
+	{
+		bShouldCheckCustomAttributes = false;
+		FOR_EACH_MAP_FAST( m_mapTimedAttributes, i )
+		{
+			float flExpireTime = m_mapTimedAttributes[i];
+			if ( flExpireTime > 0 && gpGlobals->curtime > flExpireTime )
+			{
+				const char* pszAttributeName = m_mapTimedAttributes.Key( i );
+				RemoveAttribute( pszAttributeName );
+
+				bShouldCheckCustomAttributes = true;
+				break;
+			}
+		}
+	}
+
+	SetContextThink( &CEconEntity::EconEntityThink, gpGlobals->curtime, "EconEntityThink" );
 }
 
 //-----------------------------------------------------------------------------
