@@ -26,7 +26,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
-ConVar tf_item_selection_panel_sort_type( "tf_item_selection_panel_sort_type", 0, FCVAR_NONE, "0 - Sort is off, 1 - Sort is Alphabet (Pub)" );
+ConVar tf_item_selection_panel_sort_type( "tf_item_selection_panel_sort_type", "0", FCVAR_ARCHIVE, "0 - Sort by descending item ID, 1 - Sort alphabetically, 2 - Sort by backpack position" );
 
 const char *g_szEquipSlotHeader[] = 
 {
@@ -749,18 +749,28 @@ struct RarityEconIdKey
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-static int SortRarityEconIdKeysBackpack ( CEconItemView *const *a, CEconItemView *const *b )
+static int SortRarityEconIdKeysBackpack ( const CEquippableItemsForSlotGenerator::CEquippableResult *a, const CEquippableItemsForSlotGenerator::CEquippableResult *b )
 {
 	Assert( a );
-	Assert( *a );
+	Assert( a->m_pEconItemView );
 	Assert( b );
-	Assert( *b );
+	Assert( b->m_pEconItemView );
 
-	// Sorting by the backpack order doesn't need to check any subproperties like level because
-	// every item should have a unique backpack slot already/
-	return ExtractBackpackPositionFromBackend( (*a)->GetInventoryPosition() ) < ExtractBackpackPositionFromBackend( (*b)->GetInventoryPosition() )
-		? -1
-		: 1;
+	// Use the same backpack positions as the backpack panel.
+	const int iPositionA = InventoryManager()->GetBackpackPositionFromBackend( a->m_pEconItemView->GetInventoryPosition() );
+	const int iPositionB = InventoryManager()->GetBackpackPositionFromBackend( b->m_pEconItemView->GetInventoryPosition() );
+
+	// Items without a backpack slot (e.g. stock items) go after positioned items.
+	if ( ( iPositionA <= 0 ) != ( iPositionB <= 0 ) )
+		return iPositionA <= 0 ? 1 : -1;
+
+	if ( iPositionA > 0 && iPositionA != iPositionB )
+		return iPositionA < iPositionB ? -1 : 1;
+
+	// Equal positions can occur. Use item IDs as a deterministic tie-breaker.
+	const itemid_t ulItemIDA = a->m_pEconItemView->GetID();
+	const itemid_t ulItemIDB = b->m_pEconItemView->GetID();
+	return ulItemIDA > ulItemIDB ? -1 : ulItemIDA < ulItemIDB ? 1 : 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -978,6 +988,7 @@ CEquippableItemsForSlotGenerator::CEquippableItemsForSlotGenerator( int iClass, 
 	{
 		case 0:			m_vecDisplayItems.Sort( &SortRarityEconIdKeysDate );					break;
 		case 1:			m_vecDisplayItems.Sort( &SortRarityEconIdKeysAlphabetical );			break;
+		case 2:			m_vecDisplayItems.Sort( &SortRarityEconIdKeysBackpack );				break;
 	}
 }
 
