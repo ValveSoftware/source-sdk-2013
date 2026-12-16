@@ -86,6 +86,7 @@ private:
 
 	
 	bool				m_bUsePlayerModel;
+	bool				m_bUpdateModelPanelWhenAlive;
 };
 
 //-----------------------------------------------------------------------------
