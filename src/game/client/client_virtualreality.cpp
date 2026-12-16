@@ -9,6 +9,7 @@
 #include "client_virtualreality.h"
 
 #include "materialsystem/itexture.h"
+#include "materialsystem/imaterialvar.h"
 #include "materialsystem/materialsystem_config.h"
 #include "view_shared.h"
 #include "view_scene.h"
@@ -22,6 +23,22 @@
 #include "tier0/vprof_telemetry.h"
 #include <time.h>
 #include "steam/steam_api.h"
+#ifdef TF_CLIENT_DLL
+#include "c_tf_player.h"
+#include "iinput.h"
+#endif
+
+static bool IsVRThirdPersonTauntCamera()
+{
+#ifdef TF_CLIENT_DLL
+	C_TFPlayer *player = C_TFPlayer::GetLocalTFPlayer();
+	// Include the camera's blend back to first person, not just the condition.
+	return player && player->IsAlive() && !player->IsObserver() &&
+		player->IsTauntCameraActive() && input->CAM_IsThirdPerson();
+#else
+	return false;
+#endif
+}
 
 const char *COM_GetModDirectory(); // return the mod dir (rather than the complete -game param, which can be a path)
 
@@ -325,6 +342,10 @@ InitReturnVal_t	CClientVirtualReality::Init()
 // --------------------------------------------------------------------
 void			CClientVirtualReality::Shutdown()
 {
+	m_InWorldUIMaterial.Shutdown();
+	m_InWorldUIOpaqueMaterial.Shutdown();
+	m_BlackMaterial.Shutdown();
+	m_MirrorMaterial.Shutdown();
 	BaseClass::Shutdown();
 }
 
@@ -332,12 +353,45 @@ void			CClientVirtualReality::Shutdown()
 // --------------------------------------------------------------------
 // Purpose: Draws the main menu in Stereo
 // --------------------------------------------------------------------
+void CClientVirtualReality::UpdateMenuViewport()
+{
+	if ( !UseVR() || !CommandLine()->CheckParm( "-openvr" ) )
+		return;
+	int width, height;
+	const bool inMap = engine->IsInGame();
+	// GameUI retains its desktop-sized layout across map transitions. The
+	// in-game UI target follows the same video mode, independently of eye resolution.
+	materials->GetBackBufferDimensions( width, height );
+	if ( width <= 0 || height <= 0 )
+		return;
+	int previousWidth, previousHeight;
+	vgui::surface()->GetScreenSize( previousWidth, previousHeight );
+	if ( previousWidth != width || previousHeight != height )
+	{
+		// Set this before VGUI layout/painting, never midway through a capture.
+		g_pMatSystemSurface->ForceScreenSizeOverride( true, width, height );
+		// Updating the override alone leaves GameUI's cached scheme/layout at
+		// the activation resolution. Notify VGUI only on actual size changes.
+		vgui::surface()->OnScreenSizeChanged( previousWidth, previousHeight );
+		vgui::VPANEL gameUIRoot = enginevgui->GetPanel( PANEL_GAMEUIDLL );
+		if ( gameUIRoot ) vgui::ipanel()->SetSize( gameUIRoot, width, height );
+		vgui::VPANEL root = enginevgui->GetPanel( PANEL_CLIENTDLL );
+		if ( root ) vgui::ipanel()->SetSize( root, width, height );
+		root = enginevgui->GetPanel( PANEL_CLIENTDLL_TOOLS );
+		if ( root ) vgui::ipanel()->SetSize( root, width, height );
+	}
+	// Model previews must use the same full desktop viewport as the surrounding
+	// 2D menu. In-map rendering retains its existing target/viewport handling.
+	if ( !inMap )
+		g_pMatSystemSurface->SetFullscreenViewportAndRenderTarget( 0, 0, width, height, NULL );
+}
+
 void CClientVirtualReality::DrawMainMenu()
 {
 	// have to draw the UI in stereo via the render texture or it won't fuse properly
 
 	// Draw it into the render target first
-	ITexture *pTexture = materials->FindTexture( "_rt_gui", NULL, false );
+	ITexture *pTexture = materials->FindTexture( CommandLine()->CheckParm( "-openvr" ) ? "_rt_OpenVRMenu" : "_rt_gui", NULL, false );
 	Assert( pTexture );
 	if( !pTexture) 
 		return;
@@ -346,42 +400,31 @@ void CClientVirtualReality::DrawMainMenu()
 	int viewActualWidth = pTexture->GetActualWidth();
 	int viewActualHeight = pTexture->GetActualHeight();
 
-	int viewWidth, viewHeight;
-	vgui::surface()->GetScreenSize( viewWidth, viewHeight );
-
-	// clear depth in the backbuffer before we push the render target
-	pRenderContext->ClearBuffers( false, true, true );
-
-	// constrain where VGUI can render to the view
-	pRenderContext->PushRenderTargetAndViewport( pTexture, NULL, 0, 0, viewActualWidth, viewActualHeight );
-	pRenderContext->OverrideAlphaWriteEnable( true, true );
-
-	// clear the render target 
-	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
-	pRenderContext->ClearBuffers( true, false );
-
-	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "VGui_DrawHud", __FUNCTION__ );
-
-	// Make sure the client .dll root panel is at the proper point before doing the "SolveTraverse" calls
-	vgui::VPANEL root = enginevgui->GetPanel( PANEL_CLIENTDLL );
-	if ( root != 0 )
+	// VGUI always renders at its own stable logical resolution. HMD resolution
+	// belongs to the eye targets and must not alter panel layout or model views.
+	// GameUI has already produced the authoritative menu image on the companion
+	// backbuffer by FRAME_RENDER_END. Capturing it avoids a second VGui_Paint,
+	// which otherwise advances model panels twice and produces visible temporal
+	// disagreement/flicker in the headset.
 	{
-		vgui::ipanel()->SetSize( root, viewWidth, viewHeight );
+		// GameUI has already painted the companion buffer. Reuse that image
+		// instead of traversing every VGUI panel a second time late in the frame.
+		// The second traversal was especially harmful to model panels and caused
+		// their two renders to fight each other in the headset.
+		int backBufferWidth = 0, backBufferHeight = 0;
+		materials->GetBackBufferDimensions( backBufferWidth, backBufferHeight );
+		if ( backBufferWidth <= 0 || backBufferHeight <= 0 )
+			return;
+		Rect_t sourceRect = { 0, 0, backBufferWidth, backBufferHeight };
+		Rect_t destinationRect = { 0, 0, viewActualWidth, viewActualHeight };
+		// Model panels render through their own off-screen target. Do not inherit
+		// that target as the copy source when a loadout/model preview was the last
+		// UI operation this frame; explicitly select the companion backbuffer.
+		pRenderContext->PushRenderTargetAndViewport( NULL, 0, 0, backBufferWidth, backBufferHeight );
+		pRenderContext->CopyRenderTargetToTextureEx( pTexture, 0, &sourceRect, &destinationRect );
+		pRenderContext->PopRenderTargetAndViewport();
+		pRenderContext->Flush( true );
 	}
-	// Same for client .dll tools
-	root = enginevgui->GetPanel( PANEL_CLIENTDLL_TOOLS );
-	if ( root != 0 )
-	{
-		vgui::ipanel()->SetSize( root, viewWidth, viewHeight );
-	}
-
-	// paint the main menu and cursor
-	render->VGui_Paint( (PaintMode_t) ( PAINT_UIPANELS | PAINT_CURSOR ) );
-
-	pRenderContext->OverrideAlphaWriteEnable( false, true );
-	pRenderContext->PopRenderTargetAndViewport();
-	pRenderContext->Flush();
-
 	int leftX, leftY, leftW, leftH, rightX, rightY, rightW, rightH;
 	g_pSourceVR->GetViewportBounds( ISourceVirtualReality::VREye_Left, &leftX, &leftY, &leftW, &leftH );
 	g_pSourceVR->GetViewportBounds( ISourceVirtualReality::VREye_Right, &rightX, &rightY, &rightW, &rightH );
@@ -422,11 +465,11 @@ void CClientVirtualReality::DrawMainMenu()
 		render->Push3DView( viewEye[nView], VIEW_CLEAR_DEPTH|VIEW_CLEAR_COLOR, pColor, NULL, pDepth );
 		RenderHUDQuad( false,  false );
 		render->PopView( NULL );
-
 		PostProcessFrame( (StereoEye_t)nView );
 
 		OverlayHUDQuadWithUndistort( viewEye[nView], true, true, false );
 	}
+
 }
 
 
@@ -491,7 +534,16 @@ bool CClientVirtualReality::OverrideView ( CViewSetup *pViewMiddle, Vector *pVie
 	// Now figure out the three principal matrices: m_TorsoFromMideye, m_WorldFromMidEye, m_WorldFromWeapon
 	// m_TorsoFromMideye is done so that OverridePlayerMotion knows what to do with WASD.
 
-	switch ( m_hmmMovementActual )
+	if ( IsVRThirdPersonTauntCamera() )
+	{
+		// TF already calculated the orbit, distance and collision-adjusted origin.
+		// Add tracking to that camera without feeding it back into mouse input.
+		worldFromTorso.SetupMatrixOrgAngles( originalMiddleOrigin, originalMiddleAngles );
+		m_TorsoFromMideye = matMideyeZeroFromMideyeCurrent;
+		m_WorldFromMidEye = worldFromTorso * matMideyeZeroFromMideyeCurrent;
+		m_WorldFromWeapon = worldFromTorso;
+	}
+	else switch ( m_hmmMovementActual )
 	{
 	case HMM_SHOOTFACE_MOVEFACE:
 	case HMM_SHOOTFACE_MOVETORSO:
@@ -537,6 +589,10 @@ bool CClientVirtualReality::OverrideView ( CViewSetup *pViewMiddle, Vector *pVie
 	// Finally convert back to origin+angles that the game understands.
 	pViewMiddle->origin = m_WorldFromMidEye.GetTranslation();
 	VectorAngles ( m_WorldFromMidEye.GetForward(), m_WorldFromMidEye.GetUp(), pViewMiddle->angles );
+	// TF eye-angle networking expects signed pitch/yaw, including head tracking.
+	pViewMiddle->angles[PITCH] = clamp( AngleNormalize( pViewMiddle->angles[PITCH] ), -89.0f, 89.0f );
+	pViewMiddle->angles[YAW] = AngleNormalize( pViewMiddle->angles[YAW] );
+	pViewMiddle->angles[ROLL] = AngleNormalize( pViewMiddle->angles[ROLL] );
 
 	*pViewModelAngles = pViewMiddle->angles;
 	if ( vr_viewmodel_translate_with_head.GetBool() )
@@ -779,6 +835,14 @@ bool CClientVirtualReality::OverridePlayerMotion( float flInputSampleFrametime, 
 
 
 	m_bMotionUpdated = true;
+	if ( IsVRThirdPersonTauntCamera() )
+	{
+		// Preserve standard TF mouse/taunt steering instead of applying VR aim limits.
+		m_PlayerTorsoAngle.Init( 0.0f, curAngles[YAW], 0.0f );
+		m_WorldFromWeapon.SetupMatrixOrgAngles( m_WorldFromWeapon.GetTranslation(), curAngles );
+		m_PlayerLastMovement = curMotion;
+		return true;
+	}
 
 	// originalAngles tells us what the weapon angles were before whatever mouse, joystick, etc thing changed them - called "old"
 	// curAngles holds the new weapon angles after mouse, joystick, etc. applied.
@@ -985,6 +1049,11 @@ bool CClientVirtualReality::OverridePlayerMotion( float flInputSampleFrametime, 
 		NormalizeAngles( m_PlayerTorsoAngle );
 	}
 
+	// Keep HMD-derived command angles within TF networking ranges.
+	(*pNewAngles)[PITCH] = clamp( AngleNormalize( (*pNewAngles)[PITCH] ), -89.0f, 89.0f );
+	(*pNewAngles)[YAW] = AngleNormalize( (*pNewAngles)[YAW] );
+	(*pNewAngles)[ROLL] = AngleNormalize( (*pNewAngles)[ROLL] );
+
 	// remember the motion for stat tracking
 	m_PlayerLastMovement = *pNewMotion;
 
@@ -1047,6 +1116,10 @@ void CClientVirtualReality::CancelTorsoTransformOverride()
 
 bool CClientVirtualReality::CanOverlayHudQuad()
 {
+	// OpenVR receives completed eye images; there is no legacy post-submit HUD overlay.
+	if ( CommandLine()->CheckParm( "-openvr" ) )
+		return false;
+
 	bool bCanOverlay = true;
 
 	bCanOverlay = bCanOverlay && vr_render_hud_in_world.GetBool();
@@ -1094,13 +1167,31 @@ void CClientVirtualReality::RenderHUDQuad( bool bBlackout, bool bTranslucent )
 		IMaterial *mymat = NULL;
 		if ( bTranslucent )
 		{
-			mymat = materials->FindMaterial( "vgui/inworldui", TEXTURE_GROUP_VGUI );
+			if ( !m_InWorldUIMaterial.IsValid() )
+				m_InWorldUIMaterial.Init( "vgui/inworldui", TEXTURE_GROUP_VGUI );
+			mymat = m_InWorldUIMaterial;
 		}
 		else
 		{
-			mymat = materials->FindMaterial( "vgui/inworldui_opaque", TEXTURE_GROUP_VGUI );
+			if ( !m_InWorldUIOpaqueMaterial.IsValid() )
+				m_InWorldUIOpaqueMaterial.Init( "vgui/inworldui_opaque", TEXTURE_GROUP_VGUI );
+			mymat = m_InWorldUIOpaqueMaterial;
 		}
 		Assert( !mymat->IsErrorMaterial() );
+
+		// mat_reset_rendertargets recreates the UI targets after this material may have
+		// cached its original texture object.  Bind the current named target
+		// explicitly so the quad never samples the stale checker allocation.
+		ITexture *currentGUITexture = materials->FindTexture(
+			CommandLine()->CheckParm( "-openvr" ) ?
+				( engine->IsInGame() ? "_rt_OpenVRUI" : "_rt_OpenVRMenu" ) : "_rt_gui",
+			TEXTURE_GROUP_RENDER_TARGET, false );
+		bool foundCurrentBaseTexture = false;
+		IMaterialVar *currentBaseTextureVar = mymat->FindVar( "$basetexture", &foundCurrentBaseTexture, false );
+		if ( currentGUITexture && !currentGUITexture->IsError() && foundCurrentBaseTexture && currentBaseTextureVar )
+		{
+			currentBaseTextureVar->SetTextureValue( currentGUITexture );
+		}
 
 		IMesh *pMesh = pRenderContext->GetDynamicMesh( true, NULL, NULL, mymat );
 
@@ -1109,19 +1200,25 @@ void CClientVirtualReality::RenderHUDQuad( bool bBlackout, bool bTranslucent )
 
 		meshBuilder.Position3fv (vLR.Base() );
 		meshBuilder.TexCoord2f( 0, 1, 1 );
-		meshBuilder.AdvanceVertexF<VTX_HAVEPOS, 1>();
+		// The inworldui materials enable vertex color/alpha. Initialize every
+		// vertex instead of sampling data left in the dynamic mesh by other UI.
+		meshBuilder.Color4ub( 255, 255, 255, 255 );
+		meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
 
 		meshBuilder.Position3fv (vLL.Base());
 		meshBuilder.TexCoord2f( 0, 0, 1 );
-		meshBuilder.AdvanceVertexF<VTX_HAVEPOS, 1>();
+		meshBuilder.Color4ub( 255, 255, 255, 255 );
+		meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
 
 		meshBuilder.Position3fv (vUR.Base());
 		meshBuilder.TexCoord2f( 0, 1, 0 );
-		meshBuilder.AdvanceVertexF<VTX_HAVEPOS, 1>();
+		meshBuilder.Color4ub( 255, 255, 255, 255 );
+		meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
 
 		meshBuilder.Position3fv (vUL.Base());
 		meshBuilder.TexCoord2f( 0, 0, 0 );
-		meshBuilder.AdvanceVertexF<VTX_HAVEPOS, 1>();
+		meshBuilder.Color4ub( 255, 255, 255, 255 );
+		meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
 
 		meshBuilder.End();
 		pMesh->Draw();
@@ -1136,7 +1233,9 @@ void CClientVirtualReality::RenderHUDQuad( bool bBlackout, bool bTranslucent )
 		vbLL = 2 * vHead - vUR;
 		vbLR = 2 * vHead - vUL;
 
-		IMaterial *mymat = materials->FindMaterial( "vgui/black", TEXTURE_GROUP_VGUI );
+		if ( !m_BlackMaterial.IsValid() )
+			m_BlackMaterial.Init( "vgui/black", TEXTURE_GROUP_VGUI );
+		IMaterial *mymat = m_BlackMaterial;
 		IMesh *pMesh = pRenderContext->GetDynamicMesh( true, NULL, NULL, mymat );
 
 		// Tube around the outside.
@@ -1413,8 +1512,18 @@ void CClientVirtualReality::Activate()
 		return;
 	}
 
-	// general all-game stuff
-	engine->ExecuteClientCmd( "mat_reset_rendertargets\n" );
+	// The client-owned OpenVR backend allocates its targets during Activate.
+	// Keep the engine reset path for the legacy backend only.
+	if ( !CommandLine()->CheckParm( "-openvr" ) )
+		engine->ExecuteClientCmd( "mat_reset_rendertargets\n" );
+	if ( CommandLine()->CheckParm( "-openvr" ) &&
+		( !g_pSourceVR->GetRenderTarget( ISourceVirtualReality::VREye_Left, ISourceVirtualReality::RT_Color ) ||
+		  !g_pSourceVR->GetRenderTarget( ISourceVirtualReality::VREye_Right, ISourceVirtualReality::RT_Color ) ) )
+	{
+		Warning( "OpenVR activation failed to allocate eye targets; returning to desktop.\n" );
+		Deactivate();
+		return;
+	}
 
 	// game specific VR config
 	CUtlString sCmd;
@@ -1432,11 +1541,26 @@ void CClientVirtualReality::Activate()
 	mat_vsync.SetValue( 0 );
 #endif
 
-	g_pMatSystemSurface->ForceScreenSizeOverride(true, 640, 480 );
+	const bool clientOwnedOpenVR = CommandLine()->CheckParm( "-openvr" ) != NULL;
+	int uiWidth = 640, uiHeight = 480;
+	if ( clientOwnedOpenVR )
+		materials->GetBackBufferDimensions( uiWidth, uiHeight );
+	g_pMatSystemSurface->ForceScreenSizeOverride( true, uiWidth, uiHeight );
 	int nViewportWidth, nViewportHeight;
 
 	g_pSourceVR->GetViewportBounds( ISourceVirtualReality::VREye_Left, NULL, NULL, &nViewportWidth, &nViewportHeight );
-	g_pMatSystemSurface->SetFullscreenViewportAndRenderTarget( 0, 0, nViewportWidth, nViewportHeight, g_pSourceVR->GetRenderTarget( ISourceVirtualReality::VREye_Left, ISourceVirtualReality::RT_Color ) );
+	ITexture *fullscreenTarget = g_pSourceVR->GetRenderTarget( ISourceVirtualReality::VREye_Left, ISourceVirtualReality::RT_Color );
+	if ( clientOwnedOpenVR )
+	{
+		// Keep ordinary TF GameUI rendering on the companion backbuffer. The
+		// dedicated DrawMainMenu pass captures the backbuffer for VR UI;
+		// globally redirecting VGUI breaks nested panels and model previews.
+		nViewportWidth = uiWidth;
+		nViewportHeight = uiHeight;
+		fullscreenTarget = NULL;
+	}
+	g_pMatSystemSurface->SetFullscreenViewportAndRenderTarget( 0, 0, nViewportWidth, nViewportHeight, fullscreenTarget );
+	UpdateMenuViewport();
 
 	vgui::ivgui()->SetVRMode( true );
 
@@ -1510,7 +1634,56 @@ void CClientVirtualReality::Deactivate()
 // Called when startup is complete
 void CClientVirtualReality::StartupComplete()
 {
+	// The client-owned backend is activated explicitly with vr_activate after startup.
+	if ( CommandLine()->CheckParm( "-openvr" ) )
+		return;
+
 	if ( vr_activate_default.GetBool() || ShouldForceVRActive() )
 		Activate();
 }
 
+void CClientVirtualReality::MirrorEyeToDesktop( StereoEye_t eEye )
+{
+	if ( !UseVR() || eEye != STEREO_EYE_LEFT || !CommandLine()->CheckParm( "-openvr" ) )
+		return;
+
+	ITexture *eyeTexture = g_pSourceVR->GetRenderTarget( ISourceVirtualReality::VREye_Left,
+		ISourceVirtualReality::RT_Color );
+	if ( !eyeTexture || eyeTexture->IsError() )
+		return;
+
+	if ( !m_MirrorMaterial.IsValid() )
+		m_MirrorMaterial.Init( "vgui/openvr_mirror", TEXTURE_GROUP_VGUI );
+	if ( !m_MirrorMaterial.IsValid() || m_MirrorMaterial->IsErrorMaterial() )
+		return;
+
+	bool foundTexture = false;
+	IMaterialVar *textureVar = m_MirrorMaterial->FindVar( "$basetexture", &foundTexture, false );
+	if ( !foundTexture || !textureVar )
+		return;
+	textureVar->SetTextureValue( eyeTexture );
+
+	int width = 0, height = 0;
+	materials->GetBackBufferDimensions( width, height );
+	if ( width <= 0 || height <= 0 )
+		return;
+
+	const int eyeWidth = eyeTexture->GetActualWidth();
+	const int eyeHeight = eyeTexture->GetActualHeight();
+	if ( eyeWidth <= 0 || eyeHeight <= 0 )
+		return;
+	// Fit the full eye image into the companion window without changing the HMD view.
+	const double scale = Min( (double)width / eyeWidth, (double)height / eyeHeight );
+	const int mirrorWidth = clamp( (int)( eyeWidth * scale + 0.5 ), 1, width );
+	const int mirrorHeight = clamp( (int)( eyeHeight * scale + 0.5 ), 1, height );
+	const int mirrorX = ( width - mirrorWidth ) / 2;
+	const int mirrorY = ( height - mirrorHeight ) / 2;
+	CMatRenderContextPtr context( materials );
+	context->PushRenderTargetAndViewport( NULL, 0, 0, width, height );
+	context->ClearColor4ub( 0, 0, 0, 255 );
+	context->ClearBuffers( true, false );
+	context->DrawScreenSpaceRectangle( m_MirrorMaterial, mirrorX, mirrorY, mirrorWidth, mirrorHeight,
+		0, 0, eyeWidth - 1, eyeHeight - 1,
+		eyeWidth, eyeHeight );
+	context->PopRenderTargetAndViewport();
+}
