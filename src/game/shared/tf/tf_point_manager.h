@@ -69,6 +69,7 @@ protected:
 #ifdef GAME_DLL
 	virtual bool ShouldCollide( CBaseEntity *pEnt ) const { return true; }
 	virtual void OnCollide( CBaseEntity *pEnt, int nPointIndex ) {};
+	virtual bool CanPointHitEntity( const tf_point_t *pPoint, CBaseEntity *pEnt ) const { return true; }
 #endif // GAME_DLL
 
 #ifdef CLIENT_DLL
