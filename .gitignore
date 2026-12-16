@@ -479,6 +479,10 @@ MigrationBackup/
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
 
+# OpenVR mod runtime outputs (the SDK runtime is tracked under src/thirdparty).
+/game/mod_tf_win64.exe
+/game/openvr_api.dll
+
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
