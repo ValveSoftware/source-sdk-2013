@@ -108,6 +108,7 @@ CTFHudPlayerClass::CTFHudPlayerClass( Panel *parent, const char *name ) : Editab
 	m_nKillStreak = 0;
 
 	m_bUsePlayerModel = cl_hud_playerclass_use_playermodel.GetBool();
+	m_bUpdateModelPanelWhenAlive = false;
 
 	ListenForGameEvent( "localplayer_changedisguise" );
 	ListenForGameEvent( "post_inventory_application" );
@@ -158,6 +159,7 @@ void CTFHudPlayerClass::ApplySchemeSettings( IScheme *pScheme )
 	m_flNextThink = 0.0f;
 	m_nCloakLevel = 0;
 	m_nLoadoutPosition = LOADOUT_POSITION_PRIMARY;
+	m_bUpdateModelPanelWhenAlive = false;
 
 	m_pClassImage = FindControl<CTFClassImage>( "PlayerStatusClassImage", false );
 	m_pClassImageBG = FindControl<CTFImagePanel>( "PlayerStatusClassImageBG", false );
@@ -237,6 +239,7 @@ void CTFHudPlayerClass::OnThink()
 	bool bForceEyeUpdate = false;
 	// set our class image
 	if (	m_nClass != pPlayer->GetPlayerClass()->GetClassIndex() || bTeamChange || bCloakChange || bLoadoutPositionChange || bPlayerClassModeChange ||
+			( m_bUpdateModelPanelWhenAlive && pPlayer->IsAlive() ) ||
 			(
 				m_nClass == TF_CLASS_SPY &&
 				(
@@ -419,8 +422,11 @@ void CTFHudPlayerClass::UpdateModelPanel()
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 	if ( !pPlayer || !pPlayer->IsAlive() )
 	{
+		// we can't update the model while dead (e.g. after a team change), so do it once we're alive again
+		m_bUpdateModelPanelWhenAlive = true;
 		return;
 	}
+	m_bUpdateModelPanelWhenAlive = false;
 
 	if ( !cl_hud_playerclass_playermodel_showed_confirm_dialog.GetBool() )
 	{
