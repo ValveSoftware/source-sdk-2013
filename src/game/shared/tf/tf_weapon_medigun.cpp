@@ -835,8 +835,11 @@ medigun_charge_types CWeaponMedigun::GetChargeType( void ) const
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-void CWeaponMedigun::CycleResistType()
+void CWeaponMedigun::SetResistType( int resistType )
 {
+	if( resistType < -2 || resistType >= MEDIGUN_NUM_RESISTS )
+		return;
+
 	// Resist medigun only!
 	if( GetMedigunType() != MEDIGUN_RESIST )
 		return;
@@ -873,8 +876,17 @@ void CWeaponMedigun::CycleResistType()
 	
 #endif
 
-	m_nChargeResistType += 1;
-	m_nChargeResistType = m_nChargeResistType % MEDIGUN_NUM_RESISTS;
+	if( resistType == -1 ) // Cycle forward
+	{
+		resistType = (m_nChargeResistType + 1) % MEDIGUN_NUM_RESISTS;
+	}
+	else if( resistType == -2 ) // Cycle backward
+	{
+		resistType = (m_nChargeResistType - 1) % MEDIGUN_NUM_RESISTS;
+	}
+
+	Assert( resistType >= 0 && resistType < MEDIGUN_NUM_RESISTS );
+	m_nChargeResistType = resistType;
 
 
 #ifdef GAME_DLL

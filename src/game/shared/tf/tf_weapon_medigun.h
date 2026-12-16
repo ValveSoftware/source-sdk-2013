@@ -92,7 +92,8 @@ public:
 	bool			IsReleasingCharge( void ) const;
 	medigun_charge_types GetChargeType( void ) const;
 
-	void			CycleResistType();
+	void			SetResistType( int resistType );
+	void			CycleResistType() { SetResistType( -1 ); }
 	medigun_resist_types_t GetResistType() const;
 
 	CBaseEntity		*GetHealTarget( void ) { return IsAttachedToBuilding() ? NULL : m_hHealingTarget.Get(); }
