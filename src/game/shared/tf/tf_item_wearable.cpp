@@ -314,6 +314,18 @@ int	CTFWearable::InternalDrawModel( int flags )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Use the owner's clip plane when drawn with first person legs
+//-----------------------------------------------------------------------------
+float *CTFWearable::GetRenderClipPlane( void )
+{
+	C_TFPlayer *pOwner = ToTFPlayer( GetOwnerEntity() );
+	if ( pOwner && !IsViewModelWearable() && pOwner->ShouldDrawFirstPersonWearables() )
+		return pOwner->GetRenderClipPlane();
+
+	return BaseClass::GetRenderClipPlane();
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 bool CTFWearable::ShouldDraw()
