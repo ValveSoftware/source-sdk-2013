@@ -29,7 +29,7 @@ if [[ ! -e "$build_dir/build.ninja" ]]; then
 fi
 
 # Remove some unsupported clang commands.
-sed -i 's/-fpredictive-commoning//g; s/-fvar-tracking-assignments//g' compile_commands.json
+sed -i 's/-fpredictive-commoning//g; s/-fvar-tracking-assignments//g' "$build_dir/compile_commands.json"
 
 ninja -C "$build_dir" -j$(nproc)
 
