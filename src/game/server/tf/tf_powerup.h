@@ -73,6 +73,7 @@ protected:
 	bool			m_bRespawning;
 	bool			m_bThrownSingleInstance;
 	bool			m_bAutoMaterialize;
+	bool            m_bIsPlayerDropped;
 
 	string_t		m_iszModel;
 
