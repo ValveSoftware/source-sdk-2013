@@ -10269,6 +10269,20 @@ void C_TFPlayer::CreateBoneAttachmentsFromWearables( C_TFRagdoll *pRagdoll, bool
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Stock weapons that are hidden only to keep them out of item lists
+//          (e.g. the Soldier, Pyro and Heavy Shotguns)
+//-----------------------------------------------------------------------------
+static bool IsHiddenStockWeapon( CEconItemView *pItem )
+{
+	const CTFItemDefinition *pDef = pItem->GetStaticData();
+	if ( !pDef || !pDef->IsBaseItem() )
+		return false;
+
+	int iSlot = pDef->GetDefaultLoadoutSlot();
+	return iSlot == LOADOUT_POSITION_PRIMARY || iSlot == LOADOUT_POSITION_SECONDARY || iSlot == LOADOUT_POSITION_MELEE;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Loop through all non-standard items carried by this player, and pick the next one.
 //			pLastItem - pointer to the int that stores the last item found, for iteration purposes.
 //-----------------------------------------------------------------------------
@@ -10288,7 +10302,7 @@ CEconItemView *C_TFPlayer::GetInspectItem( int *pLastItem )
 			continue;
 
 		// don't show hidden items in the inspect panel
-		if ( pTmp->GetItemDefinition() && pTmp->GetItemDefinition()->IsHidden() )
+		if ( pTmp->GetItemDefinition() && pTmp->GetItemDefinition()->IsHidden() && !IsHiddenStockWeapon( pTmp ) )
 			continue;
 
 		if ( !pFirstItem )
