@@ -439,6 +439,10 @@ C_BasePlayer::C_BasePlayer() : m_iv_vecViewOffset( "C_BasePlayer::m_iv_vecViewOf
 	m_bResampleWaterSurface = true;
 	
 	ResetObserverMode();
+#ifdef TF_CLIENT_DLL
+	m_flObserverChaseZoom = m_flObserverChaseZoomStart = 1.0f;
+	m_flObserverChaseZoomStartTime = 0.0f;
+#endif
 
 	m_vecPredictionError.Init();
 	m_flPredictionErrorTime = 0;
@@ -601,6 +605,11 @@ void C_BasePlayer::SetObserverTarget( EHANDLE hObserverTarget )
 		// Init based on the new handle's entry index and serial number, so that it's Get()
 		// has a chance to become non-NULL even if it currently resolves to NULL.
 		m_hObserverTarget.Init( hObserverTarget.GetEntryIndex(), hObserverTarget.GetSerialNumber() );
+#ifdef TF_CLIENT_DLL
+		// Swap immediately to new player with no camera splining
+		m_flObserverChaseZoom = m_flObserverChaseZoomStart = 1.0f;
+		m_flObserverChaseZoomStartTime = 0.0f;
+#endif
 
 		IGameEvent *event = gameeventmanager->CreateEvent( "spec_target_updated" );
 		if ( event )
@@ -630,6 +639,11 @@ void C_BasePlayer::SetObserverMode ( int iNewMode )
 	if ( m_iObserverMode != iNewMode )
 	{
 		m_iObserverMode = iNewMode;
+#ifdef TF_CLIENT_DLL
+		// Change target immediately, do not spline
+		m_flObserverChaseZoom = m_flObserverChaseZoomStart = 1.0f;
+		m_flObserverChaseZoomStartTime = 0.0f;
+#endif
 		if ( IsLocalPlayer() )
 		{
 			// On a change of viewing mode or target, we may want to reset both head and torso to point at the new target.
@@ -1484,6 +1498,51 @@ Vector C_BasePlayer::GetChaseCamViewOffset( CBaseEntity *target )
 	return VEC_DEAD_VIEWHEIGHT;
 }
 
+#ifdef TF_CLIENT_DLL
+static const float TF_SPEC_ZOOM_MIN_DISTANCE = 24.0f;
+
+static void AdjustLocalObserverChaseZoom( bool bZoomIn )
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_CHASE &&
+		pPlayer->GetObserverTarget() && pPlayer->GetObserverTarget()->IsPlayer() )
+	{
+		pPlayer->AdjustObserverChaseZoom( bZoomIn );
+	}
+}
+
+CON_COMMAND_F( spec_zoom_in, "Zoom toward the spectated player", FCVAR_CLIENTCMD_CAN_EXECUTE )
+{
+	AdjustLocalObserverChaseZoom( true );
+}
+
+CON_COMMAND_F( spec_zoom_out, "Zoom away from the spectated player up to the default distance", FCVAR_CLIENTCMD_CAN_EXECUTE )
+{
+	AdjustLocalObserverChaseZoom( false );
+}
+
+float C_BasePlayer::GetObserverChaseZoom() const
+{
+	const float flZoomDuration = 0.15f;
+	float flFraction = clamp( ( gpGlobals->curtime - m_flObserverChaseZoomStartTime ) / flZoomDuration, 0.0f, 1.0f );
+	return clamp( Lerp( SimpleSpline( flFraction ), m_flObserverChaseZoomStart, m_flObserverChaseZoom ),
+		TF_SPEC_ZOOM_MIN_DISTANCE / CHASE_CAM_DISTANCE_MAX, 1.0f );
+}
+
+void C_BasePlayer::AdjustObserverChaseZoom( bool bZoomIn )
+{
+	float flTargetZoom = clamp( m_flObserverChaseZoom + ( bZoomIn ? -0.125f : 0.125f ),
+		TF_SPEC_ZOOM_MIN_DISTANCE / CHASE_CAM_DISTANCE_MAX, 1.0f );
+	if ( flTargetZoom != m_flObserverChaseZoom )
+	{
+		// Retarget from the interpolated distance so rapid wheel input cannot jump.
+		m_flObserverChaseZoomStart = GetObserverChaseZoom();
+		m_flObserverChaseZoomStartTime = gpGlobals->curtime;
+		m_flObserverChaseZoom = flTargetZoom;
+	}
+}
+#endif
+
 void C_BasePlayer::CalcChaseCamView(Vector& eyeOrigin, QAngle& eyeAngles, float& fov)
 {
 	C_BaseEntity *target = GetObserverTarget();
@@ -1589,7 +1648,17 @@ void C_BasePlayer::CalcChaseCamView(Vector& eyeOrigin, QAngle& eyeAngles, float&
 
 	VectorNormalize( forward );
 
+#ifdef TF_CLIENT_DLL
+	// Treat the standard spectate camera distance separate from what we are adding/negating with zoom
+	float flViewDistance = m_flObserverChaseDistance;
+	if ( GetObserverMode() == OBS_MODE_CHASE && target->IsPlayer() )
+	{
+		flViewDistance *= GetObserverChaseZoom();
+	}
+	VectorMA( origin, -flViewDistance, forward, viewpoint );
+#else
 	VectorMA(origin, -m_flObserverChaseDistance, forward, viewpoint );
+#endif
 
 	trace_t trace;
 	CTraceFilterNoNPCsOrPlayer filter( target, COLLISION_GROUP_NONE );

@@ -738,6 +738,21 @@ int	ClientModeShared::KeyInput( int down, ButtonCode_t keynum, const char *pszCu
 //-----------------------------------------------------------------------------
 int ClientModeShared::HandleSpectatorKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding )
 {
+#ifdef TF_CLIENT_DLL
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_CHASE &&
+		pPlayer->GetObserverTarget() && pPlayer->GetObserverTarget()->IsPlayer() &&
+		pszCurrentBinding &&
+		( Q_strcmp( pszCurrentBinding, "invprev" ) == 0 || Q_strcmp( pszCurrentBinding, "invnext" ) == 0 ) )
+	{
+		if ( down )
+		{
+			engine->ClientCmd( Q_strcmp( pszCurrentBinding, "invprev" ) == 0 ? "spec_zoom_in" : "spec_zoom_out" );
+		}
+		return 0;
+	}
+#endif
+
 	// we are in spectator mode, open spectator menu
 	if ( down && pszCurrentBinding && Q_strcmp( pszCurrentBinding, "+duck" ) == 0 )
 	{
