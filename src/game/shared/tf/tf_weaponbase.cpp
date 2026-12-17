@@ -6815,20 +6815,32 @@ void CTFWeaponBase::UpdateAllViewmodelAddons( void )
 	}
 }
 
+ConVar tf_statclock_force_sad( "tf_statclock_force_sad", "0", FCVAR_DEVELOPMENTONLY, "Force the Stat Clock's sad skin regardless of item ownership." );
+
 // StatTrak Module Testing
 void CTFWeaponBase::AddStatTrakModel( CEconItemView *pItem, int nStatTrakType, AccountID_t holderAcctId )
 {
-	// Already has module, just early out
-	if ( m_viewmodelStatTrakAddon && m_viewmodelStatTrakAddon.Get() && m_viewmodelStatTrakAddon->GetMoveParent() )
-	{
-		return;
-	}
-
 	// Something is missing, remove and return
 	if ( !pItem )
 	{
 		RemoveViewmodelStatTrak();
 		RemoveWorldmodelStatTrak();
+		return;
+	}
+
+	int nSkin = pItem->GetTeamNumber() - TF_TEAM_RED;
+	if ( tf_statclock_force_sad.GetBool() || pItem->GetAccountID() != holderAcctId )
+	{
+		nSkin += 2;	// sad skin
+	}
+
+	// Refresh existing modules so the skin override takes effect immediately.
+	if ( m_worldmodelStatTrakAddon.Get() )
+		m_worldmodelStatTrakAddon->m_nSkin = nSkin;
+
+	if ( m_viewmodelStatTrakAddon && m_viewmodelStatTrakAddon.Get() && m_viewmodelStatTrakAddon->GetMoveParent() )
+	{
+		m_viewmodelStatTrakAddon->m_nSkin = nSkin;
 		return;
 	}
 	
@@ -6857,13 +6869,6 @@ void CTFWeaponBase::AddStatTrakModel( CEconItemView *pItem, int nStatTrakType, A
 
 	float flScale = 1.0f;
 	CALL_ATTRIB_HOOK_FLOAT( flScale, weapon_stattrak_module_scale );
-
-	// Skin
-	int nSkin = pItem->GetTeamNumber() - TF_TEAM_RED;
-	if ( pItem->GetAccountID() != holderAcctId )
-	{
-		nSkin += 2;	// sad skin
-	}
 
 	// View Model / third person
 	if ( GetViewmodelAttachment() )
