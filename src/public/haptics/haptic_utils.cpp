@@ -90,7 +90,15 @@ void ConnectHaptics(CreateInterfaceFn appFactory)
 
 void DisconnectHaptics()
 {
-	delete haptics;
+	haptics->ShutdownHaptics();
+	if(pFalconModule)
+	{
+		Sys_UnloadModule(pFalconModule);
+		pFalconModule = 0;
+	}else{
+		// delete the stub.
+		delete static_cast<CHapticsStubbed *>( haptics );
+	}
 	haptics = NULL;
 }
 
