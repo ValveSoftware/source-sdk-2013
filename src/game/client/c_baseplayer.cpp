@@ -455,6 +455,8 @@ C_BasePlayer::C_BasePlayer() : m_iv_vecViewOffset( "C_BasePlayer::m_iv_vecViewOf
 	m_nForceVisionFilterFlags = 0;
 	m_nLocalPlayerVisionFlags = 0;
 
+	m_vecItemLightingOrigin.Init();
+
 	ListenForGameEvent( "base_player_teleported" );
 }
 
@@ -3070,3 +3072,27 @@ void CC_DumpClientSoundscapeData( const CCommand& args )
 	Msg("End dump.\n");
 }
 static ConCommand soundscape_dumpclient("soundscape_dumpclient", CC_DumpClientSoundscapeData, "Dumps the client's soundscape data.\n", FCVAR_CHEAT);
+
+//-----------------------------------------------------------------------------
+// Purpose: The point the engine lights the body from, so its items light the same
+//-----------------------------------------------------------------------------
+const Vector *C_BasePlayer::GetItemLightingOrigin()
+{
+	CStudioHdr *pStudioHdr = GetModelPtr();
+	if ( !pStudioHdr )
+	{
+		m_vecItemLightingOrigin = WorldSpaceCenter();
+		return &m_vecItemLightingOrigin;
+	}
+
+	// As the body is drawn
+	matrix3x4_t matLighting;
+	const int iAttachment = pStudioHdr->IllumPositionAttachmentIndex();
+	if ( iAttachment <= 0 || !GetAttachment( iAttachment, matLighting ) )
+	{
+		AngleMatrix( GetRenderAngles(), GetRenderOrigin(), matLighting );
+	}
+
+	VectorTransform( pStudioHdr->illumposition(), matLighting, m_vecItemLightingOrigin );
+	return &m_vecItemLightingOrigin;
+}
