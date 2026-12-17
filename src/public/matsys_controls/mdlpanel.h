@@ -98,6 +98,11 @@ public:
 	void	ValidateMDLs( void );
 	CStudioHdr *GetMergeMDLStudioHdr( MDLHandle_t handle );
 
+	// Returns the root model's CStudioHdr, rebuilding it first if the MDL cache has been flushed
+	// since it was created (e.g. by r_flushlod). Use this instead of reading m_RootMDL.m_pStudioHdr
+	// directly: a stale CStudioHdr holds pointers to freed model data.
+	CStudioHdr *GetRootStudioHdr( void );
+
 	virtual void	SetupFlexWeights( void ) { return; }
 
 	// Events

@@ -812,13 +812,13 @@ void CTFReviveDialog::OnTick()
 {
 	BaseClass::OnTick();
 
-	if (!m_hEntity)
+	if ( !m_hEntity )
 	{
 		FinishUp();
 		return;
 	}
 
-	if (!m_pTargetHealth)
+	if ( !m_pTargetHealth )
 		return;
 	
 	float flHealth = m_hEntity->GetHealth();

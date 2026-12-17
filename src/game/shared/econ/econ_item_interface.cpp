@@ -373,6 +373,17 @@ bool IEconItemInterface::IsMarketable() const
 }
 
 // --------------------------------------------------------------------------
+bool IEconItemInterface::IsRestorable() const
+{
+	const GameItemDefinition_t *pItemDef = GetItemDefinition();
+	if ( !pItemDef || ( pItemDef->GetCapabilities() & ITEM_CAP_CAN_BE_RESTORED ) == 0 )
+		return false;
+
+	static CSchemaAttributeDefHandle pAttr_CannotRestore( "cannot restore" );
+	return !FindAttribute( pAttr_CannotRestore );
+}
+
+// --------------------------------------------------------------------------
 const char	*IEconItemInterface::GetDefinitionString( const char *pszKeyName, const char *pszDefaultValue ) const
 {
 	const GameItemDefinition_t *pDef = GetItemDefinition();

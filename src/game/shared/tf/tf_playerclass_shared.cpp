@@ -26,8 +26,18 @@
 // Client specific.
 #ifdef CLIENT_DLL
 
+static void RecvProxy_PlayerClass( const CRecvProxyData *pData, void *pStruct, void *pOut )
+{
+	int iClass = pData->m_Value.m_Int;
+	if ( iClass < TF_CLASS_UNDEFINED || iClass >= TF_CLASS_COUNT_ALL )
+	{
+		iClass = TF_CLASS_UNDEFINED;
+	}
+	*(int *)pOut = iClass;
+}
+
 BEGIN_RECV_TABLE_NOBASE( CTFPlayerClassShared, DT_TFPlayerClassShared )
-	RecvPropInt( RECVINFO( m_iClass ) ),
+	RecvPropInt( RECVINFO( m_iClass ), 0, RecvProxy_PlayerClass ),
 	RecvPropString( RECVINFO( m_iszClassIcon ) ),
 	RecvPropString( RECVINFO( m_iszCustomModel ) ),
 	RecvPropVector( RECVINFO( m_vecCustomModelOffset ) ),

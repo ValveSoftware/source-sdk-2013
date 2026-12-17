@@ -84,7 +84,8 @@ BEGIN_DMXELEMENT_UNPACK( ClassStats_t )
 END_DMXELEMENT_UNPACK( ClassStats_t, s_ClassStatsUnpack )
 
 BEGIN_DMXELEMENT_UNPACK( MapStats_t )
-	DMXELEMENT_UNPACK_FIELD( "iMapID", "0", map_identifier_t, iMapID )
+	// use int not map_identifier_t. uint32 has no DMX type. -1 so old ID-less entries don't become map 0
+	DMXELEMENT_UNPACK_FIELD( "iMapID", "-1", int, iMapID )
 	DMXELEMENT_UNPACK_FIELD( "iNumberOfRounds", "0", int, iNumberOfRounds )
 	// RoundStats_t		accumulated;
 	// RoundStats_t		currentRound;

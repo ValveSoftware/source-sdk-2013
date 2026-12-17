@@ -44,7 +44,7 @@ $Project "tier1"
 		$File	"keyvaluesjson.cpp"
 		$File	"kvpacker.cpp"
 		$File	"lzmaDecoder.cpp"
-		$File	"lzss.cpp" [!$SOURCESDK]
+		$File	"lzss.cpp"
 		$File	"mempool.cpp"
 		$File	"memstack.cpp"
 		$File	"NetAdr.cpp"

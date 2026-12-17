@@ -10,6 +10,7 @@
 #include "physpropclientside.h"
 #include "tf_shareddefs.h"
 #include "engine/ivdebugoverlay.h"
+#include "c_tf_player.h"
 
 //-----------------------------------------------------------------------------
 // Purpose: TF Eject Brass
@@ -77,9 +78,15 @@ void TF_ThrowCigaretteCallback( const CEffectData &data )
 
 DECLARE_CLIENT_EFFECT( "TF_ThrowCigarette", TF_ThrowCigaretteCallback );
 
-const char *szModelsStr[] = {
+const char *szSoldierModelsStr[] = {
 	"models/player/gibs/soldiergib007.mdl",
-	"models/player/gibs/soldiergib008.mdl"
+	"models/player/gibs/soldiergib008.mdl",
+	NULL
+};
+
+const char *szDemoModelsStr[] = {
+	"models/player/gibs/demogib006.mdl",
+	NULL
 };
 
 ConVar tf_head_throw_fwd_speed( "tf_head_throw_fwd_speed", "1800", FCVAR_DEVELOPMENTONLY );
@@ -105,6 +112,13 @@ void TF_ThrowHeadCallback( const CEffectData &data )
 		return;
 
 	int iTeam = pEntity->GetTeamNumber();
+	int iClass = TF_CLASS_UNDEFINED;
+	
+	C_TFPlayer *pTFPlayer = dynamic_cast<C_TFPlayer*>( pEntity );
+	if ( pTFPlayer && pTFPlayer->GetPlayerClass() )
+	{
+		iClass = pTFPlayer->GetPlayerClass()->GetClassIndex();
+	}
 
 	Vector vForward, vRight, vUp;
 	AngleVectors( data.m_vAngles, &vForward, &vRight, &vUp );
@@ -128,9 +142,15 @@ void TF_ThrowHeadCallback( const CEffectData &data )
 
 	float flLifeTime = tf_head_throw_lifetime.GetFloat();
 
-	for ( int i = 0; i < ARRAYSIZE( szModelsStr ); i++ )
+	const char **szModelsStr = szSoldierModelsStr;
+	if ( iClass == TF_CLASS_SOLDIER )
 	{
-		model_t* pModel = ( model_t* )engine->LoadModel( szModelsStr[ i ] );
+		szModelsStr = szDemoModelsStr;
+	}
+
+	for ( int i = 0; ( szModelsStr[i] != NULL ); i++ )
+	{
+		model_t *pModel = (model_t *)engine->LoadModel( szModelsStr[i] );
 		if ( !pModel )
 			return;
 

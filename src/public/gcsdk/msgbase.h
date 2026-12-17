@@ -1,4 +1,4 @@
-//====== Copyright ©, Valve Corporation, All rights reserved. =======
+//====== Copyright Â©, Valve Corporation, All rights reserved. =======
 //
 // Purpose: Holds the CMsgBase_t class
 //
@@ -30,6 +30,7 @@ extern CThreadSafeMultiMemoryPool g_MemPoolMsg;
 
 enum EMsgFormatType
 {
+	k_EMsgFormatTypeUnspecified = -1,	// not a packet format, used by jobs that don't declare which they accept
 	k_EMsgFormatTypeStruct = 0,
 	k_EMsgFormatTypeClientStruct = 1,
 	k_EMsgFormatTypeClientStructDeprecated = 2,
@@ -146,6 +147,7 @@ public:
 	MSG_HEADER_TYPE &Hdr() { return * ( MSG_HEADER_TYPE * ) ( m_pubPkt ); }
 	const MSG_HEADER_TYPE &Hdr() const { return * ( MSG_HEADER_TYPE * ) ( m_pubPkt ); }
 	uint32 CubHdr() const { return m_cubMsgHdr; }
+	uint32 CubStruct() const { return m_cubStruct; }
 
 	uint8* PubBody() { return m_pubBody; }
 	const uint8* PubBody() const { return m_pubBody; }

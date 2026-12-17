@@ -940,6 +940,7 @@ message CWorkshop_GetContributors_Response
 
 message CWorkshop_SetItemPaymentRules_Request
 {
+	// A share of revenue from sales to end users is associated with a Workshop ID.
 	message WorkshopItemPaymentRule
 	{
 		optional uint64 workshop_file_id = 1;
@@ -947,6 +948,14 @@ message CWorkshop_SetItemPaymentRules_Request
 		optional string rule_description = 3;
 	}
 
+	// An amount of direct revenue from the developer is associated with a Workshop ID.
+	message WorkshopDirectPaymentRule
+	{
+		optional uint64 workshop_file_id = 1;
+		optional string rule_description = 2;
+	};
+
+	// A share of revenue from sales to end users is associated with a single Steam account ID.
 	message PartnerItemPaymentRule
 	{
 		optional uint32 account_id = 1;
@@ -958,11 +967,49 @@ message CWorkshop_SetItemPaymentRules_Request
 	optional uint32 gameitemid = 2;
 	repeated WorkshopItemPaymentRule associated_workshop_files = 3;
 	repeated PartnerItemPaymentRule partner_accounts = 4;
-
+	// optional bool validate_only = 5;																	// not implemented for TF; see econ_validate_payment_rules in S2
+	// optional bool make_workshop_files_subscribable = 6;												// not implemented for TF; unclear if implemented in S2
+	optional WorkshopDirectPaymentRule associated_workshop_file_for_direct_payments = 7;				// only ever 0 or 1 bindings for special payments
 }
 
 message CWorkshop_SetItemPaymentRules_Response
 {
+}
+
+//
+// Special payments
+// 
+message CWorkshop_AddSpecialPayment_Request
+{
+	optional uint32 appid = 1;						// [ (description) = "AppID" ];
+	optional uint32 gameitemid = 2;					// [ (description) = "Game Item ID" ];
+	optional string date = 3;						// [ (description) = "YYY-MM-DD formatted string" ];
+	optional uint64 payment_us_usd = 4;				// [ (description) = "US Payment portion in USDx100" ];
+	optional uint64 payment_row_usd = 5;			// [ (description) = "ROW Payment portion in USDx100" ];
+}
+message CWorkshop_AddSpecialPayment_Response
+{
+}
+
+message CWorkshop_GetSpecialPayments_Request
+{
+	optional uint32 appid = 1;						// [ (description) = "AppID" ];
+	optional uint32 gameitemid = 2;					// [ (description) = "Game Item ID" ];
+	optional string date = 3;						// [ (description) = "YYY-MM-DD formatted string" ];
+}
+
+message CWorkshop_GetSpecialPayments_Response 
+{
+	message SpecialPayment
+	{
+		optional uint32 appid = 1;
+		optional uint32 gameitemid = 2;
+		optional string date = 3;
+		optional uint64 net_payment_us_usd = 4;
+		optional uint64 net_payment_row_usd = 5;
+	}
+
+	repeated SpecialPayment special_payments = 1;
 }
 
 // Don’t remove this line at the end of the file due a bug in the Mac OS X protobuf compiler

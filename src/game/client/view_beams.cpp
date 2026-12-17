@@ -2276,6 +2276,8 @@ void CViewRenderBeams::DrawBeam( C_Beam* pbeam, ITraceFilter *pEntityBeamTraceFi
 		beam.m_queryHandleHalo = NULL;
 	}
 
+	int nNumBeamEnts = MIN( pbeam->m_nNumBeamEnts, MAX_BEAM_ENTS );
+
 	// Handle code from relinking.
 	switch( beamType )
 	{
@@ -2287,7 +2289,7 @@ void CViewRenderBeams::DrawBeam( C_Beam* pbeam, ITraceFilter *pEntityBeamTraceFi
 			beam.attachmentIndex[0]	= pbeam->m_nAttachIndex[0];
 			beam.entity[1]		= pbeam->m_hAttachEntity[1];
 			beam.attachmentIndex[1]	= pbeam->m_nAttachIndex[1];
-			beam.numAttachments	= pbeam->m_nNumBeamEnts;
+			beam.numAttachments	= nNumBeamEnts;
 			break;
 		}
 		case BEAM_LASER:
@@ -2298,14 +2300,14 @@ void CViewRenderBeams::DrawBeam( C_Beam* pbeam, ITraceFilter *pEntityBeamTraceFi
 			beam.attachmentIndex[0]	= pbeam->m_nAttachIndex[0];
 			beam.entity[1]		= pbeam->m_hAttachEntity[1];
 			beam.attachmentIndex[1]	= pbeam->m_nAttachIndex[1];
-			beam.numAttachments	= pbeam->m_nNumBeamEnts;
+			beam.numAttachments	= nNumBeamEnts;
 			break;
 		}
 		case BEAM_SPLINE:
 		{
 			beam.type			= TE_BEAMSPLINE;
 			beam.flags			= FBEAM_STARTENTITY | FBEAM_ENDENTITY;
-			beam.numAttachments	= pbeam->m_nNumBeamEnts;
+			beam.numAttachments	= nNumBeamEnts;
 			for (int i=0;i<beam.numAttachments;i++)
 			{
 				beam.entity[i]		= pbeam->m_hAttachEntity[i];
@@ -2329,7 +2331,7 @@ void CViewRenderBeams::DrawBeam( C_Beam* pbeam, ITraceFilter *pEntityBeamTraceFi
 			{
 				beam.flags |= FBEAM_ENDENTITY;
 			}
-			beam.numAttachments	= pbeam->m_nNumBeamEnts;
+			beam.numAttachments	= nNumBeamEnts;
 			break;
 		}
 		case BEAM_POINTS:

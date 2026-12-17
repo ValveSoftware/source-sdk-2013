@@ -1327,27 +1327,29 @@ inline int CNavMesh::ComputeHashKey( unsigned int id ) const
 //--------------------------------------------------------------------------------------------------------------
 inline int CNavMesh::WorldToGridX( float wx ) const
 { 
-	int x = (int)( (wx - m_minX) / m_gridCellSize );
+	float flX = ( wx - m_minX ) / m_gridCellSize;
 
-	if (x < 0)
-		x = 0;
-	else if (x >= m_gridSizeX)
-		x = m_gridSizeX-1;
-	
-	return x;
+	if ( !( flX >= 0.0f ) )
+		return 0;
+
+	if ( flX >= (float)m_gridSizeX )
+		return m_gridSizeX-1;
+
+	return (int)flX;
 }
 
 //--------------------------------------------------------------------------------------------------------------
 inline int CNavMesh::WorldToGridY( float wy ) const
 { 
-	int y = (int)( (wy - m_minY) / m_gridCellSize );
+	float flY = ( wy - m_minY ) / m_gridCellSize;
 
-	if (y < 0)
-		y = 0;
-	else if (y >= m_gridSizeY)
-		y = m_gridSizeY-1;
-	
-	return y;
+	if ( !( flY >= 0.0f ) )
+		return 0;
+
+	if ( flY >= (float)m_gridSizeY )
+		return m_gridSizeY-1;
+
+	return (int)flY;
 }
 
 

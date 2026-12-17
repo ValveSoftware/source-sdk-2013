@@ -70,6 +70,21 @@ $Project "matsys_controls"
 	"vgui2\matsys_controls\matsys_controls.vpc"
 }
 
+$Project "meshoptimizer"
+{
+	"thirdparty\meshoptimizer\meshoptimizer.vpc"
+}
+
+$Project "protobuf"
+{
+	"thirdparty\protobuf-2.6.1\protobuf.vpc"
+}
+
+$Project "protoc"
+{
+	"thirdparty\protobuf-2.6.1\protoc.vpc"
+}
+
 $Project "motionmapper"
 {
 	"utils\motionmapper\motionmapper.vpc" [$WINDOWS]

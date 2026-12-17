@@ -208,7 +208,7 @@ public:
 	bool SetBaseStateToDeltas( CDmeVertexData *pPassedBase = NULL );
 
 	template < class T_t >
-	bool SetBaseDataToDeltas( CDmeVertexData *pBase, CDmeVertexData::StandardFields_t nStandardField, CDmrArrayConst< T_t > &srcData, CDmrArray< T_t > &dstData, bool bDoStereo, bool bDoLag );
+	bool SetBaseDataToDeltas( CDmeVertexData *pBase, CDmeVertexData::StandardFields_t nStandardField, const CDmrArrayConst< T_t > &srcData, CDmrArray< T_t > &dstData, bool bDoStereo, bool bDoLag );
 
 	// Replace all instances of a material with a different material
 	void ReplaceMaterial( const char *pOldMaterialName, const char *pNewMaterialName );
@@ -372,48 +372,6 @@ private:
 	bool RemoveBaseState( CDmeVertexData *pBase ); 
 	CDmeVertexData *FindOrAddBaseState( CDmeVertexData *pBase );
 
-	// CFalloff functors map [0, 1] values to [0, 1] values
-	template < int T >
-	class CFalloff
-	{
-	public:
-		virtual inline float operator()( float x ) { return 1 - x; }
-	};
-
-	template<>
-	class CFalloff< CDmeMesh::LINEAR >
-	{
-	public:
-		virtual inline float operator()( float x ) { return 1 - x; }
-	};
-
-	template<>
-	class CFalloff< CDmeMesh::SMOOTH >
-	{
-	public:
-		virtual inline float operator()( float x ) {
-			return ( cosf( x * M_PI ) + 1.0f ) / 2.0f;
-		}
-	};
-
-	template<>
-	class CFalloff< CDmeMesh::DOME >
-	{
-	public:
-		virtual inline float operator()( float x ) {
-			return ( cosf( x * M_PI / 2.0 ) );
-		}
-	};
-
-	template<>
-	class CFalloff< CDmeMesh::SPIKE >
-	{
-	public:
-		virtual inline float operator()( float x ) {
-			return ( 1.0f - cosf( ( 1.0f - x ) * M_PI / 2.0 ) );
-		}
-	};
-
 	// Feather's the selection by a specified amount, creates a new CDmeSingleIndexedComponent or NULL if error
 	template < int T >
 	CDmeSingleIndexedComponent *FeatherSelection( float fFalloffDistance, Distance_t distanceType, CDmeSingleIndexedComponent *pSelection, CDmMeshComp *pPassedMeshComp );
@@ -469,6 +427,53 @@ private:
 	friend class CRenderInfo;
 
 #endif // ndef SWIG
+};
+
+
+//-----------------------------------------------------------------------------
+// CFalloff
+//
+// CFalloff functors map [0, 1] values to [0, 1] values
+//-----------------------------------------------------------------------------
+template < int T >
+class CFalloff
+{
+public:
+	virtual inline float operator()( float x ) { return 1 - x; }
+};
+
+template<>
+class CFalloff< CDmeMesh::LINEAR >
+{
+public:
+	virtual inline float operator()( float x ) { return 1 - x; }
+};
+
+template<>
+class CFalloff< CDmeMesh::SMOOTH >
+{
+public:
+	virtual inline float operator()( float x ) {
+		return ( cosf( x * M_PI ) + 1.0f ) / 2.0f;
+	}
+};
+
+template<>
+class CFalloff< CDmeMesh::DOME >
+{
+public:
+	virtual inline float operator()( float x ) {
+		return ( cosf( x * M_PI / 2.0 ) );
+	}
+};
+
+template<>
+class CFalloff< CDmeMesh::SPIKE >
+{
+public:
+	virtual inline float operator()( float x ) {
+		return ( 1.0f - cosf( ( 1.0f - x ) * M_PI / 2.0 ) );
+	}
 };
 
 

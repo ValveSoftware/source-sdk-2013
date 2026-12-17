@@ -10,6 +10,9 @@ $MacroRequired VPC_TRIVIAL_DEPENDENCY_PATH "$SRCDIR/vpc_scripts/vpc_trivial_depe
 
 $Macro "DEFAULT_RUN_ARGS" "-dev -w 1920 -h 1080 -windowed"
 
+$Conditional SOURCE_ERA_2013 "1"
+$Macro GAMEDIR "game"
+
 $Configuration "Debug"
 {
 	$Compiler
@@ -18,7 +21,7 @@ $Configuration "Debug"
 		$PreprocessorDefinitions		"VPC"
 		// Pass /Define:USE_MEM_DEBUG along, as it is off by default (and scattered everywhere)
 		$PreprocessorDefinitions		"$BASE;USE_MEM_DEBUG" [$USE_MEM_DEBUG]
-		$PreprocessorDefinitions		"$BASE;SOURCESDK" [$SOURCESDK]
+		$PreprocessorDefinitions		"$BASE;SOURCESDK;SOURCE_SDK" [$SOURCESDK]
 		$PreprocessorDefinitions		"$BASE;SOURCE_HAS_FREETYPE"
 	}
 }
@@ -29,7 +32,7 @@ $Configuration "Release"
 	{
 		// Pass on appropriate branch define to preprocessor
 		$PreprocessorDefinitions		"VPC"
-		$PreprocessorDefinitions		"$BASE;SOURCESDK" [$SOURCESDK]
+		$PreprocessorDefinitions		"$BASE;SOURCESDK;SOURCE_SDK" [$SOURCESDK]
 		$PreprocessorDefinitions		"$BASE;SOURCE_HAS_FREETYPE"
 	}
 }

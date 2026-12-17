@@ -19,6 +19,7 @@
 #include "loadcmdline.h"
 #include "byteswap.h"
 #include "worldvertextransitionfixup.h"
+#include "vphysics_dll.h"
 
 extern float		g_maxLightmapDimension;
 
@@ -55,6 +56,7 @@ bool		g_bKeepStaleZip = false;
 bool		g_NodrawTriggers = false;
 bool		g_DisableWaterLighting = false;
 bool		g_bAllowDetailCracks = false;
+bool		g_bNoTJuncsDetail = false;
 bool		g_bNoVirtualMesh = false;
 
 float		g_defaultLuxelSize = DEFAULT_LUXEL_SIZE;
@@ -781,6 +783,7 @@ void FixupOnlyEntsOccluderEntities()
 	}
 }
 
+
 void MarkNoDynamicShadowSides()
 {
 	for ( int iSide=0; iSide < g_MainMap->nummapbrushsides; iSide++ )
@@ -880,6 +883,8 @@ void ProcessModels (void)
 		}
 	}
 
+	EndTjuncs();
+
 	// Turn the skybox into a cubemap in case we don't build env_cubemap textures.
 	Cubemap_CreateDefaultCubemaps();
 	EndBSPFile ();
@@ -888,7 +893,7 @@ void ProcessModels (void)
 
 void LoadPhysicsDLL( void )
 {
-	PhysicsDLLPath( "vphysics.dll" );
+	PhysicsDLLPath( VPhysicsDLLName() );
 }
 
 
@@ -1143,6 +1148,10 @@ int RunVBSP( int argc, char **argv )
 		{
 			g_bAllowDetailCracks = true;
 		}
+		else if ( !Q_stricmp( argv[i], "-notjuncsdetail" ) )
+		{
+			g_bNoTJuncsDetail = true;
+		}
 		else if ( !Q_stricmp( argv[i], "-novirtualmesh"))
 		{
 			g_bNoVirtualMesh = true;
@@ -1171,6 +1180,10 @@ int RunVBSP( int argc, char **argv )
 			V_StripTrailingSlash( g_szEmbedDir );
 			g_pFullFileSystem->AddSearchPath( g_szEmbedDir, "GAME", PATH_ADD_TO_TAIL );
 			g_pFullFileSystem->AddSearchPath( g_szEmbedDir, "MOD", PATH_ADD_TO_TAIL );
+		}
+		else if ( !Q_stricmp( argv[i], VPHYSICS_RUBIKON_PARAM ) )
+		{
+			// Handled by VPhysicsDLLName().
 		}
 		else if (argv[i][0] == '-')
 		{
@@ -1205,6 +1218,7 @@ int RunVBSP( int argc, char **argv )
 			"                what affects visibility.\n"
 			"  -nowater    : Get rid of water brushes.\n"
 			"  -low        : Run as an idle-priority process.\n"
+			"  -rubikon    : Use Rubikon for collision.\n"
 			"  -embed <directory>  : Use <directory> as an additional search path for assets\n"
 			"                        and embed all assets in this directory into the compiled\n"
 			"                        map\n"
@@ -1252,6 +1266,10 @@ int RunVBSP( int argc, char **argv )
 				"                    they don't need lightmaps.\n"
 				"  -keepstalezip   : Keep the BSP's zip files intact but regenerate everything\n"
 				"                    else.\n"
+				"  -notjuncsdetail : Do not resolve t-juncs for func_detail faces.\n"
+				"                    Useful for some maps, eg. d2_coast_08 where we have a lot of func_details touching each other in weird ways,\n"
+				"                    in which, where they are used, it is not helpful to resolve t-juncs as they are small, non-blocking geometry (ie. detail !!!), which just results in vertex spam that overflows.\n"
+				"                    This might be a good compromise if your map fails FixTjuncs, but you still want to use water, occluders and other features that need a tjunc fix pass to work.\n"
 				"  -virtualdispphysics : Use virtual (not precomputed) displacement collision models\n"
 				"  -xbox           : Enable mandatory xbox options\n"
 				"  -x360		   : Generate Xbox360 version of vsp\n"

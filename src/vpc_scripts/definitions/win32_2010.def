@@ -674,6 +674,7 @@
 			{
 				"ISO C++14 Standard (/std:c++14)"											"stdcpp14"
 				"ISO C++17 Standard (/std:c++17)"											"stdcpp17"
+				"ISO C++20 Standard (/std:c++20)"											"stdcpp20"
 				"ISO C++ Latest Draft Standard (/std:c++latest)"							"stdcpplatest"
 				"Preview - Features from the Latest C++ Working Draft (/std:c++latest)"		"stdcpplatest"
 			}
@@ -849,7 +850,27 @@
 		}
 
 		// Linux Fun
+		"$NinjaCC"
+		{
+			"type" "string"
+		}
+		"$NinjaCXX"
+		{
+			"type" "string"
+		}
+		"$NinjaLinker"
+		{
+			"type" "string"
+		}
+		"$NinjaPlatformFlags"
+		{
+			"type" "string"
+		}
 		"$NinjaCFlags"
+		{
+			"type" "string"
+		}
+		"$NinjaCFlagsForced"
 		{
 			"type" "string"
 		}
@@ -857,46 +878,66 @@
 		{
 			"type" "string"
 		}
+		"$NinjaCXXFlagsForced"
+		{
+			"type" "string"
+		}
+		"$NinjaCXXPCHFlags"
+		{
+			"type" "string"
+		}
+		"$NinjaLinkFlags"
+		{
+			"type" "string"
+		}
+		"$NinjaLinkFlagsForced"
+		{
+			"type" "string"
+		}
+		"$NinjaUseAbsolutePaths"
+		{
+			"type" "string"
+		}
+		"$NinjaEnablePathWrap"
+		{
+			"type" "string"
+		}
 
 		"$NinjaExtraCFlags"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
 		"$NinjaExtraCXXFlags"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
-
 		"$NinjaShlibLinkFlags"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
 		"$NinjaExecLinkFlags"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
-
 		"$NinjaLibStartShlib"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
 		"$NinjaLibEndShlib"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
-
 		"$NinjaLibStartExec"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
 		"$NinjaLibEndExec"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
-
 		"$NinjaOptimization"
 		{
-			"type" "string"
+			"type" "ignore"
 		}
 	}
 

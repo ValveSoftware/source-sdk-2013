@@ -337,6 +337,7 @@ public:
 	virtual void GetInset(int &left, int &top, int &right, int &bottom);
 	virtual void GetPaintSize(int &wide, int &tall);
 	virtual void SetBuildGroup(BuildGroup *buildGroup);
+	void OnBuildGroupDestroyed( BuildGroup *pBuildGroup );
 	virtual bool IsBuildGroupEnabled();
 	virtual bool IsCursorNone();
 	virtual bool IsCursorOver();		// returns true if the cursor is currently over the panel
@@ -867,7 +868,11 @@ private:
 	Color			_fgColor;		// foreground color
 	Color			_bgColor;		// background color
 
-	HBuildGroup		_buildGroup;
+	// The current, primary build group.
+	BuildGroup		*_buildGroup = nullptr;
+	// The other build groups we have been added to...
+	// for example, as a parent or something.
+	CUtlVector<BuildGroup *> _buildGroups;
 
 	short			m_nPinDeltaX;		// Relative position of the pinned corner to the edge
 	short			m_nPinDeltaY;

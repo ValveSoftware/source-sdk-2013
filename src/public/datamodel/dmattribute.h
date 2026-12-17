@@ -204,7 +204,11 @@ private:
 	// Called by elements after unserialization of their attributes is complete
 	void OnUnserializationFinished();
 
-	template< class T > bool IsTypeConvertable() const;
+	template< class T >
+	inline bool IsTypeConvertable() const
+	{
+		return DmAttributeType_t( CDmAttributeInfo< T >::ATTRIBUTE_TYPE ) == this->GetType();
+	}
 	template< class T > bool ShouldModify( const T& src );
 	template< class T > void CopyData( const T& src );
 	template< class T > void CopyDataOut( T& dest ) const;
@@ -275,6 +279,39 @@ inline CDmElement *CDmAttribute::GetOwner()
 	return m_pOwner;
 }
 
+
+//-----------------------------------------------------------------------------
+// Type conversion related methods
+//-----------------------------------------------------------------------------
+template<> inline bool CDmAttribute::IsTypeConvertable<bool>() const
+{
+	DmAttributeType_t type = GetType();
+	return ( type == AT_BOOL || type == AT_INT || type == AT_FLOAT );
+}
+
+template<> inline bool CDmAttribute::IsTypeConvertable<int>() const
+{
+	DmAttributeType_t type = GetType();
+	return ( type == AT_INT || type == AT_BOOL || type == AT_FLOAT );
+}
+
+template<> inline bool CDmAttribute::IsTypeConvertable<float>() const
+{
+	DmAttributeType_t type = GetType();
+	return ( type == AT_FLOAT || type == AT_INT || type == AT_BOOL );
+}
+
+template<> inline bool CDmAttribute::IsTypeConvertable<QAngle>() const
+{
+	DmAttributeType_t type = GetType();
+	return ( type == AT_QANGLE || type == AT_QUATERNION );
+}
+
+template<> inline bool CDmAttribute::IsTypeConvertable<Quaternion>() const
+{
+	DmAttributeType_t type = GetType();
+	return ( type == AT_QUATERNION || type == AT_QANGLE);
+}
 
 //-----------------------------------------------------------------------------
 // Value getting methods

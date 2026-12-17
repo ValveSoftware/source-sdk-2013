@@ -256,6 +256,10 @@ bool CTFPlayerClassDataMgr::Init( void )
 TFPlayerClassData_t *CTFPlayerClassDataMgr::Get( unsigned int iClass )
 {
 	Assert ( iClass < TF_CLASS_COUNT_ALL );
+	if ( iClass >= TF_CLASS_COUNT_ALL )
+	{
+		iClass = TF_CLASS_UNDEFINED;
+	}
 	return &m_aTFPlayerClassData[iClass];
 }
 

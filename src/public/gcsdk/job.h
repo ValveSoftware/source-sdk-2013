@@ -54,10 +54,23 @@ typedef CJob *(*JobCreationFunc_t)( void *pvServerParent, void * pvStartParam );
 //-----------------------------------------------------------------------------
 struct JobType_t
 {
-        const char *m_pchName;               // name of this type of job
-        MsgType_t m_eCreationMsg;                     // network message that creates this job
-		EServerType m_eServerType;			// the server type that responds to this message
-        JobCreationFunc_t m_pJobFactory; // virtual constructor
+	// Primarily to ensure eMsgFormat initializes as Unspecified (-1) without reordering those values
+	constexpr JobType_t( const char *pchName,
+	                     MsgType_t eCreationMsg,
+	                     EServerType eServerType,
+	                     JobCreationFunc_t pJobFactory = NULL,
+	                     EMsgFormatType eMsgFormat = k_EMsgFormatTypeUnspecified )
+		: m_pchName( pchName ),
+		  m_eCreationMsg( eCreationMsg ),
+		  m_eServerType( eServerType ),
+		  m_pJobFactory( pJobFactory ),
+		  m_eMsgFormat( eMsgFormat ) {}
+
+	const char *m_pchName;            // name of this type of job
+	MsgType_t m_eCreationMsg;         // network message that creates this job
+	EServerType m_eServerType;        // the server type that responds to this message
+	JobCreationFunc_t m_pJobFactory;  // virtual constructor
+	EMsgFormatType m_eMsgFormat;      // packet format this job accepts from the network, see TProtoMsgJob/TStructMsgJob
 };
 
 
@@ -126,6 +139,9 @@ public:
 	// Constructors & destructors, when overriding job name a static string pointer must be used
 	explicit CJob( CJobMgr &jobMgr, char const *pchJobName = NULL );
 	virtual ~CJob();
+
+	// packet format this job accepts from the network, set by TProtoMsgJob/TStructMsgJob
+	static const EMsgFormatType k_eMsgFormat = k_EMsgFormatTypeUnspecified;
 
 	// starts the job, storing off the network msg and calling it's Run() function
 	void StartJobFromNetworkMsg( IMsgNetPacket *pNetPacket, const JobID_t &gidJobIDSrc );
@@ -247,6 +263,9 @@ public:
 	/// mismatched replies!
 	void ClearFailedToReceivedMsgType( MsgType_t m );
 
+	/// Asserts and returns false if we can't wait for a reply of this type, see BHasFailedToReceivedMsgType
+	bool BCanWaitForMsgType( MsgType_t m ) const;
+
 protected:
 	// main job implementation, in the coroutine.  Every job must implement at least one of these methods.
 	virtual bool BYieldingRunJob( void * pvStartParam )				{ Assert( false ); return true; }	// implement this if your job can be started directly
@@ -281,6 +300,13 @@ private:
 
 	static void BRunProxy( void *pvThis );
 
+	// sets the wait spec and yields until CJobMgr::PassMsgToJob delivers a msg
+	bool BYieldingWaitForPacket( IMsgNetPacket **ppNetPacket, MsgType_t eMsg, EMsgFormatType eFormat, const CSteamID &steamIDSender );
+	// typed waits: yield for a reply matching the wait spec, then decode it
+	bool BYieldingWaitForReply( IMsgNetPacket **ppNetPacket, MsgType_t eMsg, EMsgFormatType eFormat, const CSteamID &steamIDSender );
+	bool BYieldingWaitForReply( CGCMsgBase *pMsg, MsgType_t eMsg, const CSteamID &steamIDSender );
+	bool BYieldingWaitForReply( CProtoBufMsgBase *pMsg, MsgType_t eMsg, const CSteamID &steamIDSender );
+
 	JobID_t m_JobID;					// Our unique identifier.
 	HCoroutine m_hCoroutine;
 	void * m_pvStartParam;				// Start params for our job, if any
@@ -304,6 +330,8 @@ private:
 	int m_cLocksWaitedFor;
 	EJobPauseReason m_ePauseReason;
 	MsgType_t	m_unWaitMsgType;
+	EMsgFormatType m_eWaitMsgFormat;
+	CSteamID	m_steamIDWaitSender;
 	CJobTime m_STimeStarted;				// time (frame) at which this job started
 	CJobTime m_STimeSwitched;				// time (frame) at which we were last paused or continued
 	CJobTime m_STimeNextHeartbeat;		// Time at which next heartbeat should be performed

@@ -183,7 +183,7 @@ public:
 	bool		 BIsBeingManipulated() const { return m_bMousePressed; }
 
 	studiohdr_t* GetStudioHdr( void ) { return m_RootMDL.m_MDL.GetStudioHdr(); }
-	CStudioHdr* GetStudioHdrFull( void ) { return m_RootMDL.m_pStudioHdr; }
+	CStudioHdr* GetStudioHdrFull( void ) { return GetRootStudioHdr(); }
 	void SetBody( unsigned int nBody ) { m_RootMDL.m_MDL.m_nBody = nBody; }
 
 	void		RotateYaw( float flDelta );

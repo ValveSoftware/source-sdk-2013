@@ -202,15 +202,15 @@ void CSpectatorMenu::OnTextChanged(KeyValues *data)
 		KeyValues *kv = box->GetActiveItemUserData();
 		if ( kv && GameResources() )
 		{
-			const char *player = kv->GetString("player");
+			// Select the player by userid, never by name: names are controlled by other players and
+			// would be parsed as console commands (e.g. a name containing '";').
+			int iPlayerIndex = kv->GetInt( "index" );
+			player_info_t pi;
 
-			int currentPlayerNum = GetSpectatorTarget();
-			const char *currentPlayerName = GameResources()->GetPlayerName( currentPlayerNum );
-
-			if ( !FStrEq( currentPlayerName, player ) )
+			if ( ( iPlayerIndex != GetSpectatorTarget() ) && engine->GetPlayerInfo( iPlayerIndex, &pi ) )
 			{
-				char command[128];
-				Q_snprintf( command, sizeof(command), "spec_player \"%s\"", player );
+				char command[32];
+				Q_snprintf( command, sizeof(command), "spec_player #%d", pi.userID );
 				engine->ClientCmd( command );
 			}
 		}

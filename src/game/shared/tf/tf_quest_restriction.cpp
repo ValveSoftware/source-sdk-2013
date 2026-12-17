@@ -1370,6 +1370,77 @@ private:
 REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerIsOwnerRestriction, player_is_owner, FIELD_PLAYER );
 
 //-----------------------------------------------------------------------------
+// Purpose: quest player-exists restriction.  Passes based on whether the event
+//			key resolves to a player at all, so hazard kills (no attacker, or a
+//			non-player inflictor) can be told apart from player kills.
+//-----------------------------------------------------------------------------
+class CTFQuestPlayerExistsRestriction : public CTFQuestBasePlayerRestriction
+{
+public:
+	CTFQuestPlayerExistsRestriction()
+		: m_bExists( true )
+	{}
+
+	virtual const char *GetValueString() const OVERRIDE
+	{
+		return m_bExists ? "1" : "0";
+	}
+
+	virtual bool BInitFromKV( KeyValues *pKVItem, CUtlVector<CUtlString> *pVecErrors /* = NULL */ ) OVERRIDE
+	{
+		if ( !CTFQuestBasePlayerRestriction::BInitFromKV( pKVItem, pVecErrors ) )
+			return false;
+
+		SCHEMA_INIT_CHECK( pKVItem->FindKey( "exists" ) != NULL, "Missing 'exists' for player_exists restriction" );
+		m_bExists = pKVItem->GetBool( "exists" );
+
+		return true;
+	}
+
+	// The base class fails outright when the key doesn't resolve to a player,
+	// which is exactly the case this restriction needs to be able to accept.
+	virtual bool PassesRestrictions( IGameEvent *pEvent ) const OVERRIDE
+	{
+		return ( GetPlayerFromEvent( pEvent ) != NULL ) == m_bExists;
+	}
+
+	virtual void GetRequiredParamKeys( KeyValues *pRequiredKeys ) OVERRIDE
+	{
+		CTFQuestBasePlayerRestriction::GetRequiredParamKeys( pRequiredKeys );
+
+		KeyValues *pExistsKey = new KeyValues( "exists" );
+		pExistsKey->SetString( "english_name", "exists" );
+
+		KeyValues *pExistsKeyChoiceTrue = new KeyValues( "1" );
+		pExistsKeyChoiceTrue->SetString( "english_name", "true" );
+
+		KeyValues *pExistsKeyChoiceFalse = new KeyValues( "0" );
+		pExistsKeyChoiceFalse->SetString( "english_name", "false" );
+
+		pExistsKey->AddSubKey( pExistsKeyChoiceTrue );
+		pExistsKey->AddSubKey( pExistsKeyChoiceFalse );
+
+		pRequiredKeys->AddSubKey( pExistsKey );
+	}
+
+	virtual void GetOutputKeyValues( KeyValues *pOutputKeys ) OVERRIDE
+	{
+		CTFQuestBasePlayerRestriction::GetOutputKeyValues( pOutputKeys );
+		pOutputKeys->SetBool( "exists", m_bExists );
+	}
+
+private:
+
+	virtual bool BPlayerCheck( const CTFPlayer* pPlayer, IGameEvent *pEvent ) const OVERRIDE
+	{
+		return m_bExists;
+	}
+
+	bool m_bExists;
+};
+REGISTER_QUEST_CONDITION_SUB_CLASS( CTFQuestPlayerExistsRestriction, player_exists, FIELD_PLAYER );
+
+//-----------------------------------------------------------------------------
 // Purpose: quest player restriction
 //-----------------------------------------------------------------------------
 class CTFQuestPlayerIsEnemyRestriction : public CTFQuestBasePlayerRestriction

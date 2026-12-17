@@ -34,6 +34,7 @@ extern CItemEffectMeterManager g_ItemEffectMeterManager;
 class CItemEffectMeterManager : public CGameEventListener
 {
 public:
+	CItemEffectMeterManager() : m_bRebuildPending( false ) {}
 	~CItemEffectMeterManager();
 
 	void			ClearExistingMeters();
@@ -44,6 +45,7 @@ public:
 
 private:
 	CUtlVector< vgui::DHANDLE< CHudItemEffectMeter > >	m_Meters;
+	bool				m_bRebuildPending;
 };
 
 //-----------------------------------------------------------------------------
@@ -181,7 +183,7 @@ public:
 class CHudItemEffectMeter_ItemAttribute : public CHudItemEffectMeter
 {
 public:
-	CHudItemEffectMeter_ItemAttribute( const char *pszElementName, C_TFPlayer *pPlayer, loadout_positions_t iLoadoutSlot, const char *pszLabelText = NULL, bool bBeeps = true );
+	CHudItemEffectMeter_ItemAttribute( const char *pszElementName, C_TFPlayer *pPlayer, loadout_positions_t iLoadoutSlot, const char *pszItemClass, const char *pszLabelText = NULL, bool bBeeps = true );
 
 	const IHasGenericMeter	*GetItem();
 
@@ -196,6 +198,7 @@ private:
 	CHandle< CBaseEntity >	m_hEntity;
 	const IHasGenericMeter* m_pMeterEntity;
 	loadout_positions_t		m_iLoadoutSlot;
+	CUtlString				m_strItemClass;
 	CUtlString				m_strLabelText;
 	bool					m_bBeeps;
 };

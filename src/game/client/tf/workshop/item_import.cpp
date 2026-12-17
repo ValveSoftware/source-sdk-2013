@@ -91,6 +91,34 @@ static const char *kBodygroupArray[] =
 	"bullets"
 };
 
+// Class-specific bodygroups that share a checkbox with a kBodygroupArray entry
+struct BodygroupAlias_t
+{
+	const char *m_pszBodygroup;
+	const char *m_pszAlias;
+	int m_nClass;
+};
+
+static const BodygroupAlias_t kBodygroupAliasArray[] =
+{
+	{ "backpack", "medic_backpack", TF_CLASS_MEDIC },
+};
+
+static bool BodygroupMatchesModel( const char *pszBodygroup, const char *pszModelBodygroup, int nClass )
+{
+	if ( FStrEq( pszBodygroup, pszModelBodygroup ) )
+		return true;
+
+	for ( int i=0; i<ARRAYSIZE( kBodygroupAliasArray ); ++i )
+	{
+		const BodygroupAlias_t &alias = kBodygroupAliasArray[i];
+		if ( ( alias.m_nClass == nClass ) && FStrEq( alias.m_pszBodygroup, pszBodygroup ) && FStrEq( alias.m_pszAlias, pszModelBodygroup ) )
+			return true;
+	}
+
+	return false;
+}
+
 extern IFileSystem *g_pFullFileSystem;
 
 // This should be a constant since it's in the game directory hierarchy now
@@ -5528,7 +5556,7 @@ void CTFFileImportDialog::UpdateBodygroupsDisplay()
 				for ( int iBodygroup=0; iBodygroup<pMDL->numbodyparts; ++iBodygroup )
 				{
 					const char* pszValidBodygroup = pMDL->pBodypart( iBodygroup )->pszName();
-					if ( FStrEq( pszValidBodygroup, pszBodygroupName ) )
+					if ( BodygroupMatchesModel( pszBodygroupName, pszValidBodygroup, m_nSelectedClass ) )
 					{
 						bEnabled = true;
 						break;
@@ -6671,6 +6699,15 @@ KeyValues *CTFFileImportDialog::BuildItemSchema( const char *pszItemName )
 						{
 							int nBodygroupIndex = bodygroupIDs[i];
 							pSchemaBodygroupsKey->SetBool( kBodygroupArray[nBodygroupIndex], true );
+						}
+
+						for ( int i=0; i<ARRAYSIZE( kBodygroupAliasArray ); ++i )
+						{
+							const BodygroupAlias_t &alias = kBodygroupAliasArray[i];
+							if ( pItemBodygroups->GetBool( alias.m_pszBodygroup ) && ClassHasModels( alias.m_nClass ) )
+							{
+								pSchemaBodygroupsKey->SetBool( alias.m_pszAlias, true );
+							}
 						}
 					}
 				}

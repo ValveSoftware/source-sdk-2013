@@ -1117,7 +1117,9 @@ void CEconEntity::UpdateAttachmentModels( void )
 					{
 						attachedmodel_t	*pModel = pItemDef->GetAttachedModelDataFestivized( iTeamNumber, i );
 
-						int iModelIndex = modelinfo->GetModelIndex( pModel->m_pszModelName );
+						// Check for vision filter of attachment, but NOT if showing the viewmodel since viewmodel won't filter the base weapon model
+						CBasePlayer *pOwner = ToBasePlayer( GetOwnerEntity() );
+						int iModelIndex = modelinfo->GetModelIndex( ( ( !pOwner || pOwner->ShouldDrawThisPlayer() ) && GameRules() ) ? GameRules()->TranslateEffectForVisionFilter( "weapons", pModel->m_pszModelName ) : pModel->m_pszModelName );
 						if ( iModelIndex >= 0 )
 						{
 							AttachedModelData_t attachedModelData;
@@ -1246,7 +1248,7 @@ void CEconEntity::UpdateParticleSystems( void )
 		// Make sure the entity we're attaching to is being drawn
 		CTFWeaponBase *pWeapon = dynamic_cast< CTFWeaponBase* >( this );
 		C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();
-		if ( pLocalPlayer && pLocalPlayer == GetOwnerEntity() && pLocalPlayer->GetViewModel() && pLocalPlayer->GetViewModel()->GetWeapon() == pWeapon && !C_BasePlayer::ShouldDrawLocalPlayer() && pLocalPlayer->IsAlive() )
+		if ( pLocalPlayer && ( pLocalPlayer == GetOwnerEntity() ) && pLocalPlayer->GetViewModel() && ( pLocalPlayer->GetViewModel()->GetWeapon() == pWeapon ) && !C_BasePlayer::ShouldDrawLocalPlayer() && pLocalPlayer->IsAlive() )
 		{
 			nVisible = PARTICLE_SYSTEM_STATE_VISIBLE_VM;
 		}
@@ -1416,10 +1418,15 @@ static ConCommand dump_particlemanifest( "dump_particlemanifest", cc_dump_partic
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CEconEntity::GetEconParticleSystems( CUtlVector<const attachedparticlesystem_t *> *out_pvecParticleSystems ) const
+void CEconEntity::GetEconParticleSystems( CUtlVector<const attachedparticlesystem_t *> *out_pvecParticleSystems, const attachedparticlesystem_t **out_ppUnusualSystem /*= NULL*/ ) const
 {
 	Assert( out_pvecParticleSystems );
-	
+
+	if ( out_ppUnusualSystem )
+	{
+		*out_ppUnusualSystem = NULL;
+	}
+
 	const CEconItemView *pEconItemView = m_AttributeManager.GetItem();
 	if ( pEconItemView )
 	{
@@ -1487,6 +1494,11 @@ void CEconEntity::GetEconParticleSystems( CUtlVector<const attachedparticlesyste
 			if ( pSystem )
 			{
 				out_pvecParticleSystems->AddToTail( pSystem );
+
+				if ( out_ppUnusualSystem )
+				{
+					*out_ppUnusualSystem = pSystem;
+				}
 			}
 		}
 	}
@@ -1538,8 +1550,9 @@ void CEconEntity::SetParticleSystemsVisible( ParticleSystemState_t nState )
 	}
 
 	CUtlVector<const attachedparticlesystem_t *> vecParticleSystems;
-	GetEconParticleSystems( &vecParticleSystems );
-	
+	const attachedparticlesystem_t *pUnusualSystem = NULL;
+	GetEconParticleSystems( &vecParticleSystems, &pUnusualSystem );
+
 	FOR_EACH_VEC( vecParticleSystems, i )
 	{
 		const attachedparticlesystem_t *pSystem = vecParticleSystems[i];
@@ -1574,13 +1587,17 @@ void CEconEntity::SetParticleSystemsVisible( ParticleSystemState_t nState )
 							{
 								nIndividualParticleState = PARTICLE_SYSTEM_STATE_NOT_VISIBLE;
 							}
+							else if ( !pStyle->UseCoinParticleEffect() && ( FStrEq( pSystem->pszSystemName, "coin_spin" ) ) )
+							{
+								nIndividualParticleState = PARTICLE_SYSTEM_STATE_NOT_VISIBLE;
+							}
 						}
 					}
 				}
 			}
 		}
 
-		UpdateSingleParticleSystem( nIndividualParticleState != PARTICLE_SYSTEM_STATE_NOT_VISIBLE, pSystem );
+		UpdateSingleParticleSystem( nIndividualParticleState != PARTICLE_SYSTEM_STATE_NOT_VISIBLE, pSystem, pSystem == pUnusualSystem );
 	}
 
 	m_nParticleSystemsCreated = nState;
@@ -1589,7 +1606,7 @@ void CEconEntity::SetParticleSystemsVisible( ParticleSystemState_t nState )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CEconEntity::UpdateSingleParticleSystem( bool bVisible, const attachedparticlesystem_t *pSystem )
+void CEconEntity::UpdateSingleParticleSystem( bool bVisible, const attachedparticlesystem_t *pSystem, bool bIsUnusualEffect /*= false*/ )
 {
 	Assert( pSystem );
 
@@ -1772,6 +1789,12 @@ void CEconEntity::UpdateSingleParticleSystem( bool bVisible, const attachedparti
 			{
 				pEffect->SetIsViewModelEffect( true );
 				ClientLeafSystem()->SetRenderGroup( pEffect->RenderHandle(), RENDER_GROUP_VIEW_MODEL_TRANSLUCENT );
+			}
+
+			// Only the unusual effect should follow the "Adjust Unusual" offset
+			if ( bIsUnusualEffect )
+			{
+				pEffectOwner->ParticleProp()->SetUseItemHeadOrigin( pEffect, true );
 			}
 		}
 	}
@@ -2066,6 +2089,20 @@ bool CEconEntity::UpdateBodygroups( CBaseCombatCharacter* pOwner, int iState )
 				continue;
 
 			pOwner->SetBodygroup( iBodyGroup, iState );
+		}
+
+		if ( iState == 1 )
+		{
+			FOR_EACH_VEC( pStyle->GetAdditionalForcedBodygroups(), i )
+			{
+				const CEconStyleInfo::ForcedBodygroup_t &forcedBodygroup = pStyle->GetAdditionalForcedBodygroups()[i];
+				int iBodyGroup = pOwner->FindBodygroupByName( forcedBodygroup.m_strName );
+
+				if ( iBodyGroup == -1 )
+					continue;
+
+				pOwner->SetBodygroup( iBodyGroup, forcedBodygroup.m_iValue );
+			}
 		}
 
 		// should we override this model bodygroup

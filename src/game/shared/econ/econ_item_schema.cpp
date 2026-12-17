@@ -2859,12 +2859,25 @@ void CEconStyleInfo::BInitFromKV( KeyValues *pKVStyle, CUtlVector<CUtlString> *p
 		}
 	}
 
+	KeyValues *pKVForceBodygroups = pKVStyle->FindKey( "additional_forced_bodygroups" );
+	if ( pKVForceBodygroups )
+	{
+		FOR_EACH_SUBKEY( pKVForceBodygroups, pKVBodygroup )
+		{
+			ForcedBodygroup_t forcedBodygroup;
+			forcedBodygroup.m_strName = pKVBodygroup->GetName();
+			forcedBodygroup.m_iValue = pKVBodygroup->GetInt();
+			m_vecAdditionalForcedBodygroups.AddToTail( forcedBodygroup );
+		}
+	}
+
 	// Remaining common properties.
 	m_pszName = pKVStyle->GetString( "name", "#TF_UnknownStyle" );
 	m_pszBasePlayerModel = pKVStyle->GetString( "model_player", NULL );
 	m_bIsSelectable = pKVStyle->GetBool( "selectable", true );
 	m_pszInventoryImage = pKVStyle->GetString( "image_inventory", NULL );
 	m_bUseSmokeParticleEffect = pKVStyle->GetBool( "use_smoke_particle_effect", true );
+	m_bUseCoinParticleEffect = pKVStyle->GetBool( "use_coin_particle_effect", true );
 
 	KeyValues *pKVBodygroup = pKVStyle->FindKey( "bodygroup" );
 	if ( pKVBodygroup )
@@ -3799,11 +3812,13 @@ CEconItemSchema::CEconItemSchema( )
 ,	m_mapRarities( DefLessFunc(int) )
 ,	m_mapQualities( DefLessFunc(int) )
 ,	m_mapAttributes( DefLessFunc(int) )
+,	m_dictAttributesByName( k_eDictCompareTypeCaseInsensitive )
 ,	m_mapRecipes( DefLessFunc(int) )
 ,	m_mapQuestObjectives( DefLessFunc(int) )
 ,	m_mapItemsSorted( DefLessFunc(int) )
 ,	m_mapToolsItems( DefLessFunc(int) )
 ,	m_mapPaintKitTools( DefLessFunc(uint32) )
+,	m_mapPaintCanTools( DefLessFunc(attrib_value_t) )
 ,	m_mapBaseItems( DefLessFunc(int) )
 ,	m_unVersion( 0 )
 #if defined(CLIENT_DLL) || defined(GAME_DLL)
@@ -4299,6 +4314,7 @@ void CEconItemSchema::Reset( void )
 	m_mapItemsSorted.Purge();
 	m_mapToolsItems.Purge();
 	m_mapPaintKitTools.Purge();
+	m_mapPaintCanTools.Purge();
 	m_mapBaseItems.Purge();
 	m_mapRecipes.PurgeAndDeleteElements();
 	m_vecTimedRewards.Purge();
@@ -4313,6 +4329,8 @@ void CEconItemSchema::Reset( void )
 	m_vecAttributeControlledParticleSystemsTaunts.Purge();
 
 	m_mapAttributes.Purge();
+	m_dictAttributesByName.Purge();
+	m_vecAttributesByIndex.Purge();
 	if ( m_pKVRawDefinition )
 	{
 		m_pKVRawDefinition->deleteThis();
@@ -5230,6 +5248,11 @@ bool CEconItemSchema::BInitAttributes( KeyValues *pKVAttributes, CUtlVector<CUtl
 			nAttrIndex >= 0,
 			"Attribute definition index %d must be greater than or equal to zero", nAttrIndex );
 
+		// Make sure the index fits in attrib_definition_index_t
+		SCHEMA_INIT_CHECK( 
+			nAttrIndex < INVALID_ATTRIB_DEF_INDEX,
+			"Attribute definition index %d must be less than %d", nAttrIndex, INVALID_ATTRIB_DEF_INDEX );
+
 		// Make sure the attribute index is not repeated
 		SCHEMA_INIT_CHECK( 
 			!m_mapAttributes.IsValidIndex( nMapIndex ),
@@ -5242,17 +5265,31 @@ bool CEconItemSchema::BInitAttributes( KeyValues *pKVAttributes, CUtlVector<CUtl
 
 	// Check the integrity of the attribute definitions
 
-	// Check for duplicate attribute definition names
-	CUtlRBTree<const char *> rbAttributeNames( CaselessStringLessThan );
-	rbAttributeNames.EnsureCapacity( m_mapAttributes.Count() );
+	// Check for duplicate attribute definition names, and build the name lookup
+	m_dictAttributesByName.RemoveAll();
+	m_dictAttributesByName.EnsureCapacity( m_mapAttributes.Count() );
 	FOR_EACH_MAP_FAST( m_mapAttributes, i )
 	{
-		int iIndex = rbAttributeNames.Find( m_mapAttributes[i].GetDefinitionName() );
+		int iIndex = m_dictAttributesByName.Find( m_mapAttributes[i].GetDefinitionName() );
 		SCHEMA_INIT_CHECK( 
-			!rbAttributeNames.IsValidIndex( iIndex ),
+			!m_dictAttributesByName.IsValidIndex( iIndex ),
 			"Attribute definition %d: Duplicate name \"%s\"", m_mapAttributes.Key( i ), m_mapAttributes[i].GetDefinitionName() );
-		if( !rbAttributeNames.IsValidIndex( iIndex ) )
-			rbAttributeNames.Insert( m_mapAttributes[i].GetDefinitionName() );
+		if( !m_dictAttributesByName.IsValidIndex( iIndex ) )
+			m_dictAttributesByName.Insert( m_mapAttributes[i].GetDefinitionName(), i );
+	}
+
+	// Build the flat index lookup now that m_mapAttributes is done being modified
+	int nMaxAttrIndex = -1;
+	FOR_EACH_MAP_FAST( m_mapAttributes, i )
+	{
+		nMaxAttrIndex = Max( nMaxAttrIndex, m_mapAttributes.Key( i ) );
+	}
+
+	m_vecAttributesByIndex.SetCount( nMaxAttrIndex + 1 );
+	m_vecAttributesByIndex.FillWithValue( NULL );
+	FOR_EACH_MAP_FAST( m_mapAttributes, i )
+	{
+		m_vecAttributesByIndex[ m_mapAttributes.Key( i ) ] = &m_mapAttributes[i];
 	}
 
 	return SCHEMA_INIT_SUCCESS();
@@ -5274,6 +5311,7 @@ bool CEconItemSchema::BInitItems( KeyValues *pKVItems, CUtlVector<CUtlString> *p
 	m_mapItemsName.Purge();
 	m_mapToolsItems.Purge();
 	m_mapPaintKitTools.Purge();
+	m_mapPaintCanTools.Purge();
 	m_mapBaseItems.Purge();
 	m_vecBundles.Purge();
 	m_mapQuestObjectives.PurgeAndDeleteElements();
@@ -5338,6 +5376,18 @@ bool CEconItemSchema::BInitItems( KeyValues *pKVItems, CUtlVector<CUtlString> *p
 											unPaintKitDefIndex, pItemDef->GetDefinitionIndex(), m_mapPaintKitTools[ iMapIndex ]->GetDefinitionIndex() );
 
 						m_mapPaintKitTools.Insert( unPaintKitDefIndex, pItemDef );
+					}
+
+					// found paint can tool, add to paint can map.  Several paint cans can share a color, first one wins.
+					if ( pItemDef->GetEconTool() && !V_strcmp( pItemDef->GetEconTool()->GetTypeName(), "paint_can" ) )
+					{
+						static CSchemaAttributeDefHandle pAttribDef_Paint( "set item tint RGB" );
+
+						attrib_value_t unPaintRGBAttrBits;
+						if ( FindAttribute( pItemDef, pAttribDef_Paint, &unPaintRGBAttrBits ) && m_mapPaintCanTools.Find( unPaintRGBAttrBits ) == m_mapPaintCanTools.InvalidIndex() )
+						{
+							m_mapPaintCanTools.Insert( unPaintRGBAttrBits, pItemDef );
+						}
 					}
 				}
 
@@ -6418,7 +6468,10 @@ void CEconItemSchema::ItemTesting_CreateTestDefinition( int iCloneFromItemDef, i
 		CEconItemDefinition* pItemDef = CreateEconItemDefinition() ;
 		nMapIndex = m_mapItems.Insert( iNewDef, pItemDef );
 		m_mapItemsSorted.Insert( iNewDef, m_mapItems[nMapIndex] );
-		m_mapItemsName.Insert( pItemDef->GetDefinitionName(), pItemDef );
+		// Test definitions are intentionally kept out of m_mapItemsName. They are only referenced by
+		// def index, and when testing an existing item, CopyPolymorphic below gives the test def the real
+		// item's name, so removing it by name on discard would remove the real item's entry.
+		//m_mapItemsName.Insert( pItemDef->GetDefinitionName(), pItemDef );
 	}
 
 	// Find & copy the clone item def's data in
@@ -6439,7 +6492,7 @@ void CEconItemSchema::ItemTesting_DiscardTestDefinition( int iDef )
 	int nIndex = m_mapItems.Find( iDef );
 	if ( nIndex != m_mapItems.InvalidIndex() )
 	{
-		m_mapItemsName.Remove( m_mapItems[nIndex]->GetDefinitionName() );
+		//m_mapItemsName.Remove( m_mapItems[nIndex]->GetDefinitionName() );
 		m_mapItems.RemoveAt( nIndex );
 	}
 	m_mapItemsSorted.Remove( iDef );
@@ -6771,9 +6824,8 @@ CLootlistJob *CEconItemSchema::GetLootlistJobTemplateByName( const char *pszLoot
 //-----------------------------------------------------------------------------
 CEconItemAttributeDefinition *CEconItemSchema::GetAttributeDefinition( int iAttribIndex )
 { 
-	int iIndex = m_mapAttributes.Find( iAttribIndex );
-	if ( m_mapAttributes.IsValidIndex( iIndex ) )
-		return &m_mapAttributes[iIndex]; 
+	if ( m_vecAttributesByIndex.IsValidIndex( iAttribIndex ) )
+		return m_vecAttributesByIndex[iAttribIndex];
 	return NULL;
 }
 const CEconItemAttributeDefinition *CEconItemSchema::GetAttributeDefinition( int iAttribIndex ) const
@@ -6787,16 +6839,9 @@ CEconItemAttributeDefinition *CEconItemSchema::GetAttributeDefinitionByName( con
 	if ( !pszDefName )
 		return NULL;
 
-	VPROF_BUDGET( "CEconItemSchema::GetAttributeDefinitionByName", VPROF_BUDGETGROUP_STEAM );
-	FOR_EACH_MAP_FAST( m_mapAttributes, i )
-	{
-		Assert( m_mapAttributes[i].GetDefinitionName() );
-		if ( !m_mapAttributes[i].GetDefinitionName() )
-			continue;
-
-		if ( V_stricmp( pszDefName, m_mapAttributes[i].GetDefinitionName() ) == 0 )
-			return &m_mapAttributes[i]; 
-	}
+	int iIndex = m_dictAttributesByName.Find( pszDefName );
+	if ( m_dictAttributesByName.IsValidIndex( iIndex ) )
+		return &m_mapAttributes[ m_dictAttributesByName[iIndex] ];
 	return NULL;
 }
 const CEconItemAttributeDefinition *CEconItemSchema::GetAttributeDefinitionByName( const char *pszDefName ) const
@@ -7170,6 +7215,18 @@ const CEconItemDefinition *CEconItemSchema::GetPaintKitItemDefinition( uint32 un
 	if ( iIndex != m_mapPaintKitTools.InvalidIndex() )
 	{
 		return m_mapPaintKitTools[ iIndex ];
+	}
+
+	return NULL;
+}
+
+
+const CEconItemDefinition *CEconItemSchema::GetPaintCanItemDefinition( attrib_value_t unPaintRGB ) const
+{
+	int iIndex = m_mapPaintCanTools.Find( unPaintRGB );
+	if ( iIndex != m_mapPaintCanTools.InvalidIndex() )
+	{
+		return m_mapPaintCanTools[ iIndex ];
 	}
 
 	return NULL;

@@ -189,7 +189,7 @@ void C_ObjectTeleporter::StopActiveEffects()
 
 	if ( m_pSpinSound && IsCarried() )
 	{
-		CSoundEnvelopeController& controller = CSoundEnvelopeController::GetController();
+		CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
 		controller.SoundDestroy( m_pSpinSound );
 		m_pSpinSound = NULL;
 	}

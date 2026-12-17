@@ -693,6 +693,13 @@ const char *CTFWeaponBase::GetWorldModel( void ) const
 		{
 			iClass = pPlayer->GetPlayerClass()->GetClassIndex();
 			iTeam = pPlayer->GetTeamNumber();
+			
+			//if this is a disguise weapon we need the disguise target's team and class
+			if ( m_bDisguiseWeapon )
+			{
+				iClass = ( pPlayer->m_Shared.GetDisguiseClass() ? pPlayer->m_Shared.GetDisguiseClass() : iClass );
+				iTeam = ( pPlayer->m_Shared.GetDisguiseTeam() ? pPlayer->m_Shared.GetDisguiseTeam() : iTeam );
+			}
 		}
 
 		return pItem->GetPlayerDisplayModel( iClass, iTeam );
@@ -982,7 +989,7 @@ void CTFWeaponBase::UpdateExtraWearables()
 				// Precaching may be needed here, because we allow virtually everything to be loaded on demand now.
 				pExtraWearableItem->PrecacheModel( pEconItemView->GetExtraWearableViewModel() );
 			}
-			pExtraWearableItem->SetDisguiseWearable(m_bDisguiseWeapon);
+			pExtraWearableItem->SetDisguiseWearable( m_bDisguiseWeapon );
 			pExtraWearableItem->AddSpawnFlags( SF_NORESPAWN );
 			pExtraWearableItem->SetAlwaysAllow( true );
 			DispatchSpawn( pExtraWearableItem );
@@ -1008,7 +1015,7 @@ void CTFWeaponBase::UpdateExtraWearables()
 				pExtraWearableItem->PrecacheModel( pEconItemView->GetExtraWearableModel() );
 			}
 
-			pExtraWearableItem->SetDisguiseWearable(m_bDisguiseWeapon);
+			pExtraWearableItem->SetDisguiseWearable( m_bDisguiseWeapon );
 			pExtraWearableItem->AddSpawnFlags( SF_NORESPAWN );
 			pExtraWearableItem->SetAlwaysAllow( true );
 			DispatchSpawn( pExtraWearableItem );
@@ -1125,7 +1132,7 @@ void CTFWeaponBase::Drop( const Vector &vecVelocity )
 	// the spy's viewmodel and accumulates one per swap. The world-model
 	// extra (e.g. soldier banner) is intentionally NOT removed here so
 	// it remains visible across disguise-weapon swaps within the same
-	// disguise; We cap Wearables during assingment
+	// disguise; We cap Wearables during assignment
 	// RemoveDisguiseWearables sweeps it up at full disguise removal which prevents the leak.
 	if ( m_bDisguiseWeapon && m_hExtraWearableViewModel )
 	{
@@ -3354,7 +3361,7 @@ void CTFWeaponBase::UpdateAttachmentModels( void )
 					if ( iModelIndex >= 0 )
 					{
 						AttachedModelData_t attachedModelData;
-						attachedModelData.m_pModel			   = modelinfo->GetModel( iModelIndex );
+						attachedModelData.m_pModel = modelinfo->GetModel( iModelIndex );
 						attachedModelData.m_iModelDisplayFlags = pModel->m_iModelDisplayFlags;
 						m_vecAttachedModels.AddToTail( attachedModelData );
 					}
@@ -3374,7 +3381,7 @@ void CTFWeaponBase::UpdateAttachmentModels( void )
 						{
 							attachedmodel_t	*pModel = pItemDef->GetAttachedModelDataFestivized( iTeamNumber, i );
 
-							int iModelIndex = modelinfo->GetModelIndex( pModel->m_pszModelName );
+							int iModelIndex = modelinfo->GetModelIndex( GameRules() ? GameRules()->TranslateEffectForVisionFilter( "weapons", pModel->m_pszModelName ) : pModel->m_pszModelName );
 							if ( iModelIndex >= 0 )
 							{
 								AttachedModelData_t attachedModelData;

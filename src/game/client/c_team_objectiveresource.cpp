@@ -40,6 +40,11 @@ void RecvProxy_CappingTeam( const CRecvProxyData *pData, void *pStruct, void *pO
 	ObjectiveResource()->SetCappingTeam( index, pData->m_Value.m_Int );
 }
 
+void RecvProxy_NumControlPoints( const CRecvProxyData *pData, void *pStruct, void *pOut )
+{
+	*(int *)pOut = clamp( pData->m_Value.m_Int, 0, MAX_CONTROL_POINTS );
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -52,7 +57,7 @@ IMPLEMENT_CLIENTCLASS_DT_NOBASE(C_BaseTeamObjectiveResource, DT_BaseTeamObjectiv
 	RecvPropInt( RECVINFO(m_iTimerToShowInHUD) ),
 	RecvPropInt( RECVINFO(m_iStopWatchTimer) ),
 
-	RecvPropInt( RECVINFO(m_iNumControlPoints) ),
+	RecvPropInt( RECVINFO(m_iNumControlPoints), 0, RecvProxy_NumControlPoints ),
 	RecvPropBool( RECVINFO(m_bPlayingMiniRounds) ),
 	RecvPropBool( RECVINFO(m_bControlPointsReset) ),
 	RecvPropInt( RECVINFO(m_iUpdateCapHudParity) ),
@@ -182,9 +187,9 @@ void C_BaseTeamObjectiveResource::OnPreDataChanged( DataUpdateType_t updateType 
 	m_flOldCustomPositionX = m_flCustomPositionX;
 	m_flOldCustomPositionY = m_flCustomPositionY;
 
-	memcpy( m_flOldLazyCapPerc, m_flLazyCapPerc, sizeof(float)*m_iNumControlPoints );
-	memcpy( m_flOldUnlockTimes, m_flUnlockTimes, sizeof(float)*m_iNumControlPoints );
-	memcpy( m_flOldCPTimerTimes, m_flCPTimerTimes, sizeof(float)*m_iNumControlPoints );
+	memcpy( m_flOldLazyCapPerc, m_flLazyCapPerc, sizeof( m_flOldLazyCapPerc ) );
+	memcpy( m_flOldUnlockTimes, m_flUnlockTimes, sizeof( m_flOldUnlockTimes ) );
+	memcpy( m_flOldCPTimerTimes, m_flCPTimerTimes, sizeof( m_flOldCPTimerTimes ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -213,7 +218,7 @@ void C_BaseTeamObjectiveResource::OnDataChanged( DataUpdateType_t updateType )
 	{
 		if ( m_flOldLazyCapPerc[i] != m_flLazyCapPerc[i] )
 		{
-			m_flCapTimeLeft[i] = m_flLazyCapPerc[i] * m_flTeamCapTime[ TEAM_ARRAY(i,m_iCappingTeam[i]) ];
+			m_flCapTimeLeft[i] = m_flLazyCapPerc[i] * GetTeamCapTime( i, m_iCappingTeam[i] );
 		}
 
 		if ( m_flOldUnlockTimes[i] != m_flUnlockTimes[i] )
@@ -264,8 +269,10 @@ void C_BaseTeamObjectiveResource::UpdateControlPoint( const char *pszEvent, int 
 float C_BaseTeamObjectiveResource::GetCPCapPercentage( int index_ )
 {
 	Assert( 0 <= index_ && index_ <= m_iNumControlPoints );
+	if ( !IsValidCPIndex( index_ ) )
+		return 0.0f;
 
-	float flCapLength = m_flTeamCapTime[ TEAM_ARRAY(index_,m_iCappingTeam[index_]) ];
+	float flCapLength = GetTeamCapTime( index_, m_iCappingTeam[index_] );
 
 	if( flCapLength <= 0 )
 		return 0.0f;
@@ -305,6 +312,9 @@ int C_BaseTeamObjectiveResource::GetNumControlPointsOwned( void )
 //-----------------------------------------------------------------------------
 void C_BaseTeamObjectiveResource::SetOwningTeam( int index_, int team )
 {
+	if ( !IsValidCPIndex( index_ ) )
+		return;
+
 	if ( team == m_iCappingTeam[index_] )
 	{
 		// successful cap, reset things
@@ -323,9 +333,12 @@ void C_BaseTeamObjectiveResource::SetOwningTeam( int index_, int team )
 //-----------------------------------------------------------------------------
 void C_BaseTeamObjectiveResource::SetCappingTeam( int index_, int team )
 {
+	if ( !IsValidCPIndex( index_ ) )
+		return;
+
 	if ( team != GetOwningTeam( index_ ) && ( team > LAST_SHARED_TEAM ) )
 	{
-		m_flCapTimeLeft[index_] = m_flTeamCapTime[ TEAM_ARRAY( index_,team) ];
+		m_flCapTimeLeft[index_] = GetTeamCapTime( index_, team );
 	}
 	else
 	{
@@ -356,6 +369,8 @@ void C_BaseTeamObjectiveResource::SetCapLayout( const char *pszLayout )
 bool C_BaseTeamObjectiveResource::CapIsBlocked( int index_ )
 {
 	Assert( 0 <= index_ && index_ <= m_iNumControlPoints );
+	if ( !IsValidCPIndex( index_ ) )
+		return false;
 
 	if ( m_flCapTimeLeft[index_] )
 	{
@@ -436,7 +451,7 @@ void C_BaseTeamObjectiveResource::ClientThink()
 					// If we're not cappable at all right now, wipe all progress
 					if ( TeamplayRoundBasedRules() && TeamplayRoundBasedRules()->TeamMayCapturePoint(m_iCappingTeam[i],i) )
 					{
-						float flCapLength = m_flTeamCapTime[ TEAM_ARRAY(i,m_iCappingTeam[i]) ];
+						float flCapLength = GetTeamCapTime( i, m_iCappingTeam[i] );
 						float flDecreaseScale = m_bCPCapRateScalesWithPlayers[i] ? mp_capdeteriorate_time.GetFloat() : flCapLength;
 						float flDecrease = (flCapLength / flDecreaseScale) * (gpGlobals->curtime - m_flCapLastThinkTime[i]);
 						if ( TeamplayRoundBasedRules() && TeamplayRoundBasedRules()->InOvertime() )

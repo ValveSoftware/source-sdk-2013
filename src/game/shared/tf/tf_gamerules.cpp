@@ -127,6 +127,7 @@
 	#include "tf_party.h"
 	#include "tf_autobalance.h"
 	#include "player_voice_listener.h"
+	#include "vcollide_parse.h"
 #endif
 
 #include "tf_mann_vs_machine_stats.h"
@@ -432,7 +433,29 @@ static MapInfo_t s_CommunityMaps[] = {
 	{ "koth_dusker", "Dusker", "#Gametype_Koth" },
 	{ "arena_afterlife", "Afterlife", "#Gametype_Arena" },
 	{ "ctf_doublecross_event", "Devilcross", "#Gametype_CTF" },
-	{ "sd_marshlands", "Marshlands", "#GameType_HTF" },
+	{ "htf_marshlands", "Marshlands", "#GameType_HTF" },
+	{ "pd_nutcracker", "Nutcracker", "#Gametype_PlayerDestruction" },
+	{ "cppl_gavle", "Gavle", "#TF_AttackDefend" },
+	{ "ctf_sidewinder", "Sidewinder", "#Gametype_CTF" },
+	{ "2koth_abbey", "Abbey", "#Gametype_Koth" },
+	{ "koth_winter_ridge", "Winter Ridge", "#Gametype_Koth" },
+	{ "plr_matterhorn", "Matterhorn", "#Gametype_EscortRace" },
+	{ "koth_dryfield", "Dryfield", "#Gametype_Koth" },
+	{ "koth_camp_saxton", "Camp Saxton", "#Gametype_Koth" },
+	{ "koth_shorelight", "Shorelight", "#Gametype_Koth" },
+	{ "pl_redwood", "Redwood", "#Gametype_Escort" },
+	{ "cp_premuda", "Premuda", "#TF_AttackDefend" },
+	{ "cp_mojave", "Mojave", "#TF_AttackDefend" },
+	{ "cp_holyhell", "HolyHell", "#Gametype_CP" },
+	{ "pl_aridpass_event", "Scarypass", "#Gametype_Escort" },
+	{ "koth_trainsawlaser", "Trainsawlaser", "#Gametype_Koth" },
+	{ "ctf_medi_evil", "Medi-Evil", "#Gametype_CTF" },
+	{ "cp_wildcat_event", "Scaredy-Cat", "#TF_AttackDefend" },
+	{ "pl_permafrost", "Permafrost", "#Gametype_Escort" },
+	{ "pl_sawtooth", "Sawtooth", "#Gametype_Escort" },
+	{ "cp_outpost", "Outpost", "#TF_AttackDefend" },
+	{ "koth_fjord", "Fjord", "#Gametype_Koth" },
+	{ "koth_databank_snowy", "Snowbank", "#Gametype_Koth" },
 };
 
 /*
@@ -630,7 +653,37 @@ static FeaturedWorkshopMap_t s_FeaturedWorkshopMaps[] = {
 	{ "koth_dusker",			3562630084 },
 	{ "arena_afterlife",		3557320996 },
 	{ "ctf_doublecross_event",	3024700002 },
-	{ "sd_marshlands",			3565681202 },
+	{ "htf_marshlands",			3565681202 },
+
+	// Smissmas 2025
+	{ "pd_nutcracker",			3593391553 },
+	{ "cppl_gavle",				3362948939 },
+	{ "ctf_sidewinder",			3066697592 },
+	{ "2koth_abbey",			3603406052 },
+	{ "koth_winter_ridge",		3460960153 },
+	{ "plr_matterhorn",			3363695104 },
+
+	// Summer 2026
+	{ "koth_dryfield",			3462326252 },
+	{ "koth_camp_saxton",		2967708872 },
+	{ "koth_shorelight",		2808425307 },
+	{ "pl_redwood",				3717818537 },
+	{ "cp_premuda",				3608335815 },
+	{ "cp_mojave",				460544858 },
+
+	// Halloween 2026
+	{ "cp_holyhell",			3028289051 },
+	{ "pl_aridpass_event",		3795171524 },
+	{ "koth_trainsawlaser",		3566434696 },
+	{ "ctf_medi_evil",			3795568883 },
+	{ "cp_wildcat_event",		3563662184 },
+
+	// Smissmas 2026
+	{ "pl_permafrost",			3599730332 },
+	{ "pl_sawtooth",			3830928069 },
+	{ "cp_outpost",				3834254425 },
+	{ "koth_fjord",				3364324332 },
+	{ "koth_databank_snowy",	3068764773 },
 };
 
 */
@@ -709,6 +762,7 @@ ConVar training_can_select_weapon_item1		( "training_can_select_weapon_item1", "
 ConVar training_can_select_weapon_item2		( "training_can_select_weapon_item2", "1", FCVAR_REPLICATED, "In training player select item 2." );
 
 ConVar tf_birthday_ball_chance( "tf_birthday_ball_chance", "100", FCVAR_REPLICATED, "Percent chance of a birthday beach ball spawning at each round start" );
+ConVar tf_christmas_ball_chance( "tf_christmas_ball_chance", "100", FCVAR_REPLICATED, "Percent chance of a christmas beach ball spawning at each round start" );
 
 ConVar tf_halloween_boss_spawn_interval( "tf_halloween_boss_spawn_interval", "480", FCVAR_CHEAT, "Average interval between boss spawns, in seconds" );
 ConVar tf_halloween_boss_spawn_interval_variation( "tf_halloween_boss_spawn_interval_variation", "60", FCVAR_CHEAT, "Variation of spawn interval +/-" );
@@ -932,35 +986,7 @@ ConVar tf_grapplinghook_enable( "tf_grapplinghook_enable", "0", FCVAR_REPLICATED
 
 #ifdef GAME_DLL
 CUtlString s_strNextMvMPopFile;
-
-static int PopfileCompletion( char const *partial, char commands[ COMMAND_COMPLETION_MAXITEMS ][ COMMAND_COMPLETION_ITEM_LENGTH ] )
-{
-	int matches = 0;
-
-	partial += ARRAYSIZE( "tf_mvm_popfile " ) - 1;
-	const int partialLen = V_strlen( partial );
-
-	if ( TFGameRules() && g_pPopulationManager )
-	{
-		CUtlVector< CUtlString > shortNames;
-		g_pPopulationManager->FindDefaultPopulationFileShortNames( shortNames );
-
-		shortNames.Sort( CUtlString::SortCaseInsensitive );
-
-		for ( int i = 0; i < shortNames.Count() && matches < COMMAND_COMPLETION_MAXITEMS; ++i )
-		{
-			const char *popfile = shortNames[ i ];
-			if ( partialLen == 0 || !V_strncasecmp( popfile, partial, partialLen ) )
-			{
-				V_snprintf( commands[ matches++ ], COMMAND_COMPLETION_ITEM_LENGTH, "tf_mvm_popfile %s", popfile );
-			}
-		}
-	}
-
-	return matches;
-}
-
-CON_COMMAND_F_COMPLETION( tf_mvm_popfile, "Change to a target popfile for MvM", FCVAR_GAMEDLL, PopfileCompletion )
+CON_COMMAND_F( tf_mvm_popfile, "Change to a target popfile for MvM", FCVAR_GAMEDLL )
 {
 	// Listenserver host or rcon access only!
 	if ( !UTIL_IsCommandIssuedByServerAdmin() )
@@ -1614,6 +1640,13 @@ IMPLEMENT_NETWORKCLASS_ALIASED( TFGameRulesProxy, DT_TFGameRulesProxy )
 #endif
 
 #ifdef GAME_DLL
+// Networked string buffers on the game rules object. NetProps.SetPropString needs these to know the buffer size.
+BEGIN_SIMPLE_DATADESC( CTFGameRules )
+	DEFINE_AUTO_ARRAY( m_pszTeamGoalStringRed, FIELD_CHARACTER ),
+	DEFINE_AUTO_ARRAY( m_pszTeamGoalStringBlue, FIELD_CHARACTER ),
+	DEFINE_AUTO_ARRAY( m_pszCustomUpgradesFile, FIELD_CHARACTER ),
+END_DATADESC()
+
 BEGIN_DATADESC( CTFGameRulesProxy )
 //=============================================================================
 // HPE_BEGIN:
@@ -3112,10 +3145,10 @@ void CTFGameRules::PlayerReadyStatus_UpdatePlayerState( CTFPlayer *pTFPlayer, bo
 	{
 		if ( IsMannVsMachineMode() || IsCompetitiveMode() )
 		{
-			int nReadyCountdownMinimum = tf_ready_countdown_minimum.GetFloat();
-			int nReadyCountdownReducePerPlayer = tf_ready_countdown_reduce_per_player.GetFloat();
+			int nReadyCountdownMinimum = tf_ready_countdown_minimum.GetInt();
+			int nReadyCountdownReducePerPlayer = tf_ready_countdown_reduce_per_player.GetInt();
 
-			const IMatchGroupDescription* pMatchDesc = GetMatchGroupDescription( GetCurrentMatchGroup() );
+			const IMatchGroupDescription *pMatchDesc = GetMatchGroupDescription( GetCurrentMatchGroup() );
 			if ( pMatchDesc )
 			{
 				nReadyCountdownMinimum = pMatchDesc->GetReadyCountdownMinimum();
@@ -3123,13 +3156,13 @@ void CTFGameRules::PlayerReadyStatus_UpdatePlayerState( CTFPlayer *pTFPlayer, bo
 			}
 
 			// Reduce timer as each player hits Ready, but only once per-player
-			if ( !m_bPlayerReadyBefore[nEntIndex] && m_flRestartRoundTime > gpGlobals->curtime + nReadyCountdownMinimum )
+			if ( !m_bPlayerReadyBefore[nEntIndex] && ( m_flRestartRoundTime > gpGlobals->curtime + nReadyCountdownMinimum ) )
 			{
 				float flReduceBy = nReadyCountdownReducePerPlayer;
-				if ( m_flRestartRoundTime < gpGlobals->curtime + nReadyCountdownReducePerPlayer + nReadyCountdownMinimum )
+				if ( m_flRestartRoundTime < ( gpGlobals->curtime + nReadyCountdownReducePerPlayer + nReadyCountdownMinimum ) )
 				{
 					// Never reduce below tf_ready_countdown_minimum seconds remaining
-					flReduceBy = m_flRestartRoundTime - gpGlobals->curtime - nReadyCountdownMinimum;
+					flReduceBy = ( m_flRestartRoundTime - gpGlobals->curtime - nReadyCountdownMinimum );
 				}
 
 				m_flRestartRoundTime -= flReduceBy;
@@ -3379,8 +3412,6 @@ CTFGameRules::CTFGameRules()
 
 	SetCTFCaptureBonusTime( -1 );
 
-	m_hasSpawnedToy = false;
-
 	m_flCapInProgressBuffer = 0.f;
 
 	m_bMannVsMachineAlarmStatus = false;
@@ -3520,7 +3551,8 @@ CTFGameRules::CTFGameRules()
 
 	for ( int i = 0; i < TF_TEAM_COUNT; i++ )
 	{
-		m_bHasSpawnedSoccerBall[i] = false;
+		m_bHasSpawnedSoccerBall[ i ] = false;
+		m_hasSpawnedToy[ i ] = false;
 	}
 
 	m_flCheckPlayersConnectingTime = 0;
@@ -3887,7 +3919,12 @@ CTFGameRules::EUserNextMapVote CTFGameRules::GetWinningVote( int (&nVotes)[ EUse
 #endif
 
 		nTotalPlayers++;
-		nVotes[ TFGameRules()->PlayerNextMapVoteState( iPlayerIndex ) ]++;
+		EUserNextMapVote eVote = TFGameRules()->PlayerNextMapVoteState( iPlayerIndex );
+		if ( eVote < 0 || eVote >= NUM_VOTE_STATES )
+		{
+			eVote = USER_NEXT_MAP_VOTE_UNDECIDED;
+		}
+		nVotes[ eVote ]++;
 	}
 
 	if ( nVotes[ USER_NEXT_MAP_VOTE_UNDECIDED ] == nTotalPlayers )
@@ -4750,10 +4787,10 @@ void CTFGameRules::CleanUpMap( void )
 	}
 
 #ifdef GAME_DLL
-	m_hasSpawnedToy = false;
 	for ( int i = 0; i < TF_TEAM_COUNT; i++ )
 	{
-		m_bHasSpawnedSoccerBall[i] = false;
+		m_bHasSpawnedSoccerBall[ i ] = false;
+		m_hasSpawnedToy[ i ] = false;
 	}
 
 	// If we're in a mode with upgrades, we force the players to recreate their weapons on next spawn.
@@ -5955,7 +5992,10 @@ void CTFGameRules::RadiusDamage( const CTakeDamageInfo &info, const Vector &vecS
 //-----------------------------------------------------------------------------
 bool CTFGameRules::ApplyOnDamageModifyRules( CTakeDamageInfo &info, CBaseEntity *pVictimBaseEntity, bool bAllowDamage )
 {
-	if (!info.GetDamageForForceCalc()) info.SetDamageForForceCalc( info.GetDamage() );
+	if ( !info.GetDamageForForceCalc() )
+	{
+		info.SetDamageForForceCalc( info.GetDamage() );
+	}
 	bool bDebug = tf_debug_damage.GetBool();
 
 	CTFPlayer *pVictim = ToTFPlayer( pVictimBaseEntity );
@@ -11545,10 +11585,22 @@ void CTFGameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo &in
 	CTFPlayer *pTFPlayerScorer = ToTFPlayer( pScorer );
 	if ( pScorer )
 	{	
-		CalcDominationAndRevenge( pTFPlayerScorer, info.GetWeapon(), pTFPlayerVictim, false, &iDeathFlags );
+		// Credit the same weapon the strange kill tracking below does (wrangled sentry kills go to the
+		// Wrangler, deflected projectiles go to the deflecting weapon), falling back to the raw damage
+		// weapon for cosmetic kills like the Mantreads.
+		CBaseEntity *pScorerKillEaterWeapon = GetKilleaterWeaponFromDamageInfo( &info );
+		if ( !pScorerKillEaterWeapon )
+		{
+			pScorerKillEaterWeapon = info.GetWeapon();
+		}
+
+		CalcDominationAndRevenge( pTFPlayerScorer, pScorerKillEaterWeapon, pTFPlayerVictim, false, &iDeathFlags );
 		if ( pAssister )
 		{
-			CalcDominationAndRevenge( pAssister, info.GetWeapon(), pTFPlayerVictim, true, &iDeathFlags );
+			// No strange credit for assisted dominations/revenge. The damage weapon belongs to the scorer
+			// (the GC rejects it since the assister doesn't own it), and we don't track which of the
+			// assister's weapons contributed -- their active weapon may not be the one they used.
+			CalcDominationAndRevenge( pAssister, NULL, pTFPlayerVictim, true, &iDeathFlags );
 		}
 	}
 	pTFPlayerVictim->SetDeathFlags( iDeathFlags );	
@@ -12482,6 +12534,10 @@ const char *CTFGameRules::GetKillingWeaponName( const CTakeDamageInfo &info, CTF
 	else if ( info.GetDamageCustom() == TF_DMG_CUSTOM_TAUNTATK_TRICKSHOT )
 	{
 		killer_weapon_name = "tf_weapon_taunt_trickshot";
+	}
+	else if ( info.GetDamageCustom() == TF_DMG_CUSTOM_NUTCRACKER )
+	{
+		killer_weapon_name = "nutcracker";
 	}
 	else if ( pScorer && pInflictor && ( pInflictor == pScorer ) )
 	{
@@ -15025,10 +15081,10 @@ int CTFGameRules::DistributeCurrencyAmount( int nAmount, CTFPlayer *pTFPlayer /*
 //-----------------------------------------------------------------------------
 void CTFGameRules::RoundRespawn( void )
 {
-	m_hasSpawnedToy = false;
 	for ( int i = 0; i < TF_TEAM_COUNT; i++ )
 	{
-		m_bHasSpawnedSoccerBall[i] = false;
+		m_bHasSpawnedSoccerBall[ i ] = false;
+		m_hasSpawnedToy[ i ] = false;
 	}
 
 	// remove any buildings, grenades, rockets, etc. the player put into the world
@@ -15236,11 +15292,26 @@ void CTFGameRules::ClientCommandKeyValues( edict_t *pEntity, KeyValues *pKeyValu
 		}
 		else if ( FStrEq( pszCommand, "TestItems" ) )
 		{
-			pTFPlayer->ItemTesting_Start( pKeyValues );
+			// KeyValues from ClientCommand don't use the global symbol table and their strings/symbols vanish, which
+			// breaks the itemtest machinery.  This behavior is to avoid malicious clients filling our string cache, but
+			// breaks code like itemtest that thinks any KV object name string has infinite lifetime.
+			//
+			// Make a clean copy of the keyvalues to get around that, but first make sure this is a listen server host
+			// so we don't re-create said security issue.
+			if ( pTFPlayer == UTIL_GetListenServerHost() )
+			{
+				KeyValuesAD keyValuesCopyWithGlobalStrings( pKeyValues->MakeCopy() );
+				pTFPlayer->ItemTesting_Start( keyValuesCopyWithGlobalStrings );
+			}
 		}
 		else if ( FStrEq( pszCommand, "TestItemsBotUpdate" ) )
 		{
-			ItemTesting_SetupFromKV( pKeyValues );
+			if ( pTFPlayer == UTIL_GetListenServerHost() )
+			{
+				// See TestItems comment
+				KeyValuesAD keyValuesCopyWithGlobalStrings( pKeyValues->MakeCopy() );
+				ItemTesting_SetupFromKV( keyValuesCopyWithGlobalStrings );
+			}
 		}
 		else if ( FStrEq( pszCommand, "MVM_Upgrade" ) )
 		{
@@ -17452,13 +17523,17 @@ void CTFGameRules::SetUpVisionFilterKeyValues( void )
 	// No special vision
 	pKVFlag = new KeyValues( "0" );
 	pKVFlag->SetString( "models/weapons/c_models/c_rainblower/c_rainblower.mdl", "models/weapons/c_models/c_flamethrower/c_flamethrower.mdl" );
-	pKVFlag->SetString( "models/weapons/c_models/c_lollichop/c_lollichop.mdl", "models/weapons/w_models/w_fireaxe.mdl" );
+	pKVFlag->SetString( "models/weapons/c_models/c_lollichop/c_lollichop.mdl", "models/weapons/c_models/c_fireaxe_pyro/c_fireaxe_pyro.mdl" );
+	pKVFlag->SetString( "models/weapons/c_models/c_rainblower/c_rainblower_festivizer.mdl", "models/weapons/c_models/c_flamethrower/c_flamethrower_festivizer.mdl" );
+	pKVFlag->SetString( "models/weapons/c_models/c_lollichop/c_lollichop_festivizer.mdl", "models/weapons/c_models/c_fireaxe_pyro/c_fireaxe_pyro_festivizer.mdl" );
 	pKVBlock->AddSubKey( pKVFlag );
 
 	// Pyrovision
 	pKVFlag = new KeyValues( "1" );
 	pKVFlag->SetString( "models/weapons/c_models/c_rainblower/c_rainblower.mdl", "models/weapons/c_models/c_rainblower/c_rainblower.mdl" );		//explicit set for pyrovision
 	pKVFlag->SetString( "models/weapons/c_models/c_lollichop/c_lollichop.mdl", "models/weapons/c_models/c_lollichop/c_lollichop.mdl" );
+	pKVFlag->SetString( "models/weapons/c_models/c_rainblower/c_rainblower_festivizer.mdl", "models/weapons/c_models/c_rainblower/c_rainblower_festivizer.mdl" );
+	pKVFlag->SetString( "models/weapons/c_models/c_lollichop/c_lollichop_festivizer.mdl", "models/weapons/c_models/c_lollichop/c_lollichop_festivizer.mdl" );
 
 	pKVFlag->SetString( "models/player/items/demo/demo_bombs.mdl", "models/player/items/all_class/mtp_bottle_demo.mdl" );
 	pKVFlag->SetString( "models/player/items/pyro/xms_pyro_bells.mdl", "models/player/items/all_class/mtp_bottle_pyro.mdl" );
@@ -20326,10 +20401,7 @@ void CTFGameRules::OnPlayerSpawned( CTFPlayer *pPlayer )
 	if ( !IsInTraining() )
 	{
 		// Birthday beachball ball spawning.
-		if ( IsBirthday() &&
-			 !m_hasSpawnedToy &&
-			 pPlayer->GetTeamNumber() == TF_TEAM_BLUE &&				// always give ball to first blue player, since they are often trapped during setup
-			 RandomInt( 0, 100 ) < tf_birthday_ball_chance.GetInt() )
+		if ( IsBirthday() && !m_hasSpawnedToy[ pPlayer->GetTeamNumber() ] && ( RandomInt( 0, 100 ) < tf_birthday_ball_chance.GetInt() ) )
 		{
 			Vector vDropSpot;
 			if ( CanFindBallSpawnLocation( pPlayer->WorldSpaceCenter(), &vDropSpot ) )
@@ -20337,10 +20409,27 @@ void CTFGameRules::OnPlayerSpawned( CTFPlayer *pPlayer )
 				CPhysicsProp *ball = CreateBeachBall( vDropSpot, pPlayer->GetAbsAngles() );
 				if ( ball )
 				{
-					m_hasSpawnedToy = true;
+					m_hasSpawnedToy[ pPlayer->GetTeamNumber() ] = true;
 
 					// turn on the birthday skin
 					ball->m_nSkin = 1;
+				}
+			}
+		}
+
+		// Christmas beachball ball spawning.
+		if ( TF_IsHolidayActive( kHoliday_Christmas ) && !m_hasSpawnedToy[ pPlayer->GetTeamNumber() ] && ( RandomInt( 0, 100 ) < tf_christmas_ball_chance.GetInt() ) )
+		{
+			Vector vDropSpot;
+			if ( CanFindBallSpawnLocation( pPlayer->WorldSpaceCenter(), &vDropSpot ) )
+			{
+				CPhysicsProp *ball = CreateBeachBall( vDropSpot, pPlayer->GetAbsAngles() );
+				if ( ball )
+				{
+					m_hasSpawnedToy[ pPlayer->GetTeamNumber() ] = true;
+
+					// turn on the christmas skin
+					ball->m_nSkin = 2;
 				}
 			}
 		}
@@ -21539,12 +21628,67 @@ static CPhysicsProp *CreatePhysicsToy( const char* pszModelName, const Vector &v
 
 CPhysicsProp *CreateBeachBall( const Vector &vSpawnPos, const QAngle &qSpawnAngles )
 {
-	return CreatePhysicsToy( "models/props_gameplay/ball001.mdl", vSpawnPos, qSpawnAngles );
+	CPhysicsProp *pBall = CreatePhysicsToy( "models/props_gameplay/ball001.mdl", vSpawnPos, qSpawnAngles );
+	if ( !pBall )
+		return NULL;
+
+	IPhysicsObject *pHullObject = pBall->VPhysicsGetObject();
+	if ( !pHullObject )
+		return pBall;
+
+	float flRadius = pBall->CollisionProp()->OBBMaxs().x;
+	if ( flRadius <= 0.0f )
+		return pBall;
+
+	solid_t solid;
+	if ( !PhysModelParseSolid( solid, pBall, pBall->GetModelIndex() ) )
+		return pBall;
+
+	// vphysics doesn't support drag on spheres, so approximate it with damping
+	const float flDragReferenceSpeed = 5.0f;
+	const float flDragReferenceSpin = 3.0f;
+	const float flRadiusMeters = flRadius * 0.0254f;
+	const float flProjectedArea = M_PI * flRadiusMeters * flRadiusMeters;
+	const float flAngularDragBasis = 7.2f * flRadiusMeters * flRadiusMeters * flRadiusMeters / solid.params.mass;
+	solid.params.damping += solid.params.dragCoefficient * flProjectedArea / solid.params.mass * flDragReferenceSpeed;
+	solid.params.rotdamping += 2.0f * solid.params.dragCoefficient * flAngularDragBasis * flDragReferenceSpin;
+
+	IPhysicsObject *pSphereObject = PhysSphereCreate( pBall, flRadius, pBall->GetAbsOrigin(), solid );
+	if ( !pSphereObject )
+		return pBall;
+
+	pSphereObject->SetCallbackFlags( pHullObject->GetCallbackFlags() );
+	pSphereObject->SetGameFlags( pHullObject->GetGameFlags() );
+	pSphereObject->SetContents( pHullObject->GetContents() );
+
+	pBall->VPhysicsDestroyObject();
+	pBall->VPhysicsSetObject( pSphereObject );
+	pBall->SetMoveType( MOVETYPE_VPHYSICS );
+	pSphereObject->Wake();
+
+	return pBall;
 }
 
 CPhysicsProp *CreateSoccerBall( const Vector &vSpawnPos, const QAngle &qSpawnAngles )
 {
 	return CreatePhysicsToy( "models/player/items/scout/soccer_ball.mdl", vSpawnPos, qSpawnAngles );
+}
+
+void ApplyProjectileImpulseToPhysicsProp( CBaseEntity *pTarget, const Vector &vecDir, const Vector &vecPos, float flScale /*= 1.0f*/ )
+{
+	if ( !pTarget || pTarget->IsPlayer() || ( pTarget->GetMoveType() != MOVETYPE_VPHYSICS ) )
+		return;
+
+	if ( g_pPasstimeLogic && ( g_pPasstimeLogic->GetBall() == pTarget ) )
+		return;
+
+	IPhysicsObject *pPhysics = pTarget->VPhysicsGetObject();
+	if ( !pPhysics || !pPhysics->IsMoveable() )
+		return;
+
+	CTakeDamageInfo info;
+	CalculateBulletDamageForce( &info, TF_AMMO_PRIMARY, vecDir, vecPos, flScale );
+	pPhysics->ApplyForceOffset( info.GetDamageForce(), info.GetDamagePosition() );
 }
 
 

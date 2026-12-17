@@ -6020,19 +6020,10 @@ public:
 			//	  ent_create point_servercommand; ent_setname mine; ent_fire mine command "rcon_password mynewpassword"
 			// So, I'm removing the ability for anyone to execute ent_fires on dedicated servers (we can't check to see if
 			// this command is going to connect with a point_servercommand entity here, because they could delay the event and create it later).
-			if ( engine->IsDedicatedServer() )
-			{
-				// We allow people with disabled autokick to do it, because they already have rcon.
-				if ( pPlayer->IsAutoKickDisabled() == false )
-					return;
-			}
-			else if ( gpGlobals->maxClients > 1 )
-			{
-				// On listen servers with more than 1 player, only allow the host to issue ent_fires.
-				CBasePlayer *pHostPlayer = UTIL_GetListenServerHost();
-				if ( pPlayer != pHostPlayer )
-					return;
-			}
+			// We allow people with disabled autokick (they already have rcon), and on listen servers
+			// with more than 1 player, only the host.
+			if ( !UTIL_CanPlayerUseEntityIO( pPlayer ) )
+				return;
 
 			if ( command.ArgC() >= 3 )
 			{
@@ -8523,21 +8514,27 @@ void CC_Ent_Create( const CCommand& args )
 		return;
 	}
 
-	// Don't allow regular users to create point_servercommand entities for the same reason as blocking ent_fire
-	if ( !Q_stricmp( args[1], "point_servercommand" ) )
+	// Restrict unprivileged users for the same reason as blocking ent_fire. Keyvalues can wire up
+	// outputs (OnMapSpawn, OnUser1, ...), which are equivalent to ent_fire with an arbitrary
+	// target/input/delay -- including RunScriptCode, which is equivalent to the admin-only 'script'
+	// command. Filtering the strings can't stop that (script can build any string at runtime and
+	// output targets accept '*' wildcards and classnames), so unprivileged users only get
+	// classname-only ent_create.
+	if ( !UTIL_CanPlayerUseEntityIO( pPlayer ) )
 	{
-		if ( engine->IsDedicatedServer() )
+		if ( args.ArgC() > 2 )
 		{
-			// We allow people with disabled autokick to do it, because they already have rcon.
-			if ( pPlayer->IsAutoKickDisabled() == false )
-				return;
+			ClientPrint( pPlayer, HUD_PRINTCONSOLE, "ent_create: keyvalues are restricted to the server host/admin.\n" );
+			return;
 		}
-		else if ( gpGlobals->maxClients > 1 )
+
+		// Don't allow creating the command-execution entities themselves either.
+		const char *pClassName = args[1];
+		if ( V_stristr( pClassName, "point_servercommand" ) ||
+			 V_stristr( pClassName, "point_clientcommand" ) ||
+			 V_stristr( pClassName, "point_broadcastclientcommand" ) )
 		{
-			// On listen servers with more than 1 player, only allow the host to create point_servercommand.
-			CBasePlayer *pHostPlayer = UTIL_GetListenServerHost();
-			if ( pPlayer != pHostPlayer )
-				return;
+			return;
 		}
 	}
 

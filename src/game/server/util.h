@@ -250,6 +250,10 @@ inline CBasePlayer *UTIL_GetLocalPlayerOrListenServerHost( void )
 // This is valid during ConCommand execution.
 bool UTIL_IsCommandIssuedByServerAdmin( void );
 
+// Returns true if pPlayer is allowed to drive entity I/O directly from debug commands (ent_fire,
+// ent_create keyvalues, creating point_servercommand, etc).
+bool UTIL_CanPlayerUseEntityIO( CBasePlayer *pPlayer );
+
 CBaseEntity* UTIL_EntityByIndex( int entityIndex );
 
 void		UTIL_GetPlayerConnectionInfo( int playerIndex, int& ping, int &packetloss );

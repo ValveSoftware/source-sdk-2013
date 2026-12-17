@@ -17,6 +17,7 @@
 #include "vgui_controls/Label.h"
 #include "vgui_controls/Button.h"
 #include "econ_item_system.h"
+#include "econ_paintkit.h"
 #include "ienginevgui.h"
 #include "VGuiMatSurface/IMatSystemSurface.h"
 #include "renderparm.h"
@@ -351,13 +352,10 @@ void CEmbeddedItemModelPanel::SetItem( CEconItemView *pItem )
 					SetMDL( hPedestalMDL, NULL );
 					mdlcache->Release( hPedestalMDL ); // counterbalance addref from within FindMDL
 
-					MDLHandle_t hItemMDL = mdlcache->FindMDL( pszModelName );
-					if ( mdlcache->IsErrorModel( hItemMDL ) )
-					{
-						hItemMDL = MDLHANDLE_INVALID;
-					}
+					MDLHandle_t hFoundMDL = mdlcache->FindMDL( pszModelName );
+					MDLHandle_t hItemMDL = mdlcache->IsErrorModel( hFoundMDL ) ? MDLHANDLE_INVALID : hFoundMDL;
 					m_ItemModel.m_MDL.SetMDL( hItemMDL );
-					mdlcache->Release( hItemMDL ); // counterbalance addref from within FindMDL
+					mdlcache->Release( hFoundMDL ); // counterbalance addref from within FindMDL (even for the error model)
 
 					pMDL = &m_ItemModel.m_MDL;
 				}
@@ -408,6 +406,52 @@ void CEmbeddedItemModelPanel::SetItem( CEconItemView *pItem )
 					}
 				}
 
+				int iTeam = TEAM_UNASSIGNED;
+
+				// If we have a team color selector panel, we want to use the color defined by that panel
+				CSchemaAttributeDefHandle pAttrTeamColoredPaintkit( "has team color paintkit" );
+				uint32 iHasTeamColoredPaintkit = 0;
+				bool bShowTeamButton = m_pItem && FindAttribute_UnsafeBitwiseCast<attrib_value_t>( m_pItem, pAttrTeamColoredPaintkit, &iHasTeamColoredPaintkit ) && iHasTeamColoredPaintkit > 0;
+				if ( !bShowTeamButton ) {
+					uint32 unPaintKitIndex = 0;
+					bool bPaintkit = false;
+					bPaintkit = pItem && GetPaintKitDefIndex( pItem, &unPaintKitIndex );
+					if ( bPaintkit )
+					{
+						const CPaintKitDefinition *pPaintKitDef = GetProtoScriptObjDefManager()->GetTypedDefinition< CPaintKitDefinition >( unPaintKitIndex );
+						bShowTeamButton |= pPaintKitDef && pPaintKitDef->BHasTeamTextures();
+					}
+				}
+				if ( bShowTeamButton ) {
+					iTeam = m_pItem->GetTeamNumber();
+				}
+
+#ifdef TF_CLIENT_DLL
+				// If we aren't in a game we default to previewing the red team skin.
+				if ( iTeam == TEAM_UNASSIGNED )
+				{
+					iTeam = TF_TEAM_RED;
+				}
+#endif // TF_CLIENT_DLL
+
+				int iSkin = iTeam;
+
+				if ( iSkin != TEAM_UNASSIGNED )
+				{
+					// Use the first skin for the first team, and the second skin for the other (but default to 0)
+					iSkin = ( iSkin == ( FIRST_GAME_TEAM + 1 ) ) ? 1 : 0;
+				}
+
+				// Handle styles/visuals overriding the skin.
+				int iOverrideSkin = m_pItem->GetSkin( iTeam );
+				if ( iOverrideSkin != -1 )
+				{
+					iSkin = iOverrideSkin;
+				}
+
+				SetSkin( iSkin );
+				m_ItemModel.m_MDL.m_nSkin = iSkin;
+
 				// Attach Models
 				// Attach the models for the item
 				{
@@ -417,7 +461,7 @@ void CEmbeddedItemModelPanel::SetItem( CEconItemView *pItem )
 						const int iNumAttachedModels = m_pItem->GetItemDefinition()->GetNumAttachedModels( iTeam );
 						for ( int i = 0; i < iNumAttachedModels; ++i )
 						{
-							attachedmodel_t	*pModel = m_pItem->GetItemDefinition()->GetAttachedModelData( iTeam, i );
+							attachedmodel_t *pModel = m_pItem->GetItemDefinition()->GetAttachedModelData( iTeam, i );
 							LoadAttachedModel( pModel );
 						}
 					}
@@ -428,7 +472,7 @@ void CEmbeddedItemModelPanel::SetItem( CEconItemView *pItem )
 						const int iNumAttachedModels = m_pItem->GetItemDefinition()->GetNumAttachedModelsFestivized( iTeam );
 						for ( int i = 0; i < iNumAttachedModels; ++i )
 						{
-							attachedmodel_t	*pModel = m_pItem->GetItemDefinition()->GetAttachedModelDataFestivized( iTeam, i );
+							attachedmodel_t *pModel = m_pItem->GetItemDefinition()->GetAttachedModelDataFestivized( iTeam, i );
 							LoadAttachedModel( pModel );
 						}
 					}
@@ -469,50 +513,17 @@ void CEmbeddedItemModelPanel::SetItem( CEconItemView *pItem )
 							m_flStatTrackScale = (float&)unFloatAsUint32;
 						}
 
-						MDLHandle_t hStatTrackMDL = mdlcache->FindMDL( attrModule.value().c_str() );
-						if ( mdlcache->IsErrorModel( hStatTrackMDL ) )
-						{
-							hStatTrackMDL = MDLHANDLE_INVALID;
-						}
+						MDLHandle_t hFoundMDL = mdlcache->FindMDL( attrModule.value().c_str() );
+						MDLHandle_t hStatTrackMDL = mdlcache->IsErrorModel( hFoundMDL ) ? MDLHANDLE_INVALID : hFoundMDL;
 						m_StatTrackModel.m_MDL.SetMDL( hStatTrackMDL );
-						mdlcache->Release( hStatTrackMDL ); // counterbalance addref from within FindMDL
+						m_StatTrackModel.m_MDL.m_nSkin = m_ItemModel.m_MDL.m_nSkin;
+						mdlcache->Release( hFoundMDL ); // counterbalance addref from within FindMDL (even for the error model)
 
 						m_StatTrackModel.m_MDL.m_pProxyData = static_cast<IClientRenderable*>(pItem);
 						m_StatTrackModel.m_bDisabled = false;
 						m_StatTrackModel.m_MDL.m_nSequence = ACT_IDLE;
 						SetIdentityMatrix( m_StatTrackModel.m_MDLToWorld );
 					}
-				}
-
-				int iTeam = GetLocalPlayerTeam(),
-					iSkin = iTeam;
-
-#ifdef TF_CLIENT_DLL
-				// If we aren't in a game we default to previewing the red team skin.
-				if ( iTeam == TEAM_UNASSIGNED )
-				{
-					iTeam = TF_TEAM_RED;
-				}
-#endif // TF_CLIENT_DLL
-
-				if ( iSkin != TEAM_UNASSIGNED )
-				{
-					// Use the first skin for the first team, and the second skin for the other (but default to 0)
-					iSkin = (iSkin == (FIRST_GAME_TEAM+1)) ? 1 : 0;
-				}
-
-				// Handle styles/visuals overriding the skin.
-				int iOverrideSkin = m_pItem->GetSkin( iTeam );
-				if ( iOverrideSkin != -1 )
-				{
-					iSkin = iOverrideSkin;
-				}
-					
-				SetSkin( iSkin );
-
-				if ( m_bUsePedestal )
-				{
-					m_ItemModel.m_MDL.m_nSkin = iSkin;
 				}
 			}
 		}
@@ -531,13 +542,11 @@ void CEmbeddedItemModelPanel::LoadAttachedModel( attachedmodel_t *pModel )
 	}
 
 	int iIndex = m_AttachedModels.AddToTail();
-	MDLHandle_t hMDL = mdlcache->FindMDL( pModel->m_pszModelName );
-	if ( mdlcache->IsErrorModel( hMDL ) )
-	{
-		hMDL = MDLHANDLE_INVALID;
-	}
+	MDLHandle_t hFoundMDL = mdlcache->FindMDL( pModel->m_pszModelName );
+	MDLHandle_t hMDL = mdlcache->IsErrorModel( hFoundMDL ) ? MDLHANDLE_INVALID : hFoundMDL;
 	m_AttachedModels[iIndex].m_MDL.SetMDL( hMDL );
-	mdlcache->Release( hMDL ); // counterbalance addref from within FindMDL
+	m_AttachedModels[iIndex].m_MDL.m_nSkin = m_ItemModel.m_MDL.m_nSkin;
+	mdlcache->Release( hFoundMDL ); // counterbalance addref from within FindMDL (even for the error model)
 
 	m_AttachedModels[iIndex].m_MDL.m_pProxyData = static_cast<IClientRenderable*>( m_pItem );
 	m_AttachedModels[iIndex].m_bDisabled = false;

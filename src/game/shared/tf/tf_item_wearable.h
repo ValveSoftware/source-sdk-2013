@@ -80,6 +80,7 @@ protected:
 
 private:
 	void				UpdateDisguiseBodygroups( CTFPlayer *pTFOwner, CTFPlayer *pDisguiseTarget, CEconItemView *pItem, int iTeam, int iState );
+	void				UpdateDisguiseForcedBodygroups( CTFPlayer *pTFOwner, CTFPlayer *pDisguiseTarget );
 	CNetworkVar( bool, m_bDisguiseWearable );
 	CNetworkHandle( CBaseEntity, m_hWeaponAssociatedWith );
 

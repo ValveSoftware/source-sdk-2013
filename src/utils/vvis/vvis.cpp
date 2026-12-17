@@ -12,16 +12,14 @@
 #include "threads.h"
 #include "stdlib.h"
 #include "pacifier.h"
-#include "vmpi.h"
-#include "mpivis.h"
 #include "tier1/strtools.h"
 #include "collisionutils.h"
 #include "tier0/icommandline.h"
-#include "vmpi_tools_shared.h"
 #include "ilaunchabledll.h"
 #include "tools_minidump.h"
 #include "loadcmdline.h"
 #include "byteswap.h"
+#include "vphysics_dll.h"
 
 
 int			g_numportals;
@@ -988,6 +986,10 @@ int ParseCommandLine( int argc, char **argv )
 				break;
 		}
 #endif
+		else if ( !Q_stricmp( argv[i], VPHYSICS_RUBIKON_PARAM ) )
+		{
+			// Handled by VPhysicsDLLName().
+		}
 		else if (argv[i][0] == '-')
 		{
 			Warning("VBSP: Unknown option \"%s\"\n\n", argv[i]);

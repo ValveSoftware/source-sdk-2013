@@ -421,15 +421,10 @@ int CTestItemRoot::FindReplaceableItemsForSelectedClass( CUtlVector<item_definit
 		if ( !pDef || pDef->IsHidden() || pDef->GetQuality() == k_unItemQuality_Any )
 			continue;
 
-		// Only show in staging (internal dev branch):
-		//	- Normal quality items
-		//	- Items that haven't asked to be shown in the armory
-		static const bool bIsStaging = ( engine->GetAppID() == 810 );
-		if ( !bIsStaging )
-		{
-			if ( pDef->GetQuality() == AE_NORMAL || !pDef->ShouldShowInArmory() )
-				continue;
-		}
+		//	- Skip normal quality items
+		//	- Skip items that haven't asked to be shown in the armory
+		if ( pDef->GetQuality() == AE_NORMAL || !pDef->ShouldShowInArmory() )
+			continue;
 
 		// Make sure it's the right type of item
 		int iDefSlot = pDef->GetDefaultLoadoutSlot();

@@ -94,7 +94,7 @@ $Configuration "Debug"
 		$BufferSecurityCheck					"Yes"
 		$EnableFunctionLevelLinking
 		$EnableEnhancedInstructionSet
-		$FloatingPointModel						"Fast (/fp:fast)"
+		$FloatingPointModel						"Precise (/fp:precise)"
 		$EnableFloatingPointExceptions
 
 		// Language
@@ -246,7 +246,7 @@ $Configuration "Debug"
 		$UseFAT32WorkAround
 
 		// Input And Output
-		$AdditionalManifestFiles			"$SRCDIR\public\windows_default.manifest" [!$SOURCESDK]
+		$AdditionalManifestFiles			"$SRCDIR\public\windows_default.manifest"
 		$InputResourceManifests
 		$EmbedManifest
 		$OutputManifestFile

@@ -11,7 +11,7 @@
 #include "utlvector.h"
 #include "utilmatlib.h"
 #include <float.h>
-#include "mstristrip.h"
+#include <meshoptimizer.h>
 #include "tier1/strtools.h"
 #include "materialpatch.h"
 /*
@@ -578,6 +578,9 @@ void Triangulate_r( CUtlVector<int> &out, const CUtlVector<int> &inIndices, cons
 	Assert(0);
 }
 
+int g_numprimitives_overflow = 0;
+int g_numprimindices_overflow = 0;
+
 /*
 ==================
 FixFaceEdges
@@ -595,6 +598,12 @@ void FixFaceEdges (face_t **pList, face_t *f)
 
 	if (f->merged || f->split[0] || f->split[1])
 		return;
+
+	if ( g_bNoTJuncsDetail )
+	{
+		if ( f->contents & CONTENTS_DETAIL )
+			return;
+	}
 
 	numsuperverts = 0;
 
@@ -673,6 +682,17 @@ void FixFaceEdges (face_t **pList, face_t *f)
 			inIndices.AddToTail( i );
 		}
 		Triangulate_r( outIndices, inIndices, poly );
+
+		// maps with heavy use of detail brushes can overflow primitives
+		// but thats OK, the maps will still work without them
+		if ( ( g_numprimitives + 1 ) > MAX_MAP_PRIMITIVES
+			|| ( g_numprimindices + outIndices.Count() ) > MAX_MAP_PRIMINDICES )
+		{
+			g_numprimitives_overflow++;
+			g_numprimindices_overflow += outIndices.Count();
+			return;
+		}
+
 		dprimitive_t &newPrim = g_primitives[g_numprimitives];
 		f->firstPrimID = g_numprimitives;
 		g_numprimitives++;
@@ -683,14 +703,21 @@ void FixFaceEdges (face_t **pList, face_t *f)
 		newPrim.vertCount = 0;
 		newPrim.type = PRIM_TRILIST;
 		g_numprimindices += newPrim.indexCount;
-		if ( g_numprimitives > MAX_MAP_PRIMITIVES || g_numprimindices > MAX_MAP_PRIMINDICES )
-		{
-			Error("Too many t-junctions to fix up! (%d prims, max %d :: %d indices, max %d)\n", g_numprimitives, MAX_MAP_PRIMITIVES, g_numprimindices, MAX_MAP_PRIMINDICES );
-		}
+
 		for ( i = 0; i < outIndices.Count(); i++ )
 		{
 			g_primindices[newPrim.firstIndex + i] = outIndices[i];
 		}
+	}
+}
+
+void EndTjuncs()
+{
+	if ( g_numprimindices_overflow > 0 || g_numprimitives_overflow > 0 )
+	{
+		Warning( "Exceeded max t-junctions fixup limit! (%d/%d primitives, %d/%d indices)\n",
+			g_numprimitives + g_numprimitives_overflow, MAX_MAP_PRIMITIVES,
+			g_numprimindices + g_numprimindices_overflow, MAX_MAP_PRIMINDICES );
 	}
 }
 
@@ -756,7 +783,7 @@ face_t *FixTjuncs (node_t *headnode, face_t *pLeafFaceList)
 	c_degenerate = 0;
 	c_facecollapse = 0;
 	c_tjunctions = 0;
-	
+
 	if ( g_bAllowDetailCracks )
 	{
 		FixEdges_r (headnode);
@@ -1654,7 +1681,7 @@ static void SubdivideFaceBySubdivSize( face_t *f, float subdivsize )
 	newPrim.type = PRIM_TRILIST;
 #endif
 
-	CUtlVector<WORD> triListIndices;
+	CUtlVector<unsigned short> triListIndices;
 	int i;
 	for( i = 0; i < xSteps * ySteps; i++ )
 	{
@@ -1684,10 +1711,24 @@ static void SubdivideFaceBySubdivSize( face_t *f, float subdivsize )
 	}
 	
 #ifdef USE_TRISTRIPS
-	int numTristripIndices;
-	WORD *pStripIndices = NULL;
-	Stripify( triListIndices.Size() / 3, triListIndices.Base(), &numTristripIndices, 
-		&pStripIndices );
+	int nNumListIndices = triListIndices.Count();
+	CUtlVector<unsigned short> localListIndices;
+	localListIndices.SetSize( nNumListIndices );
+	for( i = 0; i < nNumListIndices; i++ )
+	{
+		localListIndices[i] = ( unsigned short )( triListIndices[i] - newPrim.firstVert );
+	}
+
+	CUtlVector<unsigned short> optimizedListIndices;
+	optimizedListIndices.SetSize( nNumListIndices );
+	meshopt_optimizeVertexCache( optimizedListIndices.Base(), localListIndices.Base(), nNumListIndices, newPrim.vertCount );
+
+	unsigned short *pStripIndices = new unsigned short[ meshopt_stripifyBound( nNumListIndices ) ];
+	int numTristripIndices = ( int )meshopt_stripify< unsigned short >( pStripIndices, optimizedListIndices.Base(), nNumListIndices, newPrim.vertCount, 0 );
+	for( i = 0; i < numTristripIndices; i++ )
+	{
+		pStripIndices[i] = ( unsigned short )( pStripIndices[i] + newPrim.firstVert );
+	}
 	Assert( pStripIndices );
 
 	// FIXME: Should also call ComputeVertexPermutation and reorder the verts.

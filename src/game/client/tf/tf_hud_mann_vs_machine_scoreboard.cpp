@@ -164,7 +164,11 @@ void CTFHudMannVsMachineScoreboard::FireGameEvent( IGameEvent * event )
 		if ( !g_TF_PR )
 			return;
 
-		g_TF_PR->ResetPlayerScoreStats( event->GetInt( "index" ) + 1 );
+		int iPlayerIndex = event->GetInt( "index" ) + 1;
+		if ( iPlayerIndex < 1 || iPlayerIndex > MAX_PLAYERS )
+			return;
+
+		g_TF_PR->ResetPlayerScoreStats( iPlayerIndex );
 	}
 }
 

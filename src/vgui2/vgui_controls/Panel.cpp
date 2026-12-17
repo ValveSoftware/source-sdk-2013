@@ -680,7 +680,7 @@ void Panel::Init( int x, int y, int wide, int tall )
 	_pinCorner = PIN_TOPLEFT;
 	_cursor = dc_arrow;
 	_border = NULL;
-	_buildGroup = UTLHANDLE_INVALID;
+	_buildGroup = nullptr;
 	_tabPosition = 0;
 	m_iScheme = 0;
 	m_bIsSilent = false;
@@ -771,6 +771,13 @@ Panel::~Panel()
 
 	_flags.ClearFlag( AUTODELETE_ENABLED );
 	_flags.SetFlag( MARKED_FOR_DELETION );
+
+	for ( BuildGroup *pBuildGroup : _buildGroups )
+	{
+		pBuildGroup->PanelRemoved( this );
+	}
+	_buildGroups.RemoveAll();
+	_buildGroup = nullptr;
 
 	// remove panel from any list
 	SetParent((VPANEL)NULL);
@@ -3838,20 +3845,42 @@ void Panel::SetTall(int tall)
 	ipanel()->SetSize(GetVPanel(), GetWide(), tall);
 }
 
-void Panel::SetBuildGroup(BuildGroup* buildGroup)
+void Panel::SetBuildGroup( BuildGroup* pBuildGroup )
 {
-	//TODO: remove from old group
+	// autumna:
+	// "Least confusing and obtuse VGUI pattern:"
+	//
+	// We very intentionally don't do PanelRemoved here.
+	// A common pattern is an owner of a build group (eg. EditablePanel)
+	// will call SetBuildGroup just to do the PanelAdded and become the owner (0th element.)
+	//
+	// But we still want to track this stuff to avoid leaking, so I added _buildGroups here
+	// so we can call PanelRemoved on all of them at destruction time.
+	_buildGroup = nullptr;
 
-	Assert(buildGroup != NULL);
-	
-	_buildGroup = buildGroup;
+	if ( pBuildGroup )
+	{
+		_buildGroup = pBuildGroup;
+		_buildGroup->PanelAdded( this );
 
-	_buildGroup->PanelAdded(this);
+		if ( _buildGroups.Find( pBuildGroup ) == _buildGroups.InvalidIndex() )
+		{
+			_buildGroups.AddToTail( pBuildGroup );
+		}
+	}
+}
+
+void Panel::OnBuildGroupDestroyed( BuildGroup *pBuildGroup )
+{
+	if ( _buildGroup == pBuildGroup )
+		_buildGroup = nullptr;
+
+	_buildGroups.FindAndRemove( pBuildGroup );
 }
 
 bool Panel::IsBuildGroupEnabled()
 {
-	if ( !_buildGroup.IsValid() )
+	if ( !_buildGroup )
 		return false;
 
 	bool enabled = _buildGroup->IsEnabled();

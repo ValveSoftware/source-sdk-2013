@@ -803,6 +803,7 @@ public:
 	uint64		GetSteamIDAsUInt64( void );
 #endif
 
+	bool ShouldLimitUserCmdProcessing() const { return gpGlobals->maxClients != 1; }
 	int GetRemainingMovementTicksForUserCmdProcessing() const { return m_nMovementTicksForUserCmdProcessingRemaining; }
 	int ConsumeMovementTicksForUserCmdProcessing( int nTicks )
 	{
@@ -1184,6 +1185,7 @@ protected:
 	// These are generated while running usercmds, then given to UpdateVPhysicsPosition after running all queued commands.
 	Vector m_vNewVPhysicsPosition;
 	Vector m_vNewVPhysicsVelocity;
+	float m_flVPhysicsJumpVelZ;
 	
 	Vector	m_vecVehicleViewOrigin;		// Used to store the calculated view of the player while riding in a vehicle
 	QAngle	m_vecVehicleViewAngles;		// Vehicle angles

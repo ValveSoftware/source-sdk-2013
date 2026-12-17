@@ -85,6 +85,9 @@ CTFWeaponBuilder::~CTFWeaponBuilder()
 //-----------------------------------------------------------------------------
 void CTFWeaponBuilder::SetSubType( int iSubType )
 {
+	if ( iSubType < 0 || iSubType >= OBJ_LAST )
+		return;
+
 	m_iObjectType = iSubType;
 	
 	// m_iViewModelIndex is set by the base Precache(), which didn't know what

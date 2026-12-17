@@ -963,8 +963,8 @@ static void CalcVirtualAnimation( virtualmodel_t *pVModel, const CStudioHdr *pSt
 	// FIXME: change encoding so that bone -1 is never the case
 	while (panim && panim->bone < 255)
 	{
-		int j = pAnimGroup->masterBone[panim->bone];
-		if ( j >= 0 && ( pStudioHdr->boneFlags(j) & boneMask ) )
+		int j = ( panim->bone < pAnimGroup->masterBone.Count() && panim->bone < pAnimStudioHdr->numbones ) ? pAnimGroup->masterBone[panim->bone] : -1;
+		if ( j >= 0 && j < pStudioHdr->numbones() && ( pStudioHdr->boneFlags(j) & boneMask ) )
 		{
 			int k = pSeqGroup->boneMap[j];
 
@@ -2481,7 +2481,7 @@ void CalcBoneAdj(
 		if (pStudioHdr->boneFlags( k ) & boneMask)
 		{
 			i = pbonecontroller->inputfield;
-			value = controllers[i];
+			value = ( i >= 0 && i < MAXSTUDIOBONECTRLS ) ? controllers[i] : 0.0f;
 			if (value < 0) value = 0;
 			if (value > 1.0) value = 1.0;
 			value = (1.0 - value) * pbonecontroller->start + value * pbonecontroller->end;
@@ -3204,6 +3204,12 @@ bool Studio_IKSequenceError( const CStudioHdr *pStudioHdr, mstudioseqdesc_t &seq
 			return false;
 	}
 
+	if (ikRule.type == IK_SELF && (ikRule.bone < -1 || ikRule.bone >= pStudioHdr->numbones()))
+		return false;
+
+	if (ikRule.chain < 0 || ikRule.chain >= pStudioHdr->numikchains())
+		return false;
+
 	QuaternionNormalize( ikRule.q );
 	return true;
 }
@@ -3416,6 +3422,8 @@ void CIKContext::AddSequenceLocks( mstudioseqdesc_t &seqdesc, Vector pos[], Quat
 	for (int i = 0; i < seqdesc.numiklocks; i++)
 	{
 		mstudioiklock_t *plock = seqdesc.pIKLock( i );
+		if ( plock->chain < 0 || plock->chain >= m_pStudioHdr->numikchains() )
+			continue;
 		mstudioikchain_t *pchain = m_pStudioHdr->pIKChain( plock->chain );
 		int bone = pchain->pLink( 2 )->bone;
 
@@ -3742,6 +3750,8 @@ void CIKContext::UpdateTargets( Vector pos[], Quaternion q[], matrix3x4_t boneTo
 			case IK_GROUND:
 			// case IK_SELF:
 				{
+					if ( !m_target.IsValidIndex( pRule->slot ) )
+						break;
 					CIKTarget *pTarget = &m_target[pRule->slot];
 					pTarget->chain = pRule->chain;
 					pTarget->type = pRule->type;
@@ -3788,6 +3798,8 @@ void CIKContext::UpdateTargets( Vector pos[], Quaternion q[], matrix3x4_t boneTo
 			break;
 			case IK_UNLATCH:
 				{
+					if ( !m_target.IsValidIndex( pRule->slot ) )
+						break;
 					CIKTarget *pTarget = &m_target[pRule->slot];
 					if (pRule->latched > 0.0)
 						pTarget->est.latched = 0.0;
@@ -3797,6 +3809,8 @@ void CIKContext::UpdateTargets( Vector pos[], Quaternion q[], matrix3x4_t boneTo
 				break;
 			case IK_RELEASE:
 				{
+					if ( !m_target.IsValidIndex( pRule->slot ) )
+						break;
 					CIKTarget *pTarget = &m_target[pRule->slot];
 					if (pRule->latched > 0.0)
 						pTarget->est.latched = 0.0;
@@ -4302,7 +4316,7 @@ void CIKContext::SolveSequenceLocks(
 	CBoneBitList boneComputed;
 	int i;
 
-	for (i = 0; i < m_ikLock.Count(); i++)
+	for (i = 0; i < m_ikLock.Count() && i < seqdesc.numiklocks; i++)
 	{
 		mstudioiklock_t *plock = seqdesc.pIKLock( i );
 		SolveLock( plock, i, pos, q, boneToWorld, boneComputed );
@@ -4408,6 +4422,8 @@ void CIKContext::SolveLock(
 	CBoneBitList &boneComputed
 	)
 {
+	if ( plock->chain < 0 || plock->chain >= m_pStudioHdr->numikchains() )
+		return;
 	mstudioikchain_t *pchain = m_pStudioHdr->pIKChain( plock->chain );
 	int bone = pchain->pLink( 2 )->bone;
 
@@ -6013,13 +6029,17 @@ void Studio_RunBoneFlexDrivers( float *pflFlexControllerWeights, const CStudioHd
 			for ( int j = 0; j < nControllerCount; ++j )
 			{
 				const mstudioboneflexdrivercontrol_t *pController = pBoneFlexDriver->pBoneFlexDriverControl( j );
+				if ( pController->m_nFlexControllerIndex < 0 || pController->m_nFlexControllerIndex >= pStudioHdr->numflexcontrollers() )
+					continue;
 				const mstudioflexcontroller_t *pFlexController = pStudioHdr->pFlexcontroller( static_cast< LocalFlexController_t >( pController->m_nFlexControllerIndex ) );
 
-				if ( pFlexController->localToGlobal < 0 )
+				if ( pFlexController->localToGlobal < 0 || pFlexController->localToGlobal >= MAXSTUDIOFLEXCTRL * 4 )
 					continue;
 
 				Assert( pController->m_nFlexControllerIndex >= 0 && pController->m_nFlexControllerIndex < pStudioHdr->numflexcontrollers() );
 				Assert( pController->m_nBoneComponent >= 0 && pController->m_nBoneComponent <= 2 );
+				if ( pController->m_nBoneComponent < 0 || pController->m_nBoneComponent > 2 )
+					continue;
 				pflFlexControllerWeights[pFlexController->localToGlobal] =
 					RemapValClamped( mBoneLocal[pController->m_nBoneComponent][3], pController->m_flMin, pController->m_flMax, 0.0f, 1.0f );
 			}
@@ -6033,13 +6053,17 @@ void Studio_RunBoneFlexDrivers( float *pflFlexControllerWeights, const CStudioHd
 			for ( int j = 0; j < nControllerCount; ++j )
 			{
 				const mstudioboneflexdrivercontrol_t *pController = pBoneFlexDriver->pBoneFlexDriverControl( j );
+				if ( pController->m_nFlexControllerIndex < 0 || pController->m_nFlexControllerIndex >= pStudioHdr->numflexcontrollers() )
+					continue;
 				const mstudioflexcontroller_t *pFlexController = pStudioHdr->pFlexcontroller( static_cast< LocalFlexController_t >( pController->m_nFlexControllerIndex ) );
 
-				if ( pFlexController->localToGlobal < 0 )
+				if ( pFlexController->localToGlobal < 0 || pFlexController->localToGlobal >= MAXSTUDIOFLEXCTRL * 4 )
 					continue;
 
 				Assert( pController->m_nFlexControllerIndex >= 0 && pController->m_nFlexControllerIndex < pStudioHdr->numflexcontrollers() );
 				Assert( pController->m_nBoneComponent >= 0 && pController->m_nBoneComponent <= 2 );
+				if ( pController->m_nBoneComponent < 0 || pController->m_nBoneComponent > 2 )
+					continue;
 				pflFlexControllerWeights[pFlexController->localToGlobal] =
 					RemapValClamped( position[pController->m_nBoneComponent], pController->m_flMin, pController->m_flMax, 0.0f, 1.0f );
 			}

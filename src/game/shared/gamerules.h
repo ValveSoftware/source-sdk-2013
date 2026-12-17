@@ -207,6 +207,10 @@ public:
 	
 #else
 
+	// Datadesc describing this object's networked fields. The game rules object isn't an entity,
+	// so VScript NetProps uses this to find the buffer size of networked strings on the proxy.
+	virtual datamap_t *GetNetPropDataMap( void ) { return NULL; }
+
 	virtual void Status( void (*print) (const char *fmt, ...) ) {}
 
 	virtual void GetTaggedConVarList( KeyValues *pCvarTagList ) {}
