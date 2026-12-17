@@ -115,6 +115,7 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 
 	m_nBody = 0;
 	m_pHeldItem = NULL;
+	m_MergeMDL = MDLHANDLE_INVALID;
 	m_iTeam = TF_TEAM_RED;
 	m_bZoomedToHead = false;
 	m_pszVCD = NULL;
@@ -1171,6 +1172,7 @@ void CTFPlayerModelPanel::ClearCarriedItems( void )
 void CTFPlayerModelPanel::RemoveAdditionalModels( void )
 {
 	ClearMergeMDLs();
+	m_MergeMDL = MDLHANDLE_INVALID;
 
 	// Unregister for all callbacks
 	modelinfo->UnregisterModelLoadCallback( -1, this );
@@ -1208,7 +1210,10 @@ void CTFPlayerModelPanel::LoadAndAttachAdditionalModel( const char *pMDLName, CE
 			// Model not loaded, not dynamic. Hard load and exit out.
 			SetMergeMDL( hMDL, static_cast<IClientRenderable*>(pItem), pItem->GetSkin( m_iTeam ) );
 		}
-		m_MergeMDL = hMDL;
+		if ( pItem == m_pHeldItem )
+		{
+			m_MergeMDL = hMDL;
+		}
 		return;
 	}
 
