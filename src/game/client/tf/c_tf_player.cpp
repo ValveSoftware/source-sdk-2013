@@ -3140,9 +3140,10 @@ bool CStatTrakDigitProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 
 ConVar tf_statclock_display_override( "tf_statclock_display_override", "-1", FCVAR_DEVELOPMENTONLY, "Overrides displayed Stat Clock counter without attributes (-1 for default behavior;  0-5 override to a specific counter; invalid slots default to 0)", true, -1.0f, true, 5.0f );
 
-// "stattrak display override" stores the zero-based Kill Eater attribute slot
-// that both the digit and icon proxies should display. If the attribute is
-// absent, invalid, or points at a counter the item does not have, use slot 0.
+// Test command to display a select strange part counter on the Stat Clock. Additional strange counts must be on weapon to see any effect.
+// 0-2 are innate/built-in slots
+// 3-5 are slots reserved for strange parts
+// -1 to return to default behavior
 static int GetStatClockDisplaySlot( const CEconItemView *pItem )
 {
 	if ( !pItem )
@@ -3167,18 +3168,16 @@ static int GetStatClockDisplaySlot( const CEconItemView *pItem )
 	return iDisplaySlot;
 }
 
-// The score and score type use matching attribute slots. Passing the selected
-// slot here guarantees that the displayed number and atlas icon stay paired.
+// The score and score type use matching attribute slots. Passing the selected slot here ensures score and icon are consistent.
 static void GetStatClockEventType( const CEconItemView *pItem, int iDisplaySlot, kill_eater_event_t *pEventType )
 {
 	if ( !pItem || !pEventType )
 		return;
 
-	// Player kills are the schema default when the type attribute is absent.
+	// Kills is the schema default when the type attribute is absent.
 	*pEventType = kKillEaterEvent_PlayerKill;
 
-	// This attribute uses float-sized econ storage, matching Valve's existing
-	// kill-eater code in econ_item_constants.cpp.
+	// Float to store the Strange Part event type value. The attribute system uses floats for all numerics.
 	float flEventType;
 	if ( FindAttribute_UnsafeBitwiseCast<attrib_value_t>( pItem, GetKillEaterAttr_Type( iDisplaySlot ), &flEventType ) )
 		*pEventType = (kill_eater_event_t)(uint32)flEventType;
@@ -3351,7 +3350,7 @@ void CStatTrakIconProxy::OnBind( void *pC_BaseEntity )
 
 	GetStatTrakData( pC_BaseEntity, BindArgToEntity( pC_BaseEntity ), &nScore, &eEventType );
 
-	// The atlas is 16 columns by 8 rows, ordered by kill_eater_event_t.
+	// The stat clock icon grid is 16 columns by 8 rows, ordered by kill_eater_event_t value (0-127)
 	int nEventIndex = clamp( (int)eEventType, 0, 127 );
 	int nIconOverride = tf_statclock_icon_override.GetInt();
 	if ( nIconOverride >= 0 )

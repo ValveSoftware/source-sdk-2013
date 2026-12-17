@@ -30,8 +30,7 @@ static bool ItemHasAttachedStatClock( const CEconItemView *pItem )
 	return pItem && GetStattrak( pItem ) && BIsItemStrange( pItem );
 }
 
-// Return the number of physical Kill Eater slots that contain real counters.
-// The Stat Clock selector is only useful when the user has a choice.
+// Return the number of physical Kill Eater slots that contain real counters
 static int GetStatClockCounterCount( const CEconItemView *pItem )
 {
 	int iCounterCount = 0;
@@ -245,15 +244,13 @@ void CLoadoutItemOptionsPanel::ApplySchemeSettings( vgui::IScheme *pScheme )
 	BaseClass::ApplySchemeSettings( pScheme );
 	LoadControlSettings( "resource/UI/ItemOptionsPanel.res" );
 
-	// SetStyleButton receives its TF Build font from ItemOptionsPanel.res. The
-	// Stat Clock text is created in code and has no resource entry, so copy the
-	// already-resolved font after the resource settings have been applied.
+	// HACK: We currently set the UI font for Stat Clock dropdown via code
+	// SetStyleButton receives its TF Build font from ItemOptionsPanel.res
 	m_pStatTrakDisplayHeader->SetFont( m_pSetStyleButton->GetFont() );
 	m_pStatTrakDisplayHeader->SetFgColor( m_pSetStyleButton->GetFgColor() );
 
-	// Dynamically-created controls do not receive the proportional dimensions
-	// from ItemOptionsPanel.res. Reuse the resolved Select Style row height so
-	// the scaled TF Build font cannot overflow its row at high resolutions.
+
+	// Dynamically create controls for the Stat Clock selector so font doesn't overflow at high resolutions.
 	const int iOptionRowTall = m_pSetStyleButton->GetTall();
 	m_pStatTrakDisplayHeader->SetTall( iOptionRowTall );
 	m_pStatTrakDisplayComboBox->SetTall( iOptionRowTall );
@@ -264,9 +261,7 @@ void CLoadoutItemOptionsPanel::PerformLayout( void )
 {
 	BaseClass::PerformLayout();
 
-	// ItemOptionsPanel.res and its dynamically-created children can wind up on
-	// different proportional scales. Size the list from the actual parent width
-	// so its controls and a ComboBox's popup use the same visible dimensions.
+	// Resize list to match the panel width from ItemOptionsPanel.res
 	const int iListX = m_pListPanel->GetXPos();
 	m_pListPanel->SetWide( Max( 0, GetWide() - ( iListX * 2 ) ) );
 	m_pListPanel->InvalidateLayout( true, false );

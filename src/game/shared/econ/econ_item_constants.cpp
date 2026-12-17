@@ -615,12 +615,10 @@ bool GetKilleaterValueByEvent( const IEconItemInterface* pItem, const kill_eater
 		return true;
 	}
 
-	return false;
 }
 
-// A selectable Stat Clock counter must have a score. Alternate slots must also
-// have a score-type attribute; only slot 0 may legally omit its type because
-// the legacy default for that slot is player kills.
+// A selectable Stat Clock counter must have a score. Alternate slots must also have a score-type attribute
+// Slot 0 is special and doesn't require an attribute for the score type as it can default to 'Kills'
 bool BIsValidKillEaterSlotForItem( const IEconItemInterface *pItem, int iSlot )
 {
 	if ( !pItem || iSlot < 0 || iSlot >= GetKillEaterAttrCount() )
