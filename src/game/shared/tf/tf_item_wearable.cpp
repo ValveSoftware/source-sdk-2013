@@ -899,13 +899,8 @@ void CTFWearable::FireGameEvent( IGameEvent *event )
 #if defined( CLIENT_DLL )
 ShadowType_t CTFWearableVM::ShadowCastType( void )
 {
-	if ( ToTFPlayer(GetMoveParent())->ShouldDrawThisPlayer() )
-	{
-		// Using the viewmodel.
-		return SHADOWS_NONE;
-	}
-
-	return SHADOWS_RENDER_TO_TEXTURE;
+	// Drawn with the viewmodel, which casts none
+	return SHADOWS_NONE;
 }
 #endif
 
