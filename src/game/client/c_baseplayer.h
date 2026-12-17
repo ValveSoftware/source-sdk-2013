@@ -641,6 +641,12 @@ public:
 	bool  ShouldGoSouth( Vector vNPCForward, Vector vNPCRight ); //Such a bad name.
 
 	void SetOldPlayerZ( float flOld ) { m_flOldPlayerZ = flOld;	}
+
+	// Where the body is lit from, for what it holds and wears
+	const Vector *GetItemLightingOrigin();
+
+private:
+	Vector m_vecItemLightingOrigin;
 };
 
 EXTERN_RECV_TABLE(DT_BasePlayer);
