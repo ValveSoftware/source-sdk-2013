@@ -805,6 +805,7 @@ void CHudMainMenuOverride::LoadMenuEntries( void )
 			int iIdx = m_pMMButtonEntries.AddToTail();
 			m_pMMButtonEntries[iIdx].pPanel = NULL;
 			m_pMMButtonEntries[iIdx].bOnlyInGame = dat->GetBool( "OnlyInGame" );
+			m_pMMButtonEntries[iIdx].bNotInGame = dat->GetBool(	"NotInGame"	);
 			m_pMMButtonEntries[iIdx].bOnlyInReplay = dat->GetBool( "OnlyInReplay" );
 			m_pMMButtonEntries[iIdx].bOnlyAtMenu = dat->GetBool( "OnlyAtMenu" );
 			m_pMMButtonEntries[iIdx].bOnlyVREnabled = dat->GetBool( "OnlyWhenVREnabled" );
@@ -819,7 +820,7 @@ void CHudMainMenuOverride::LoadMenuEntries( void )
 			Assert( false );	// We don't want to do this anymore.  We need an actual hierarchy so things can slide
 								// around when the play buttin is pressed and the play options expand
 			pPanel = new vgui::EditablePanel( this, name );
-		}
+		}	
 		else
 		{
 			// It already exists in our .res file. Note that it's a custom button.
@@ -836,6 +837,7 @@ void CHudMainMenuOverride::LoadMenuEntries( void )
 			int iIdx = m_pMMButtonEntries.AddToTail();
 			m_pMMButtonEntries[iIdx].pPanel = pPanel;
 			m_pMMButtonEntries[iIdx].bOnlyInGame = dat->GetBool( "OnlyInGame" );
+			m_pMMButtonEntries[iIdx].bNotInGame = dat->GetBool(	"NotInGame"	);
 			m_pMMButtonEntries[iIdx].bOnlyInReplay = dat->GetBool( "OnlyInReplay" );
 			m_pMMButtonEntries[iIdx].bOnlyAtMenu = dat->GetBool( "OnlyAtMenu" );
 			m_pMMButtonEntries[iIdx].bOnlyVREnabled = dat->GetBool( "OnlyWhenVREnabled" );
@@ -1022,6 +1024,9 @@ void CHudMainMenuOverride::OnUpdateMenu( void )
 		}
 		else if ( m_pMMButtonEntries[i].bOnlyVREnabled && ( !bIsVREnabled || ShouldForceVRActive() ) )
 		{
+			shouldBeVisible = false;
+		}
+		else if ( m_pMMButtonEntries[i].bNotInGame && bInGame ) {
 			shouldBeVisible = false;
 		}
 
