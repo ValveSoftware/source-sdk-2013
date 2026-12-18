@@ -578,6 +578,8 @@ class CTFWeaponBase : public CBaseCombatWeapon, public IHasOwner, public IHasGen
 	virtual void	OnDataChanged( DataUpdateType_t type );
 	virtual void	OnPreDataChanged( DataUpdateType_t updateType );
 	virtual int		GetWorldModelIndex( void );
+	const char *GetTauntPropModel();
+	bool ShouldShowDuringTaunt();
 	virtual bool	ShouldDrawCrosshair( void );
 	virtual void	Redraw( void );
 	virtual void	FireGameEvent( IGameEvent *event );
