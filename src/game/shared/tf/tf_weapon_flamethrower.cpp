@@ -250,6 +250,7 @@ CTFFlameThrower::CTFFlameThrower()
 	m_szAccuracySound = NULL;
 	m_bEffectsThinking = false;
 	m_bFullRageEffect = false;
+	m_iPrevWeaponState = FT_STATE_IDLE;
 #else
 	m_flTimeToStopHitSound = 0;
 #endif
@@ -2199,7 +2200,7 @@ void CTFFlameThrower::OnDataChanged(DataUpdateType_t updateType)
 	{
 		if ( m_iWeaponState > FT_STATE_IDLE )
 		{
-			if ( ( m_iWeaponState == FT_STATE_SECONDARY && GetPlayerOwner() != C_BasePlayer::GetLocalPlayer() ) || m_iWeaponState != FT_STATE_SECONDARY )
+			if ( ( m_iWeaponState == FT_STATE_SECONDARY && GetPlayerOwner() != C_BasePlayer::GetLocalPlayer() && m_iPrevWeaponState != FT_STATE_SECONDARY ) || m_iWeaponState != FT_STATE_SECONDARY )
 			{
 				StartFlame();
 			}
@@ -2216,6 +2217,8 @@ void CTFFlameThrower::OnDataChanged(DataUpdateType_t updateType)
 		StopFullCritEffect();
 		m_bEffectsThinking = false;
 	}
+
+	m_iPrevWeaponState = m_iWeaponState;
 
 	if ( pPlayerOwner == pLocalPlayer )
 	{
