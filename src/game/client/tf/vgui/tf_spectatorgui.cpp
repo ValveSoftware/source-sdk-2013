@@ -684,6 +684,9 @@ void CTFSpectatorGUI::UpdateKeyLabels( void )
 			const char *pszZoomKeyLabels[] = { "ZoomInKeyLabel", "ZoomOutKeyLabel" };
 			const char *pszZoomLabels[] = { "ZoomInLabel", "ZoomOutLabel" };
 			const char *pszZoomKeyTokens[] = { "#TF_Spectator_ZoomInKey", "#TF_Spectator_ZoomOutKey" };
+			const char *pszZoomCommands[] = { "spec_zoom_in", "spec_zoom_out" };
+			const wchar_t *wzCycleBindings[] = { L"%invprev%", L"%invnext%" };
+			const wchar_t *wzZoomBindings[] = { L"%spec_zoom_in%", L"%spec_zoom_out%" };
 			for ( int i = 0; i < ARRAYSIZE( pszZoomKeyLabels ); ++i )
 			{
 				Label *pKeyLabel = dynamic_cast<Label *>( FindChildByName( pszZoomKeyLabels[i] ) );
@@ -697,6 +700,14 @@ void CTFSpectatorGUI::UpdateKeyLabels( void )
 					const wchar_t *wzText = g_pVGuiLocalize->Find( pszZoomKeyTokens[i] );
 					if ( wzText )
 					{
+						wchar_t wzFormat[256];
+						const wchar_t *wzBinding = wcsstr( wzText, wzCycleBindings[i] );
+						if ( wzBinding && engine->Key_LookupBinding( pszZoomCommands[i] ) )
+						{
+							V_snwprintf( wzFormat, ARRAYSIZE( wzFormat ), L"%.*ls%ls%ls",
+								int( wzBinding - wzText ), wzText, wzZoomBindings[i], wzBinding + wcslen( wzCycleBindings[i] ) );
+							wzText = wzFormat;
+						}
 						wchar_t wzResolved[256] = L"";
 						UTIL_ReplaceKeyBindings( wzText, 0, wzResolved, sizeof( wzResolved ) );
 						pKeyLabel->SetText( wzResolved, true );
