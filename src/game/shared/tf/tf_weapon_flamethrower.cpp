@@ -554,6 +554,13 @@ void CTFFlameThrower::ItemPostFrame()
 
 	int iAmmo = pOwner->GetAmmoCount( m_iPrimaryAmmoType );
 
+#ifndef CLIENT_DLL
+	if ( m_iWeaponState == FT_STATE_SECONDARY && m_flResetBurstEffect <= gpGlobals->curtime )
+	{
+		SetWeaponState( FT_STATE_IDLE );
+	}
+#endif
+
 	m_bFiredSecondary = false;
 	if ( pOwner->IsAlive() && ( pOwner->m_nButtons & IN_ATTACK2 ) )
 	{
