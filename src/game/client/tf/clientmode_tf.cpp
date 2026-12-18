@@ -536,6 +536,8 @@ void ClientModeTFNormal::Shutdown()
 	}
 
 	DestroyStatsSummaryPanel();
+
+	BaseClass::Shutdown();
 }
 
 void ClientModeTFNormal::InitViewport()
