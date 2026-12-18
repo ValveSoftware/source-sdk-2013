@@ -747,7 +747,7 @@ int ClientModeShared::HandleSpectatorKeyInput( int down, ButtonCode_t keynum, co
 	{
 		if ( down )
 		{
-			engine->ClientCmd( Q_strcmp( pszCurrentBinding, "invprev" ) == 0 ? "spec_zoom_in" : "spec_zoom_out" );
+			pPlayer->AdjustObserverChaseZoom( Q_strcmp( pszCurrentBinding, "invprev" ) == 0 );
 		}
 		return 0;
 	}

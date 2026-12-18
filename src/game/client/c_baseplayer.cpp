@@ -1501,26 +1501,6 @@ Vector C_BasePlayer::GetChaseCamViewOffset( CBaseEntity *target )
 #ifdef TF_CLIENT_DLL
 static const float TF_SPEC_ZOOM_MIN_DISTANCE = 24.0f;
 
-static void AdjustLocalObserverChaseZoom( bool bZoomIn )
-{
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_CHASE &&
-		pPlayer->GetObserverTarget() && pPlayer->GetObserverTarget()->IsPlayer() )
-	{
-		pPlayer->AdjustObserverChaseZoom( bZoomIn );
-	}
-}
-
-CON_COMMAND_F( spec_zoom_in, "Zoom toward the spectated player", FCVAR_CLIENTCMD_CAN_EXECUTE )
-{
-	AdjustLocalObserverChaseZoom( true );
-}
-
-CON_COMMAND_F( spec_zoom_out, "Zoom away from the spectated player up to the default distance", FCVAR_CLIENTCMD_CAN_EXECUTE )
-{
-	AdjustLocalObserverChaseZoom( false );
-}
-
 float C_BasePlayer::GetObserverChaseZoom() const
 {
 	const float flZoomDuration = 0.15f;

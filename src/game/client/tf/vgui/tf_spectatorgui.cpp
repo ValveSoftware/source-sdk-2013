@@ -681,6 +681,28 @@ void CTFSpectatorGUI::UpdateKeyLabels( void )
 			if ( m_pCycleTargetRevHintIcon )
 				m_pCycleTargetRevHintIcon->SetVisible( bSteamController && !bSuppressCycle );
 
+			const char *pszZoomKeyLabels[] = { "ZoomInKeyLabel", "ZoomOutKeyLabel" };
+			const char *pszZoomLabels[] = { "ZoomInLabel", "ZoomOutLabel" };
+			const char *pszZoomKeyTokens[] = { "#TF_Spectator_ZoomInKey", "#TF_Spectator_ZoomOutKey" };
+			for ( int i = 0; i < ARRAYSIZE( pszZoomKeyLabels ); ++i )
+			{
+				Label *pKeyLabel = dynamic_cast<Label *>( FindChildByName( pszZoomKeyLabels[i] ) );
+				Label *pLabel = dynamic_cast<Label *>( FindChildByName( pszZoomLabels[i] ) );
+				bool bShowZoom = !bSuppressCycle && !bSteamController;
+				if ( pLabel )
+					pLabel->SetVisible( bShowZoom );
+				if ( pKeyLabel )
+				{
+					pKeyLabel->SetVisible( bShowZoom );
+					const wchar_t *wzText = g_pVGuiLocalize->Find( pszZoomKeyTokens[i] );
+					if ( wzText )
+					{
+						wchar_t wzResolved[256] = L"";
+						UTIL_ReplaceKeyBindings( wzText, 0, wzResolved, sizeof( wzResolved ) );
+						pKeyLabel->SetText( wzResolved, true );
+					}
+				}
+			}
 
 			if ( m_pMapLabel )
 			{
