@@ -112,7 +112,7 @@ static int ListBaseStringSortFunc(ListPanel *pPanel, const ListPanelItem &item1,
 	// if they're both not directories of files, return if dir1 is a directory (before files)
 	if (dir1 != dir2)
 	{
-		return -1;
+		return dir1 ? -1 : 1;
 	}
 
 	const char *string1 = item1.kv->GetString(fieldName);
@@ -135,7 +135,7 @@ static int ListBaseIntegerSortFunc(ListPanel *pPanel, const ListPanelItem &item1
 	// if they're both not directories of files, return if dir1 is a directory (before files)
 	if (dir1 != dir2)
 	{
-		return -1;
+		return dir1 ? -1 : 1;
 	}
 
 	int i1 = item1.kv->GetInt(fieldName);
@@ -182,13 +182,28 @@ static int ListFileSizeSortFunc(ListPanel *pPanel, const ListPanelItem &item1, c
 	return ListBaseIntegerSortFunc( pPanel, item1, item2, "filesizeint" );
 }
 
+static int ListDirectoriesFirst( const ListPanelItem &item1, const ListPanelItem &item2 )
+{
+	bool dir1 = item1.kv->GetInt( "directory" ) == 1;
+	bool dir2 = item2.kv->GetInt( "directory" ) == 1;
+	return ( dir1 == dir2 ) ? 0 : ( dir1 ? -1 : 1 );
+}
+
 static int ListFileModifiedSortFunc(ListPanel *pPanel, const ListPanelItem &item1, const ListPanelItem &item2 )
 {
+	int nDir = ListDirectoriesFirst( item1, item2 );
+	if ( nDir != 0 )
+		return nDir;
+
 	// NOTE: Backward order to get most recent files first
 	return ListBaseInteger64SortFunc( pPanel, item2, item1, "modifiedint_low", "modifiedint_high" );
 }
 static int ListFileCreatedSortFunc(ListPanel *pPanel, const ListPanelItem &item1, const ListPanelItem &item2 )
 {
+	int nDir = ListDirectoriesFirst( item1, item2 );
+	if ( nDir != 0 )
+		return nDir;
+
 	// NOTE: Backward order to get most recent files first
 	return ListBaseInteger64SortFunc( pPanel, item2, item1, "createdint_low", "createdint_high" );
 }
@@ -1196,7 +1211,9 @@ void FileOpenDialog::PopulateFileList()
 					kv->SetInt("imageSelected", 1);
 					kv->SetInt("directory", 0);
 
-					kv->SetString( "filesize", Q_pretifymem( g_pFullFileSystem->Size( pFullPath ), 0, true ) );
+					unsigned int nFileSize = g_pFullFileSystem->Size( pFullPath );
+					kv->SetString( "filesize", Q_pretifymem( nFileSize, 0, true ) );
+					kv->SetInt( "filesizeint", (int)MIN( nFileSize, 0x7FFFFFFFu ) );
 					Q_FixSlashes( pFullPath );
 					wchar_t fileType[ 80 ];
 					g_pFullFileSystem->GetFileTypeForFullPath( pFullPath, fileType, sizeof( fileType ) );
@@ -1207,6 +1224,8 @@ void FileOpenDialog::PopulateFileList()
 					long fileModified = g_pFullFileSystem->GetFileTime( pFullPath );
 					g_pFullFileSystem->FileTimeToString( pszFileModified, sizeof( pszFileModified ), fileModified );
 					kv->SetString( "modified", pszFileModified );
+					kv->SetInt( "modifiedint_low", (int)( (uint64)fileModified & 0xFFFFFFFF ) );
+					kv->SetInt( "modifiedint_high", (int)( (uint64)fileModified >> 32 ) );
 
 //					kv->SetString( "created", GetFileTimetamp( findData.ftCreationTime ) );
 
@@ -1239,6 +1258,7 @@ void FileOpenDialog::PopulateFileList()
 			kv->SetInt("directory", 1);
 
 			kv->SetString( "filesize", "" );
+			kv->SetInt( "filesizeint", 0 );
 			kv->SetString( "type", "#FileOpenDialog_FileType_Folder" );
 			
 			kv->SetString( "attributes", g_pFullFileSystem->IsFileWritable( pFullPath )? "" : "R" );
@@ -1246,6 +1266,8 @@ void FileOpenDialog::PopulateFileList()
 			long fileModified = g_pFullFileSystem->GetFileTime( pFullPath );
 			g_pFullFileSystem->FileTimeToString( pszFileModified, sizeof( pszFileModified ), fileModified );
 			kv->SetString( "modified", pszFileModified );
+			kv->SetInt( "modifiedint_low", (int)( (uint64)fileModified & 0xFFFFFFFF ) );
+			kv->SetInt( "modifiedint_high", (int)( (uint64)fileModified >> 32 ) );
 
 //			kv->SetString( "created", GetFileTimetamp( findData.ftCreationTime ) );
 
