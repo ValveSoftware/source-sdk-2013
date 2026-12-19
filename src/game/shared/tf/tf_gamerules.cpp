@@ -20398,7 +20398,7 @@ void CTFGameRules::OnPlayerSpawned( CTFPlayer *pPlayer )
 	}
 
 #ifdef GAME_DLL
-	if ( !IsInTraining() )
+	if ( !IsInTraining() && !IsMannVsMachineMode() )
 	{
 		// Birthday beachball ball spawning.
 		if ( IsBirthday() && !m_hasSpawnedToy[ pPlayer->GetTeamNumber() ] && ( RandomInt( 0, 100 ) < tf_birthday_ball_chance.GetInt() ) )
