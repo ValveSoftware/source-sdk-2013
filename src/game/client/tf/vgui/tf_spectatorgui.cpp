@@ -833,31 +833,33 @@ void CTFSpectatorGUI::ShowPanel(bool bShow)
 			// when the class menu is shown.  We use the player spawn cache here - which is a terrible name for something
 			// very useful - which will nuke m_nDisplaySaveReplay every time a new map is loaded, which is exactly what
 			// we want.
-			int &nDisplaySaveReplay = CPlayerSpawnCache::Instance().m_Data.m_nDisplaySaveReplay;
-			extern IReplayManager *g_pReplayManager;
-			CReplay *pCurLifeReplay = ( g_pReplayManager ) ? g_pReplayManager->GetReplayForCurrentLife() : NULL;
-			if ( g_pReplay->IsRecording() &&
-				 !engine->IsPlayingDemo() &&
-				 !::input->IsSteamControllerActive() &&
-				 nDisplaySaveReplay &&
-				 ( pCurLifeReplay && !pCurLifeReplay->m_bRequestedByUser && !pCurLifeReplay->m_bSaved ) )
-			{
-				wchar_t wText[256];
-				wchar wKeyBind[80];
-				char szText[256 * sizeof(wchar_t)];
-
-				const char *pSaveReplayKey = engine->Key_LookupBinding( "save_replay" );
-				if ( !pSaveReplayKey )
+			if (g_pReplay) {
+				int& nDisplaySaveReplay = CPlayerSpawnCache::Instance().m_Data.m_nDisplaySaveReplay;
+				extern IReplayManager* g_pReplayManager;
+				CReplay* pCurLifeReplay = (g_pReplayManager) ? g_pReplayManager->GetReplayForCurrentLife() : NULL;
+				if (g_pReplay->IsRecording() &&
+					!engine->IsPlayingDemo() &&
+					!::input->IsSteamControllerActive() &&
+					nDisplaySaveReplay &&
+					(pCurLifeReplay && !pCurLifeReplay->m_bRequestedByUser && !pCurLifeReplay->m_bSaved))
 				{
-					pSaveReplayKey = "< not bound >";
-				}
-				g_pVGuiLocalize->ConvertANSIToUnicode( pSaveReplayKey, wKeyBind, sizeof( wKeyBind ) );
-				g_pVGuiLocalize->ConstructString_safe( wText, g_pVGuiLocalize->Find( "#Replay_SaveThisLifeMsg" ), 1, wKeyBind );
-				g_pVGuiLocalize->ConvertUnicodeToANSI( wText, szText, sizeof( szText ) );
+					wchar_t wText[256];
+					wchar wKeyBind[80];
+					char szText[256 * sizeof(wchar_t)];
 
-				g_pClientMode->DisplayReplayMessage( szText, -1.0f, false, NULL, false );
+					const char* pSaveReplayKey = engine->Key_LookupBinding("save_replay");
+					if (!pSaveReplayKey)
+					{
+						pSaveReplayKey = "< not bound >";
+					}
+					g_pVGuiLocalize->ConvertANSIToUnicode(pSaveReplayKey, wKeyBind, sizeof(wKeyBind));
+					g_pVGuiLocalize->ConstructString_safe(wText, g_pVGuiLocalize->Find("#Replay_SaveThisLifeMsg"), 1, wKeyBind);
+					g_pVGuiLocalize->ConvertUnicodeToANSI(wText, szText, sizeof(szText));
+
+					g_pClientMode->DisplayReplayMessage(szText, -1.0f, false, NULL, false);
+				}
+				++nDisplaySaveReplay;
 			}
-			++nDisplaySaveReplay;
 #endif
 
 			m_flNextTipChangeTime = 0;	// force a new tip immediately
