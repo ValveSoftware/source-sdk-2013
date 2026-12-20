@@ -187,6 +187,10 @@ CEmbeddedItemModelPanel::CEmbeddedItemModelPanel( vgui::Panel *pParent, const ch
 
 	m_pItemParticle = NULL;
 
+	m_bFramingMesh = false;
+	m_vecMeshCenter.Init();
+	m_flMeshDistance = 0.0f;
+	m_flMeshZoom = 1.0f;
 }
 
 
@@ -646,6 +650,8 @@ void CEmbeddedItemModelPanel::PerformLayout( void )
 
 	CleanUpCachedWeaponIcon();
 
+	m_bFramingMesh = false;
+
 	// Nive the "player pos" to the defined distance
 	if ( m_pItem && m_pItem->IsValid() )
 	{
@@ -656,11 +662,149 @@ void CEmbeddedItemModelPanel::PerformLayout( void )
 			// reset model angle and pos to initial values
 			SetModelAnglesAndPosition( m_BMPResData.m_angModelPoseRot, vecOffset );
 		}
+		else if ( m_bAllowRotation )
+		{
+			FrameMesh();
+		}
 		else if ( m_iCameraAttachment != -1 )
 		{
 			UpdateCameraForIcon();
 		}
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Keep the mesh centered in front of the camera so it turns in place
+//-----------------------------------------------------------------------------
+void CEmbeddedItemModelPanel::SetModelAnglesAndPosition( const QAngle &angRot, const Vector &vecPos )
+{
+	if ( m_bFramingMesh )
+	{
+		matrix3x4_t matRotation;
+		AngleMatrix( angRot, matRotation );
+
+		Vector vecRotatedCenter;
+		VectorRotate( m_vecMeshCenter, matRotation, vecRotatedCenter );
+
+		Vector vecFocus( m_flMeshDistance * m_flMeshZoom, 0.0f, 0.0f );
+		BaseClass::SetModelAnglesAndPosition( angRot, vecFocus - vecRotatedCenter );
+		return;
+	}
+
+	BaseClass::SetModelAnglesAndPosition( angRot, vecPos );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Zoom in and out on the framed mesh
+//-----------------------------------------------------------------------------
+void CEmbeddedItemModelPanel::OnMouseWheeled( int delta )
+{
+	if ( !m_bFramingMesh )
+	{
+		BaseClass::OnMouseWheeled( delta );
+		return;
+	}
+
+	m_flMeshZoom = clamp( m_flMeshZoom - delta * 0.1f, 0.4f, 2.0f );
+	SetModelAnglesAndPosition( m_angPlayer, m_vecPlayerPos );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Point the camera at the mesh, far enough back that all of it fits
+//-----------------------------------------------------------------------------
+void CEmbeddedItemModelPanel::FrameMesh()
+{
+	Vector vecBoundsMin, vecBoundsMax;
+	if ( !GetMeshBounds( vecBoundsMin, vecBoundsMax ) )
+		return;
+
+	float flRadius = ( vecBoundsMax - vecBoundsMin ).Length() * 0.5f;
+
+	// Use the narrower of the two fovs
+	float flFOV = DEG2RAD( m_BMPResData.m_flFOV * 0.5f );
+	int w, h;
+	GetSize( w, h );
+	if ( h < w && w > 0 )
+	{
+		flFOV = atan( h * tan( flFOV ) / w );
+	}
+
+	m_vecMeshCenter = ( vecBoundsMin + vecBoundsMax ) * 0.5f;
+	m_flMeshDistance = flRadius / sin( flFOV );
+	m_flMeshZoom = 1.0f;
+	m_bFramingMesh = true;
+
+	ResetCameraPivot();
+	SetCameraOffset( vec3_origin );
+	SetCameraPositionAndAngles( vec3_origin, vec3_angle );
+	SetModelAnglesAndPosition( m_BMPResData.m_angModelPoseRot, vec3_origin );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Bounds of the visible submodels' vertices, in the pose they're drawn in.
+//			The model's bounding box can include bones the mesh doesn't use.
+//-----------------------------------------------------------------------------
+bool CEmbeddedItemModelPanel::GetMeshBounds( Vector &vecMin, Vector &vecMax )
+{
+	MDLHandle_t hMDL = m_RootMDL.m_MDL.GetMDL();
+	studiohdr_t *pStudioHdr = m_RootMDL.m_MDL.GetStudioHdr();
+	if ( hMDL == MDLHANDLE_INVALID || !pStudioHdr )
+		return false;
+
+	const vertexFileHeader_t *pVertexHdr = mdlcache->GetVertexData( hMDL );
+	const mstudiovertex_t *pVertices = pVertexHdr ? pVertexHdr->GetVertexData() : NULL;
+	if ( !pVertices )
+		return false;
+
+	int nBones = MIN( pStudioHdr->numbones, MAXSTUDIOBONES );
+
+	matrix3x4_t matIdentity;
+	SetIdentityMatrix( matIdentity );
+
+	matrix3x4_t matBoneToModel[MAXSTUDIOBONES];
+	m_RootMDL.m_MDL.SetUpBones( matIdentity, MAXSTUDIOBONES, matBoneToModel );
+
+	matrix3x4_t matSkin[MAXSTUDIOBONES];
+	for ( int i = 0; i < nBones; ++i )
+	{
+		ConcatTransforms( matBoneToModel[i], pStudioHdr->pBone( i )->poseToBone, matSkin[i] );
+	}
+
+	bool bFound = false;
+	ClearBounds( vecMin, vecMax );
+
+	for ( int iBodyPart = 0; iBodyPart < pStudioHdr->numbodyparts; ++iBodyPart )
+	{
+		mstudiobodyparts_t *pBodyPart = pStudioHdr->pBodypart( iBodyPart );
+		if ( pBodyPart->nummodels <= 0 || pBodyPart->base <= 0 )
+			continue;
+
+		int iModel = ( m_RootMDL.m_MDL.m_nBody / pBodyPart->base ) % pBodyPart->nummodels;
+		mstudiomodel_t *pModel = pBodyPart->pModel( iModel );
+
+		int iFirstVertex = pModel->vertexindex / sizeof( mstudiovertex_t );
+		for ( int i = 0; i < pModel->numvertices; ++i )
+		{
+			const mstudiovertex_t &vert = pVertices[ iFirstVertex + i ];
+
+			Vector vecPos = vert.m_BoneWeights.numbones > 0 ? vec3_origin : vert.m_vecPosition;
+			for ( int j = 0; j < vert.m_BoneWeights.numbones; ++j )
+			{
+				int iBone = vert.m_BoneWeights.bone[j];
+				if ( iBone < 0 || iBone >= nBones )
+					continue;
+
+				Vector vecBonePos;
+				VectorTransform( vert.m_vecPosition, matSkin[iBone], vecBonePos );
+				vecPos += vecBonePos * vert.m_BoneWeights.weight[j];
+			}
+
+			AddPointToBounds( vecPos, vecMin, vecMax );
+			bFound = true;
+		}
+	}
+
+	return bFound;
 }
 
 
@@ -1401,6 +1545,7 @@ CItemModelPanel::CItemModelPanel( vgui::Panel *parent, const char *name ) : vgui
 
 	m_bClickable = false;
 	m_bMouseOver = false;
+	m_bAllowModelRotation = false;
 	m_bSelected = false;
 	m_bShowEquipped = false;
 	m_bForceShowEquipped = false;
@@ -1659,7 +1804,11 @@ void CItemModelPanel::LoadResFileForCurrentItem( bool bForceLoad )
 	{
 		m_pModelPanel->SetBgColor( Color( 0, 0, 0, 255 ) );
 		m_pModelPanel->AddActionSignalTarget( this );
-		m_pModelPanel->SetMouseInputEnabled( false );
+		m_pModelPanel->SetMouseInputEnabled( m_bAllowModelRotation );
+		if ( m_bAllowModelRotation )
+		{
+			m_pModelPanel->SetAllowRotation( true );
+		}
 	}
 
 	if ( m_pItemNameLabel )
@@ -1715,10 +1864,10 @@ void CItemModelPanel::LoadResFileForCurrentItem( bool bForceLoad )
 		}
 	}
 
-	// Dont eat mouse input
+	// Dont eat mouse input, unless the model inside can be rotated
 	if ( m_pMainContentContainer )
 	{
-		m_pMainContentContainer->SetMouseInputEnabled( false );
+		m_pMainContentContainer->SetMouseInputEnabled( m_bAllowModelRotation );
 	}
 
 	UpdatePanels();
@@ -3552,6 +3701,26 @@ void CItemModelPanel::SetActAsButton( bool bClickable, bool bMouseOver )
 	m_bMouseOver = bMouseOver; 
 
 	SetMouseInputEnabled( m_bClickable || m_bMouseOver );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Let the player drag to turn the model, framed on its mesh
+//-----------------------------------------------------------------------------
+void CItemModelPanel::SetAllowModelRotation( bool bAllowRotation )
+{
+	m_bAllowModelRotation = bAllowRotation;
+
+	if ( m_pMainContentContainer )
+	{
+		m_pMainContentContainer->SetMouseInputEnabled( bAllowRotation );
+	}
+
+	if ( m_pModelPanel )
+	{
+		m_pModelPanel->SetMouseInputEnabled( bAllowRotation );
+		m_pModelPanel->SetAllowRotation( bAllowRotation );
+		m_pModelPanel->InvalidateLayout();
+	}
 }
 
 void CItemModelPanel::NavigateTo()
