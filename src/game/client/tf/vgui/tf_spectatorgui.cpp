@@ -833,7 +833,8 @@ void CTFSpectatorGUI::ShowPanel(bool bShow)
 			// when the class menu is shown.  We use the player spawn cache here - which is a terrible name for something
 			// very useful - which will nuke m_nDisplaySaveReplay every time a new map is loaded, which is exactly what
 			// we want.
-			if (g_pReplay) {
+			if (g_pReplay)
+			{
 				int& nDisplaySaveReplay = CPlayerSpawnCache::Instance().m_Data.m_nDisplaySaveReplay;
 				extern IReplayManager* g_pReplayManager;
 				CReplay* pCurLifeReplay = (g_pReplayManager) ? g_pReplayManager->GetReplayForCurrentLife() : NULL;
