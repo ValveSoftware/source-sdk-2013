@@ -74,6 +74,7 @@ CTFWearable::CTFWearable() : CEconWearable()
 	m_hWeaponAssociatedWith = NULL;
 #if defined( CLIENT_DLL )
 	m_eParticleSystemVisibility = kParticleSystemVisibility_Undetermined;
+	m_bModelEffectsStopped = false;
 	m_nWorldModelIndex = 0;
 #endif
 
@@ -873,6 +874,27 @@ void CTFWearable::OnDataChanged( DataUpdateType_t updateType )
 
 		m_nWorldModelIndex = m_nModelIndex;
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+void CTFWearable::ClientThink( void )
+{
+	// Particles from the model's keyvalues (e.g. cigar smoke) don't know about cloak
+	C_TFPlayer *pOwner = ToTFPlayer( GetOwnerEntity() );
+	if ( pOwner && pOwner->m_Shared.IsStealthed() )
+	{
+		ParticleProp()->StopParticlesInvolving( this );
+		m_bModelEffectsStopped = true;
+	}
+	else if ( m_bModelEffectsStopped )
+	{
+		InitModelEffects();
+		m_bModelEffectsStopped = false;
+	}
+
+	BaseClass::ClientThink();
 }
 
 //-----------------------------------------------------------------------------

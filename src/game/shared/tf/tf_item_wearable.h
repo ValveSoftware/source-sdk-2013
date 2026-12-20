@@ -68,6 +68,7 @@ public:
 	virtual void		ValidateModelIndex( void );
 
 	virtual void		OnDataChanged( DataUpdateType_t updateType );
+	virtual void		ClientThink( void );
 	virtual void		FireGameEvent( IGameEvent *event );
 #endif
 
@@ -98,6 +99,7 @@ private:
 		kParticleSystemVisibility_Hidden,
 	};
 	eParticleSystemVisibility m_eParticleSystemVisibility;
+	bool		m_bModelEffectsStopped;
 
 	short		m_nWorldModelIndex;
 #endif
