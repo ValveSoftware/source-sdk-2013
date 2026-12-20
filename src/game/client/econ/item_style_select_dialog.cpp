@@ -32,6 +32,7 @@ CComboBoxBackpackOverlayDialogBase::CComboBoxBackpackOverlayDialogBase( vgui::Pa
 	{
 		m_pPreviewModelPanel = new CItemModelPanel( this, "preview_model" );
 		m_pPreviewModelPanel->SetItem( m_pItem );
+		m_pPreviewModelPanel->SetAllowModelRotation( true );
 	}
 
 	m_pComboBox = new vgui::ComboBox( this, "ComboBox", 5, false );

@@ -107,6 +107,8 @@ public:
 	virtual ~CEmbeddedItemModelPanel();
 
 	virtual void	PerformLayout( void ) OVERRIDE;
+	virtual void	SetModelAnglesAndPosition( const QAngle &angRot, const Vector &vecPos ) OVERRIDE;
+	virtual void	OnMouseWheeled( int delta ) OVERRIDE;
 
 	virtual void	Paint( void );
 	virtual void	RenderingRootModel( IMatRenderContext *pRenderContext, CStudioHdr *pStudioHdr, MDLHandle_t mdlHandle, matrix3x4_t *pWorldMatrix ) OVERRIDE;
@@ -116,6 +118,7 @@ public:
 	void			SetItem( CEconItemView *pItem );
 	bool			IsForcingModelUsage( void ) { return m_bForceUseModel; }
 	void			SetForceModelUsage( bool bUseModel ) { m_bForceUseModel = bUseModel; }
+	void			SetAllowRotation( bool bAllowRotation ) { m_bAllowRotation = bAllowRotation; }
 	bool			IsImageNotLoaded( void ) const;
 	bool			IsLoadingWeaponSkin( void ) const;
 
@@ -167,6 +170,13 @@ private:
 
 	void					UpdateCameraForIcon();
 	int						m_iCameraAttachment;
+
+	bool					GetMeshBounds( Vector &vecMin, Vector &vecMax );
+	void					FrameMesh();
+	bool					m_bFramingMesh;
+	Vector					m_vecMeshCenter;
+	float					m_flMeshDistance;
+	float					m_flMeshZoom;
 
 	bool					RenderStatTrack( CStudioHdr *pStudioHdr, matrix3x4_t *pWorldMatrix );
 	MDLData_t				m_StatTrackModel;
@@ -234,6 +244,7 @@ public:
 
 	// Button functionality
 	void	SetActAsButton( bool bClickable, bool bMouseOver );
+	void	SetAllowModelRotation( bool bAllowRotation );
 	virtual void NavigateTo();
 	virtual void NavigateFrom();
 	virtual void OnCursorEntered();
@@ -351,6 +362,7 @@ private:
 	Color				m_OrgItemTextColor;
 	bool				m_bClickable;
 	bool				m_bMouseOver;
+	bool				m_bAllowModelRotation;
 	bool				m_bSelected;
 	bool				m_bShowEquipped;
 	bool				m_bForceShowEquipped;
