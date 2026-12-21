@@ -1515,9 +1515,16 @@ bool CTFGameMovement::CheckWater( void )
 		m_flWaterEntryTime = gpGlobals->curtime;
 	}
 #ifdef GAME_DLL
+	// for the ability to crit wet players (TF_WEAPON_BREAKABLE_SIGN)
 	else if ( ( WL_NotInWater == wl ) && ( m_nOldWaterLevel > WL_NotInWater ) )
 	{
 		m_pTFPlayer->SetWaterExitTime( gpGlobals->curtime );
+	}
+
+	// footprint for when a player "emerges" from water (full of drip)
+	if ( ( WL_Eyes == m_nOldWaterLevel ) && ( wl < WL_Eyes ) )
+	{
+		m_pTFPlayer->SetWaterEmergeTime( gpGlobals->curtime );
 	}
 #endif
 
