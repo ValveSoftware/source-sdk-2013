@@ -235,6 +235,7 @@ public:
 	void RealizeSpy( CTFPlayer *player );					// note that this player *IS* a spy
 	void ForgetSpy( CTFPlayer *player );					// remove player from spy suspect system
 	void StopSuspectingSpy( CTFPlayer *pPlayer );
+	bool IsRevealingAsSpy( CTFPlayer* player ) const;		// if this player is without-a-doubt a Spy!!!
 
 	CTFPlayer *GetClosestHumanLookingAtMe( int team = TEAM_ANY ) const;	// return the nearest human player on the given team who is looking directly at me
 

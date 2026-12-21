@@ -255,18 +255,9 @@ bool CTFBotVision::IsIgnored( CBaseEntity *subject ) const
 		}
 
 
-		if ( me->IsKnownSpy( enemy ) )
+		if ( me->IsKnownSpy( enemy ) || me->IsRevealingAsSpy( enemy ) )
 		{
-			// don't ignore revealed spies
-			return false;
-		}
-
-		if ( enemy->m_Shared.InCond( TF_COND_BURNING ) ||
-			 enemy->m_Shared.InCond( TF_COND_URINE ) ||
-			 enemy->m_Shared.InCond( TF_COND_STEALTHED_BLINK ) ||
-			 enemy->m_Shared.InCond( TF_COND_BLEEDING ) )
-		{
-			// always notice players with these conditions
+			// don't ignore revealed/revealing spies
 			return false;
 		}
 
@@ -350,10 +341,7 @@ bool CTFBotVision::IsVisibleEntityNoticed( CBaseEntity *subject ) const
 	{
 		CTFPlayer *player = static_cast< CTFPlayer * >( subject );
 
-		if ( player->m_Shared.InCond( TF_COND_BURNING ) ||
-			 player->m_Shared.InCond( TF_COND_URINE ) ||
-			 player->m_Shared.InCond( TF_COND_STEALTHED_BLINK ) ||
-			 player->m_Shared.InCond( TF_COND_BLEEDING ) )
+		if ( me->IsRevealingAsSpy( player ) )
 		{
 			// always notice players with these conditions
 			if ( player->m_Shared.InCond( TF_COND_STEALTHED ) )

@@ -41,6 +41,13 @@ ActionResult< CTFBot >	CTFBotSpyAttack::OnStart( CTFBot *me, Action< CTFBot > *p
 
 
 //---------------------------------------------------------------------------------------------
+bool CTFBotSpyAttack::IsCoverBlown( CTFBot *me ) const
+{
+	return ( m_isCoverBlown || me->IsRevealingAsSpy(me) );
+}
+
+
+//---------------------------------------------------------------------------------------------
 ActionResult< CTFBot >	CTFBotSpyAttack::Update( CTFBot *me, float interval )
 {
 	const CKnownEntity *threat = me->GetVisionInterface()->GetKnown( m_victim );
@@ -167,11 +174,7 @@ ActionResult< CTFBot >	CTFBotSpyAttack::Update( CTFBot *me, float interval )
 		m_isCoverBlown |= ( playerThreat->GetTimeSinceWeaponFired() < 0.25f );
 	}
 	
-	if ( m_isCoverBlown ||
-		 me->m_Shared.InCond( TF_COND_BURNING ) ||
-		 me->m_Shared.InCond( TF_COND_URINE ) ||
-		 me->m_Shared.InCond( TF_COND_STEALTHED_BLINK ) ||
-		 me->m_Shared.InCond( TF_COND_BLEEDING ) )
+	if ( IsCoverBlown(me) )
 	{
 		isKnifeFight = false;
 	}
@@ -233,7 +236,7 @@ ActionResult< CTFBot >	CTFBotSpyAttack::Update( CTFBot *me, float interval )
 				// if we're still disguised, go for the backstab
 				if ( me->m_Shared.InCond( TF_COND_DISGUISED ) )
 				{
-					if ( isBehindVictim || m_isCoverBlown )
+					if ( isBehindVictim || IsCoverBlown(me) )
 					{
 						// we're behind them (or they're onto us) - backstab!
 						me->PressFireButton();
@@ -352,11 +355,7 @@ QueryResultType CTFBotSpyAttack::ShouldAttack( const INextBot *meBot, const CKno
 {
 	CTFBot *me = ToTFBot( meBot->GetEntity() );
 
-	if ( m_isCoverBlown ||
-		 me->m_Shared.InCond( TF_COND_BURNING ) ||
-		 me->m_Shared.InCond( TF_COND_URINE ) ||
-		 me->m_Shared.InCond( TF_COND_STEALTHED_BLINK ) ||
-		 me->m_Shared.InCond( TF_COND_BLEEDING ) )
+	if ( IsCoverBlown(me) )
 	{
 		// our cover is blown anyway
 		return ANSWER_YES;
