@@ -5362,6 +5362,12 @@ void C_TFPlayer::CalcInEyeCamView( Vector& eyeOrigin, QAngle& eyeAngles, float& 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void C_TFPlayer::InitModelEffects()
+{
+	BaseClass::InitModelEffects();
+	m_Shared.RefreshConditionEffects();
+}
+
 CStudioHdr *C_TFPlayer::OnNewModel( void )
 {
 	CStudioHdr *hdr = BaseClass::OnNewModel();
@@ -10036,17 +10042,8 @@ void C_TFPlayer::UpdateSpyStateChange( void )
 
 	UpdateRuneIcon( true );
 
-	// Remove Speed lines if Stealthed
-	if ( m_Shared.IsStealthed() )
-	{
-		if ( m_pSpeedBoostEffect )
-		{
-			ParticleProp()->StopEmission( m_pSpeedBoostEffect );
-			m_pSpeedBoostEffect = NULL;
-		}
-
-		m_Shared.EndRadiusHealEffect();
-	}
+	m_Shared.HidePositiveEffects();
+	m_Shared.RefreshPositiveEffects();
 
 	// Force Weapon updates
 	if ( GetActiveWeapon() )
