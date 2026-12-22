@@ -104,7 +104,25 @@ void CComboBoxBackpackOverlayDialogBase::OnCommand( const char *command )
 void CComboBoxBackpackOverlayDialogBase::Show()
 {
 	SetVisible( true );
-	MakePopup();
+
+	// As a popup, the transparent corners of the border bled through the loadout screen and showed
+	// the main menu behind it. Parent to the window underneath instead.
+	vgui::VPANEL hWindow = GetVParent();
+	while ( hWindow && !vgui::ipanel()->IsPopup( hWindow ) )
+	{
+		hWindow = vgui::ipanel()->GetParent( hWindow );
+	}
+
+	if ( hWindow )
+	{
+		SetParent( hWindow );
+		SetZPos( 1000 );
+		InvalidateLayout( true, true );
+	}
+	else
+	{
+		MakePopup();
+	}
 	MoveToFront();
 	SetKeyBoardInputEnabled( true );
 	SetMouseInputEnabled( true );
