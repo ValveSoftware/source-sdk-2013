@@ -1404,19 +1404,17 @@ void CHudBuildingStatusContainer::UpdateAllBuildings( void )
 		if ( pItem )
 		{
 			// find the item that represents this building type
-			C_BaseObject *pObj = NULL;
-			if ( pObj )
-			{
-				// find the object
-				pObj = pLocalPlayer->GetObjectOfType( pItem->GetRepresentativeObjectType(), pItem->GetRepresentativeObjectMode() );
+			C_BaseObject *pObj = pLocalPlayer->GetObjectOfType( 
+				pItem->GetRepresentativeObjectType(),
+				pItem->GetRepresentativeObjectMode() );
 
-				pItem->SetObject( pObj );
+			pItem->SetObject( pObj );
 
-				pItem->InvalidateLayout( true );
-				RecalculateAlertState();
-			}
+			pItem->InvalidateLayout( true );
 		}
 	}
+
+	RecalculateAlertState();
 }
 
 
