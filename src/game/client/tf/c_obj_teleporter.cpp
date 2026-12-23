@@ -277,7 +277,16 @@ void C_ObjectTeleporter::OnDataChanged( DataUpdateType_t updateType )
 	{
 		CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
 
-		controller.SoundChangePitch( m_pSpinSound, GetPlaybackRate() * 100.0f, 0.1 );
+		if ( m_iState == TELEPORTER_STATE_BUILDING )
+		{
+			// Being rebuilt, the playback rate is the one of the build animation
+			controller.SoundDestroy( m_pSpinSound );
+			m_pSpinSound = NULL;
+		}
+		else
+		{
+			controller.SoundChangePitch( m_pSpinSound, GetPlaybackRate() * 100.0f, 0.1 );
+		}
 	}
 }
 
