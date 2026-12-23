@@ -29,6 +29,8 @@ public:
 
 	virtual void ClientThink( void );
 
+	virtual bool Interpolate( float currentTime ) OVERRIDE;
+
 	virtual void UpdateOnRemove();
 
 	virtual CStudioHdr *OnNewModel( void );
@@ -73,6 +75,8 @@ private:
 	float m_flYawToExit;
 	bool m_bMatchBuilding;
 	bool m_bOldMatchBuilding;
+
+	void UpdateDirectionArrow( void );
 
 	int m_iDirectionArrowPoseParam;
 
