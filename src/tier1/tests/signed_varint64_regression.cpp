@@ -3,7 +3,6 @@
 #include "tier1/bitbuf.h"
 
 #include <cassert>
-#include <cstdint>
 #include <limits>
 
 int main()
@@ -22,7 +21,7 @@ int main()
 
 	for (const int64 expected : values)
 	{
-		uint8 buffer[16] = {};
+		uint32 buffer[4] = {}; // Bitbuf storage must be dword-aligned.
 		bf_write writer(buffer, sizeof(buffer));
 		writer.WriteSignedVarInt64(expected);
 		assert(!writer.IsOverflowed());
