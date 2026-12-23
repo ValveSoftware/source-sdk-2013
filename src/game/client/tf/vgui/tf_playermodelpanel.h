@@ -33,6 +33,7 @@ public:
 	bool	HoldItem( int iItemNumber );
 	void	SwitchHeldItemTo( CEconItemView *pItem );
 	void	EquipRequiredLoadoutSlot( int iRequiredLoadoutSlot );
+	void	EquipRequiredWeaponSlot( int iWeaponSlot );
 	CEconItemView	*GetHeldItem() { return m_pHeldItem; }
 
 	int		AddCarriedItem( CEconItemView *pItem );
@@ -105,6 +106,11 @@ private:
 	void	ProcessExpression( CChoreoScene *scene, CChoreoEvent *event );
 	void	ProcessFlexSettingSceneEvent( CChoreoScene *scene, CChoreoEvent *event );
 	void	ProcessLoop( CChoreoScene *scene, CChoreoEvent *event );
+	void	UpdateTauntPropSequence( void );
+	int		GetTauntPropMergeIndex( void );
+	void	CreateAnimEventParticle( const char *pszOptions, CStudioHdr *pStudioHdr, bool bOnTauntProp );
+	void	UpdateAnimEventParticles( CStudioHdr *pStudioHdr, matrix3x4_t *pWorldMatrix, bool bOnTauntProp );
+	void	ClearAnimEventParticles( void );
 	void	AddFlexSetting( const char *expr, float scale, const flexsettinghdr_t *pSettinghdr );
 	void	ProcessFlexAnimation( CChoreoScene *scene, CChoreoEvent *event );
 	void	SetFlexWeight( LocalFlexController_t index, float value );
@@ -176,6 +182,26 @@ private:
 	float			m_flSceneEndTime;
 	float			m_flLastTickTime;
 	bool			m_bLoopScene;
+
+	// Taunt props with their own scene, which run it separately from the player like tf_taunt_prop
+	CChoreoScene	*m_pPropScene;
+	float			m_flPropSceneTime;
+	const char		*m_pszTauntProp;
+	CUtlString		m_strPropSequence;
+	float			m_flPropSequenceBeganAt;
+	MDLAnimEventState_t m_PropEventState;
+	bool			m_bFiringTauntPropEvents;
+
+	// Particles started by animation events, like Taunt: Dead Mann's Drink
+	struct AnimEventParticle_t
+	{
+		particle_data_t	*m_pData;
+		int				m_iAttachment;
+		bool			m_bFollow;
+		bool			m_bOnTauntProp;
+		bool			m_bPlaced;
+	};
+	CUtlVector< AnimEventParticle_t > m_vecAnimEventParticles;
 
 	CUtlVector< CRefCountedModelIndex > m_vecDynamicAssetsLoaded;
 	CUtlVector< CEconItemView* > m_vecItemsLoaded;
