@@ -2,7 +2,7 @@
 // Standalone opt-in test: link with the SDK's tier1 bitbuf implementation.
 #include "tier1/bitbuf.h"
 
-#include <cassert>
+#include <cstdio>
 #include <limits>
 
 int main()
@@ -15,8 +15,8 @@ int main()
 		-(static_cast<int64>(1) << 32),
 		static_cast<int64>(1) << 40,
 		-(static_cast<int64>(1) << 40),
-		std::numeric_limits<int64>::max(),
-		std::numeric_limits<int64>::min()
+		(std::numeric_limits<int64>::max)(),
+		(std::numeric_limits<int64>::min)()
 	};
 
 	for (const int64 expected : values)
@@ -24,12 +24,15 @@ int main()
 		uint32 buffer[4] = {}; // Bitbuf storage must be dword-aligned.
 		bf_write writer(buffer, sizeof(buffer));
 		writer.WriteSignedVarInt64(expected);
-		assert(!writer.IsOverflowed());
+		if (writer.IsOverflowed()) return 1;
 
-		bf_read reader(buffer, writer.GetNumBytesWritten());
+		bf_read reader(buffer, sizeof(buffer), writer.GetNumBitsWritten());
 		const int64 actual = reader.ReadSignedVarInt64();
-		assert(!reader.IsOverflowed());
-		assert(actual == expected);
+		if (reader.IsOverflowed() || actual != expected)
+		{
+			std::fprintf(stderr, "Signed VarInt64 round trip failed\n");
+			return 1;
+		}
 	}
 
 	return 0;
