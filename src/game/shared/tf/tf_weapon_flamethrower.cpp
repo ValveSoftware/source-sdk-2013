@@ -200,12 +200,14 @@ BEGIN_NETWORK_TABLE( CTFFlameThrower, DT_WeaponFlameThrower )
 		RecvPropInt( RECVINFO( m_iWeaponState ) ),
 		RecvPropBool( RECVINFO( m_bCritFire ) ),
 		RecvPropBool( RECVINFO( m_bHitTarget ) ),
+		RecvPropBool( RECVINFO( m_bFullRage ) ),
 		RecvPropFloat( RECVINFO( m_flChargeBeginTime ) ),
 		RecvPropDataTable("LocalFlameThrowerData", 0, 0, &REFERENCE_RECV_TABLE( DT_LocalFlameThrower ) ),
 	#else
 		SendPropInt( SENDINFO( m_iWeaponState ), 4, SPROP_UNSIGNED | SPROP_CHANGES_OFTEN ),
 		SendPropBool( SENDINFO( m_bCritFire ) ),
 		SendPropBool( SENDINFO( m_bHitTarget ) ),
+		SendPropBool( SENDINFO( m_bFullRage ) ),
 		SendPropFloat( SENDINFO( m_flChargeBeginTime ) ),
 		SendPropDataTable("LocalFlameThrowerData", 0, &REFERENCE_SEND_TABLE( DT_LocalFlameThrower ), SendProxy_SendLocalFlameThrowerDataTable ),
 	#endif
@@ -255,6 +257,7 @@ CTFFlameThrower::CTFFlameThrower()
 #endif
 
 	m_flSecondaryAnimTime = 0.f;
+	m_bFullRage = false;
 	m_bHasHalloweenSpell.Set( false );
 	m_flMinPrimaryAttackBurstTime = 0.f;
 
@@ -2269,18 +2272,14 @@ void CTFFlameThrower::OnDataChanged(DataUpdateType_t updateType)
 		}
 	}
 
-	if ( GetBuffType() > 0 )
+	if ( !m_bFullRageEffect && m_bFullRage && pPlayerOwner && IsCarrierAlive() && WeaponState() == WEAPON_IS_ACTIVE )
 	{
-		if ( !m_bFullRageEffect && pPlayerOwner && pPlayerOwner->m_Shared.GetRageMeter() >= 100.0f )
-		{
-			m_bFullRageEffect = true;
-			m_MmmmphEffect.StartEffects( pPlayerOwner, FullCritChargedEffectName() );
-		}
-		else if ( m_bFullRageEffect && pPlayerOwner && pPlayerOwner->m_Shared.GetRageMeter() < 100.0f )
-		{
-			StopFullCritEffect();
-			m_MmmmphEffect.StopEffects();
-		}
+		m_bFullRageEffect = true;
+		m_MmmmphEffect.StartEffects( pPlayerOwner, FullCritChargedEffectName() );
+	}
+	else if ( m_bFullRageEffect && !m_bFullRage )
+	{
+		StopFullCritEffect();
 	}
 }
 
@@ -2749,6 +2748,14 @@ void CTFFlameThrower::HitTargetThink( void )
 	}
 
 	SetNextThink( gpGlobals->curtime + 0.1f, s_pszFlameThrowerHitTargetThink );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTFFlameThrower::UpdateFullRage( void )
+{
+	m_bFullRage = IsRageFull() && GetBuffType() > 0;
 }
 
 //-----------------------------------------------------------------------------
