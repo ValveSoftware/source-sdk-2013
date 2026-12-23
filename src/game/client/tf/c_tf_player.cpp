@@ -4583,7 +4583,7 @@ void C_TFPlayer::OnDataChanged( DataUpdateType_t updateType )
 			StartBurningSound();
 		}
 
-		bool bShouldShowIconForIT = TFGameRules() && TFGameRules()->IsIT( this ) && !IsLocalPlayer();
+		bool bShouldShowIconForIT = TFGameRules() && TFGameRules()->IsIT( this ) && !IsLocalPlayer() && !IsDormant();
 		if ( bShouldShowIconForIT != m_bIsDisplayingIconForIT )
 		{
 			ShowIconForIT( bShouldShowIconForIT );
@@ -9360,6 +9360,9 @@ extern ConVar tf_tournament_hide_domination_icons;
 //-----------------------------------------------------------------------------
 bool C_TFPlayer::ShouldShowDuelingIcon()
 {
+	if ( IsDormant() )
+		return false;
+
 	if ( TFGameRules() && TFGameRules()->IsInTournamentMode() && tf_tournament_hide_domination_icons.GetBool() )
 		return false;
 
@@ -9386,6 +9389,9 @@ bool C_TFPlayer::ShouldShowDuelingIcon()
 //-----------------------------------------------------------------------------
 bool C_TFPlayer::ShouldShowNemesisIcon()
 {
+	if ( IsDormant() )
+		return false;
+
 	if ( TFGameRules() && TFGameRules()->IsInTournamentMode() && tf_tournament_hide_domination_icons.GetBool() )
 		return false;
 
