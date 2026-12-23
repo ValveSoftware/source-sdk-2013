@@ -738,6 +738,7 @@ void CArmoryPanel::UpdateSelectedItem( void )
 	if ( m_pSelectedItemModelPanel )
 	{
 		m_pSelectedItemModelPanel->SetItem( &m_SelectedItem );
+		m_pSelectedItemModelPanel->UpdateDescription(); // Fill in the text now, or the panel is measured with the last item's text
 		m_pSelectedItemModelPanel->InvalidateLayout( true );
 
 		int iYDelta = YRES(10);
