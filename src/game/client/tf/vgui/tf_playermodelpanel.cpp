@@ -26,6 +26,7 @@
 #include "c_tf_player.h"
 #include "tier2/renderutils.h"
 #include "bone_setup.h"
+#include "particles/particles.h"
 #include "halloween/tf_weapon_spellbook.h"
 #include "matsys_controls/matsyscontrols.h"
 
@@ -139,6 +140,8 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 	m_pszEyeGlowParticleName[0] = '\0';
 	m_bDrawActionSlotEffects = false;
 	m_bDrawTauntParticles = false;
+	m_flTauntAttackTime = 0.f;
+	m_bTauntAttackDone = false;
 	m_strPlayerModelOverride = "";
 
 	m_StatTrackModel.m_bDisabled = true;
@@ -405,6 +408,7 @@ void CTFPlayerModelPanel::ClearScene( void )
 	m_flSceneEndTime = 0;
 	m_flLastTickTime = 0;
 	m_bLoopScene = true;
+	m_bTauntAttackDone = false;
 	//memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
 }
 
@@ -529,6 +533,8 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 	m_nBody = 0;
 
 	ClearScene();
+	m_strTauntAttack.Clear();
+	SafeDeleteParticleData( &m_aParticleSystems[ SYSTEM_TAUNT_EFFECT ] );
 
 	//purge weapon attachments
 	m_AttachedModels.Purge();
@@ -699,6 +705,17 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 			{
 				int iForceWeaponSlot = StringFieldToInt( pszTauntForceWeaponSlotName, GetItemSchema()->GetWeaponTypeSubstrings() );
 				EquipRequiredLoadoutSlot( iForceWeaponSlot );
+			}
+
+			static CSchemaAttributeDefHandle pAttrDef_TauntAttackName( "taunt attack name" );
+			const char *pszTauntAttackName = NULL;
+			if ( FindAttribute_UnsafeBitwiseCast<CAttribute_String>( pItem, pAttrDef_TauntAttackName, &pszTauntAttackName ) )
+			{
+				m_strTauntAttack = pszTauntAttackName;
+
+				static CSchemaAttributeDefHandle pAttrDef_TauntAttackTime( "taunt attack time" );
+				m_flTauntAttackTime = 0.f;
+				FindAttribute_UnsafeBitwiseCast<attrib_value_t>( pItem, pAttrDef_TauntAttackTime, &m_flTauntAttackTime );
 			}
 		}
 		else
@@ -1918,6 +1935,12 @@ void CTFPlayerModelPanel::UpdateTauntEffects(
 	MDLHandle_t mdlHandle,
 	matrix3x4_t *pWorldMatrix
 	) {
+	if ( m_aParticleSystems[SYSTEM_TAUNT_EFFECT] )
+	{
+		CUtlVector< int > vecAttachments;
+		m_aParticleSystems[SYSTEM_TAUNT_EFFECT]->UpdateControlPoints( pStudioHdr, pWorldMatrix, vecAttachments );
+	}
+
 	if ( !m_bDrawTauntParticles )
 		return;
 
@@ -1944,6 +1967,39 @@ void CTFPlayerModelPanel::UpdateTauntEffects(
 
 	CUtlVector< int > vecAttachments;
 	m_aParticleSystems[SYSTEM_TAUNT]->UpdateControlPoints( pStudioHdr, &matAttachToWorld, vecAttachments, 0, m_vecPlayerPos );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Plays effects that the server normally starts during a taunt
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::DoTauntAttack( void )
+{
+	const char *pszParticle = NULL;
+	const char *pszSound = NULL;
+	if ( m_strTauntAttack == "TAUNTATK_ALLCLASS_GUITAR_RIFF" )
+	{
+		pszParticle = "bl_killtaunt";
+		pszSound = "Taunt.GuitarRiff";
+	}
+	else if ( m_strTauntAttack == "TAUNTATK_MEDIC_HEROIC_TAUNT" )
+	{
+		pszParticle = "god_rays";
+		pszSound = "Taunt.MedicHeroic";
+	}
+	else
+	{
+		return;
+	}
+
+	g_pParticleSystemMgr->PrecacheParticleSystem( pszParticle );
+	SafeDeleteParticleData( &m_aParticleSystems[ SYSTEM_TAUNT_EFFECT ] );
+	m_aParticleSystems[ SYSTEM_TAUNT_EFFECT ] = CreateParticleData( pszParticle );
+
+	if ( !m_bDisableSpeakEvent )
+	{
+		C_RecipientFilter filter;
+		C_BaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, pszSound );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -2415,6 +2471,12 @@ void CTFPlayerModelPanel::SetupFlexWeights( void )
 	{
 		m_bShouldRunFlexEvents = false;
 		m_pScene->Think( m_flSceneTime );
+	}
+
+	if ( m_pScene && !m_bTauntAttackDone && !m_strTauntAttack.IsEmpty() && m_flSceneTime >= m_flTauntAttackTime )
+	{
+		m_bTauntAttackDone = true;
+		DoTauntAttack();
 	}
 
 	ProcessVisemes( m_PhonemeClasses );
