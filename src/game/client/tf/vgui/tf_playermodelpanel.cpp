@@ -1997,10 +1997,6 @@ void CTFPlayerModelPanel::StartEvent( float currenttime, CChoreoScene *scene, CC
 	if ( !event || !event->GetActive() )
 		return;
 
-	CChoreoActor *actor = event->GetActor();
-	if ( actor && !actor->GetActive() )
-		return;
-
 	CChoreoChannel *channel = event->GetChannel();
 	if ( channel && !channel->GetActive() )
 		return;
@@ -2078,10 +2074,6 @@ void CTFPlayerModelPanel::EndEvent( float currenttime, CChoreoScene *scene, CCho
 	if ( !event || !event->GetActive() )
 		return;
 
-	CChoreoActor *actor = event->GetActor();
-	if ( actor && !actor->GetActive() )
-		return;
-
 	CChoreoChannel *channel = event->GetChannel();
 	if ( channel && !channel->GetActive() )
 		return;
@@ -2118,10 +2110,6 @@ void CTFPlayerModelPanel::EndEvent( float currenttime, CChoreoScene *scene, CCho
 void CTFPlayerModelPanel::ProcessEvent( float currenttime, CChoreoScene *scene, CChoreoEvent *event )
 {
 	if ( !event || !event->GetActive() )
-		return;
-
-	CChoreoActor *actor = event->GetActor();
-	if ( actor && !actor->GetActive() )
 		return;
 
 	CChoreoChannel *channel = event->GetChannel();
