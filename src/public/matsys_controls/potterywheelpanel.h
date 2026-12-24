@@ -132,6 +132,7 @@ protected:
 	CMaterialReference	m_Wireframe;
 
 	bool	m_bRenderToTexture;
+	int		m_nRenderScale;		// The scene is rendered this many times bigger than the panel
 
 	virtual void SetupRenderState( int nDisplayWidth, int nDisplayHeight );
 

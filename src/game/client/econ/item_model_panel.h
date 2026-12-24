@@ -19,6 +19,7 @@
 #include "econ_controls.h"
 
 #define ITEM_MODEL_IMAGE_CACHE_SIZE		3
+#define ITEM_MODEL_IMAGE_SIZE			512
 
 #define ATTRIB_LABEL_INDENT				XRES(5)
 
@@ -116,8 +117,8 @@ public:
 	void			SetItem( CEconItemView *pItem );
 	bool			IsForcingModelUsage( void ) { return m_bForceUseModel; }
 	void			SetForceModelUsage( bool bUseModel ) { m_bForceUseModel = bUseModel; }
-	bool			IsImageNotLoaded( void ) const;
-	bool			IsLoadingWeaponSkin( void ) const;
+	bool			IsImageNotLoaded( void );
+	bool			IsLoadingWeaponSkin( void );
 
 	enum InventoryImageType_t
 	{
@@ -138,6 +139,8 @@ public:
 
 private:
 	bool					ShouldUseRenderTargetAsIcon() const;
+	bool					ShouldDrawModel( void );
+	int						GetIconRenderScale( int iTextureWidth, int iTextureHeight );
 	bool					UseRenderTargetAsIcon() const { return m_bUseRenderTargetAsIcon || m_bUseItemRenderTarget; }
 
 	CEconItemView			*m_pItem;			// For directly specifying the item associated with this panel.

@@ -554,13 +554,30 @@ void CEmbeddedItemModelPanel::LoadAttachedModel( attachedmodel_t *pModel )
 	SetIdentityMatrix( m_AttachedModels[iIndex].m_MDLToWorld );
 }
 
-bool CEmbeddedItemModelPanel::IsLoadingWeaponSkin( void ) const
+bool CEmbeddedItemModelPanel::ShouldDrawModel( void )
+{
+	if ( m_bForceUseModel )
+		return true;
+
+	// A generated icon that doesn't fit into the render target is drawn as a model instead
+	const bool bGeneratedIcon = UseRenderTargetAsIcon() || ( m_bWeaponAllowInspect && m_bIsPaintKitItem );
+	return bGeneratedIcon && !m_bOfflineIconGeneration && ( GetWide() > ITEM_MODEL_IMAGE_SIZE || GetTall() > ITEM_MODEL_IMAGE_SIZE );
+}
+
+// Small icons are rendered twice as big and scaled down when they are drawn, this smooths their edges
+int CEmbeddedItemModelPanel::GetIconRenderScale( int iTextureWidth, int iTextureHeight )
+{
+	const bool bFits = GetWide() * 2 <= iTextureWidth && GetTall() * 2 <= iTextureHeight;
+	return bFits && !m_bOfflineIconGeneration ? 2 : 1;
+}
+
+bool CEmbeddedItemModelPanel::IsLoadingWeaponSkin( void )
 {
 	static ConVarRef mat_dxlevel( "mat_dxlevel" );
 	if ( mat_dxlevel.GetInt() < 90 )
 		return false;
 
-	if ( m_bForceUseModel )
+	if ( ShouldDrawModel() )
 		return false;
 
 	if ( m_pItem && m_pItem->IsValid() )
@@ -579,9 +596,9 @@ bool CEmbeddedItemModelPanel::IsLoadingWeaponSkin( void ) const
 }
 
 
-bool CEmbeddedItemModelPanel::IsImageNotLoaded( void ) const
+bool CEmbeddedItemModelPanel::IsImageNotLoaded( void )
 {
-	if ( m_bForceUseModel )
+	if ( ShouldDrawModel() )
 		return false;
 
 	if ( m_bImageNotLoaded && m_pItem && m_pItem->IsValid() )
@@ -699,7 +716,7 @@ void CEmbeddedItemModelPanel::Paint( void )
 	bool bIsLoadingWeaponSkin = IsLoadingWeaponSkin();
 
 	int iTexture = -1;
-	if ( !bIsLoadingWeaponSkin && !m_bForceUseModel )
+	if ( !bIsLoadingWeaponSkin && !ShouldDrawModel() )
 	{
 		// should we override material with cache texture
 		if ( m_pCachedWeaponIcon && m_pCachedWeaponIcon->GetTexture() )
@@ -737,20 +754,15 @@ void CEmbeddedItemModelPanel::Paint( void )
 			iTexture = m_iCachedTextureID;
 			x = 0;
 			y = 0;
-			flTexX = flTexY = 0.f;
 
 			int iMappingWidth = m_pCachedWeaponMaterial->GetMappingWidth();
 			int iMappingHeight = m_pCachedWeaponMaterial->GetMappingHeight();
-			if ( iWidth > iMappingWidth || iHeight > iMappingHeight )
-			{
-				flTexW = 1.f;
-				flTexH = 1.f;
-			}
-			else
-			{
-				flTexW = (float)iWidth / iMappingWidth;
-				flTexH = (float)iHeight / iMappingHeight;
-			}
+			const int iRenderScale = GetIconRenderScale( iMappingWidth, iMappingHeight );
+			// The surface shifts texture coordinates by up to half a texel, undo that to draw the icon pixel for pixel
+			flTexX = -0.5f / ( iMappingWidth - 1 );
+			flTexY = -0.5f / ( iMappingHeight - 1 );
+			flTexW = (float)Min( iWidth * iRenderScale, iMappingWidth ) / ( iMappingWidth - 1 );
+			flTexH = (float)Min( iHeight * iRenderScale, iMappingHeight ) / ( iMappingHeight - 1 );
 
 		}
 		else if ( pszInventoryImage )
@@ -960,11 +972,14 @@ void CEmbeddedItemModelPanel::Paint( void )
 	// the render target needs a mask of where stuff was rendered.
 	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, false );
 
-	bool bUseRenderTarget = !m_bForceUseModel && ( UseRenderTargetAsIcon() || bIsLoadingWeaponSkin );
+	bool bUseRenderTarget = !ShouldDrawModel() && ( UseRenderTargetAsIcon() || bIsLoadingWeaponSkin );
 	bool bRenderToTexture = m_bRenderToTexture;
 	if ( bUseRenderTarget )
 	{
 		g_pMatSystemSurface->Set3DPaintTempRenderTarget( pszCacheRenderTargetName );
+
+		ITexture *pRenderTarget = g_pMaterialSystem->FindTexture( pszCacheRenderTargetName, TEXTURE_GROUP_RENDER_TARGET );
+		m_nRenderScale = GetIconRenderScale( pRenderTarget->GetMappingWidth(), pRenderTarget->GetMappingHeight() );
 	}
 	else if ( m_bUseParticle )
 	{
@@ -980,9 +995,10 @@ void CEmbeddedItemModelPanel::Paint( void )
 	BaseClass::Paint();
 
 	m_bRenderToTexture = bRenderToTexture;
+	m_nRenderScale = 1;
 
 	// check if we should cache rt from this frame to a texture
-	bool bShouldCacheToTexture = !m_pCachedWeaponIcon && !m_bForceUseModel;
+	bool bShouldCacheToTexture = !m_pCachedWeaponIcon && !ShouldDrawModel();
 	if ( m_bIsPaintKitItem )
 	{
 		bShouldCacheToTexture &= bDrawWeaponWithSkin;
