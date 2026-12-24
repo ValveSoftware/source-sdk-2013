@@ -3661,6 +3661,10 @@ void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 		{
 			// things have backed up, which is bad since it'll probably result in a hitch in the animation playback
 			// but, don't play events again for the same time slice
+			if ( GetPlaybackRate() < 0.0f )
+			{
+				m_flPrevEventCycle = flEventCycle;
+			}
 			return;
 		}
 	}
