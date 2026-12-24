@@ -27,6 +27,7 @@ public:
 	~CTFPlayerModelPanel( void );
 
 	void	ApplySettings( KeyValues *inResourceData );
+	virtual void OnTick() OVERRIDE;
 
 	void	SetToPlayerClass( int iClass, bool bForceRefresh = false, const char *pszPlayerModelOverride = NULL );
 	bool	HoldItemInSlot( int iSlot );
@@ -211,8 +212,9 @@ private:
 
 	CUtlString m_strPlayerModelOverride;
 
-	void StopAnimEventSounds( void );
-	CUtlVector< CUtlString > m_vecAnimEventSounds;
+	void AddPreviewSound( const char *pszSoundName );
+	void StopPreviewSounds( void );
+	CUtlVector< CUtlString > m_vecPreviewSounds;
 
 	CPanelAnimationVar( bool, m_bDisableSpeakEvent, "disable_speak_event", "0" );
 
