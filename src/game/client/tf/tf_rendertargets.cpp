@@ -44,7 +44,7 @@ void CTFRenderTargets::InitClientRenderTargets( IMaterialSystem* pMaterialSystem
 	for ( int i = 0; i < ITEM_MODEL_IMAGE_CACHE_SIZE; i++ )
 	{
 		int index = m_tfRenderTargets.AddToTail();
-		m_tfRenderTargets[index].Init( CreateItemModelPanelTexture( g_ItemModelPanelRenderTargetNames[i], pMaterialSystem, 256 ) );
+		m_tfRenderTargets[index].Init( CreateItemModelPanelTexture( g_ItemModelPanelRenderTargetNames[i], pMaterialSystem, ITEM_MODEL_IMAGE_SIZE ) );
 	}
 
 	// rt for CModelImagePanel
