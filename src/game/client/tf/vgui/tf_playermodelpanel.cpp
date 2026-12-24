@@ -1937,8 +1937,9 @@ void CTFPlayerModelPanel::UpdateTauntEffects(
 	) {
 	if ( m_aParticleSystems[SYSTEM_TAUNT_EFFECT] )
 	{
+		// Use the model's origin and facing like the server does, not the first bone
 		CUtlVector< int > vecAttachments;
-		m_aParticleSystems[SYSTEM_TAUNT_EFFECT]->UpdateControlPoints( pStudioHdr, pWorldMatrix, vecAttachments );
+		m_aParticleSystems[SYSTEM_TAUNT_EFFECT]->UpdateControlPoints( pStudioHdr, &m_RootMDL.m_MDLToWorld, vecAttachments );
 	}
 
 	if ( !m_bDrawTauntParticles )
