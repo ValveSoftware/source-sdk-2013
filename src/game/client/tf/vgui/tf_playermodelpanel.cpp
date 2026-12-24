@@ -26,6 +26,7 @@
 #include "c_tf_player.h"
 #include "tier2/renderutils.h"
 #include "bone_setup.h"
+#include "cl_animevent.h"
 #include "halloween/tf_weapon_spellbook.h"
 #include "matsys_controls/matsyscontrols.h"
 
@@ -154,6 +155,8 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 //-----------------------------------------------------------------------------
 CTFPlayerModelPanel::~CTFPlayerModelPanel( void )
 {
+	StopAnimEventSounds();
+
 	delete m_StatTrackModel.m_pStudioHdr;
 	m_StatTrackModel.m_pStudioHdr = NULL;
 
@@ -405,7 +408,20 @@ void CTFPlayerModelPanel::ClearScene( void )
 	m_flSceneEndTime = 0;
 	m_flLastTickTime = 0;
 	m_bLoopScene = true;
+	StopAnimEventSounds();
 	//memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Stops sounds started by animation events
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::StopAnimEventSounds( void )
+{
+	FOR_EACH_VEC( m_vecAnimEventSounds, i )
+	{
+		C_BaseEntity::StopSound( SOUND_FROM_UI_PANEL, m_vecAnimEventSounds[i].Get() );
+	}
+	m_vecAnimEventSounds.Purge();
 }
 
 extern CChoreoStringPool g_ChoreoStringPool;
@@ -502,6 +518,22 @@ void CTFPlayerModelPanel::PlayVCD( const char *pszVCD, const char *pszWeaponEnti
 void CTFPlayerModelPanel::FireEvent( const char *pszEventName, const char *pszEventOptions )
 {
 	//Plat_DebugString( CFmtStr( "********* ANIM EVENT: %s\n", pszEventName ) );
+
+	if ( V_strcmp( pszEventName, "AE_CL_PLAYSOUND" ) == 0 || V_atoi( pszEventName ) == CL_EVENT_SOUND )
+	{
+		if ( !m_bDisableSpeakEvent )
+		{
+			C_RecipientFilter filter;
+			C_BaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, pszEventOptions );
+
+			// Remember it so looping sounds can be stopped, like Taunt: The Jumping Jack's jackhammer
+			if ( m_vecAnimEventSounds.Find( pszEventOptions ) == m_vecAnimEventSounds.InvalidIndex() )
+			{
+				m_vecAnimEventSounds.AddToTail( pszEventOptions );
+			}
+		}
+		return;
+	}
 
 	if ( V_strcmp( pszEventName, "AE_WPN_HIDE" ) == 0 )
 	{

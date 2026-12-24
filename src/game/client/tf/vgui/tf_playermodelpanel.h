@@ -211,6 +211,9 @@ private:
 
 	CUtlString m_strPlayerModelOverride;
 
+	void StopAnimEventSounds( void );
+	CUtlVector< CUtlString > m_vecAnimEventSounds;
+
 	CPanelAnimationVar( bool, m_bDisableSpeakEvent, "disable_speak_event", "0" );
 
 	CEconItemView			*GetLoadoutItemFromMDLHandle( loadout_positions_t iPosition, MDLHandle_t mdlHandle );
