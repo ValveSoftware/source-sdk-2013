@@ -305,6 +305,10 @@ void C_BaseObject::SetDormant( bool bDormant )
 //-----------------------------------------------------------------------------
 void C_BaseObject::FireEvent( const Vector& origin, const QAngle& angles, int event, const char *options )
 {
+	// No build sounds while a Red-Tape Recorder plays the animation backwards
+	if ( ( event == CL_EVENT_SOUND || event == AE_CL_PLAYSOUND ) && GetReversesBuildingConstructionSpeed() != 0.0f )
+		return;
+
 	switch ( event )
 	{
 	default:
