@@ -1729,6 +1729,20 @@ bool CTFPlayerModelPanel::UpdateCosmeticParticles(
 		pParticleSystem = pEconItem->GetStaticData()->GetAttachedParticleData( GetTeam(), 0 );
 	}
 
+	// Some styles turn the effect off, like the Salty Dog without its pipe
+	if ( pParticleSystem )
+	{
+		const CEconStyleInfo *pStyle = pEconItem->GetStaticData()->GetStyleInfo( pEconItem->GetItemStyle() );
+		if ( pStyle )
+		{
+			if ( ( !pStyle->UseSmokeParticleEffect() && FStrEq( pParticleSystem->pszSystemName, "drg_pipe_smoke" ) ) ||
+				( !pStyle->UseCoinParticleEffect() && FStrEq( pParticleSystem->pszSystemName, "coin_spin" ) ) )
+			{
+				pParticleSystem = NULL;
+			}
+		}
+	}
+
 	if ( !pParticleSystem )
 	{
 		// do community_sparkle effect if this is a community item?
