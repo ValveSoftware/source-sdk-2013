@@ -638,6 +638,12 @@ void CMDLPanel::OnTick()
 		ValidateMDLs();
 
 		m_RootMDL.m_MDL.m_flTime = ( GetAutoPlayTime() - m_RootMDL.m_flCycleStartTime );
+
+		// Play the merged models' own animations, which they do in game
+		for ( int iMerge = 0; iMerge < m_aMergeMDLs.Count(); ++iMerge )
+		{
+			m_aMergeMDLs[iMerge].m_MDL.m_flTime = GetAutoPlayTime();
+		}
 	
 		DoAnimationEvents();
 	}
