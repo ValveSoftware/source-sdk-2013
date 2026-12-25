@@ -1553,6 +1553,7 @@ void CPropAirboat::DoMuzzleFlash( void )
 	data.m_nEntIndex = entindex();
 	data.m_nAttachmentIndex = m_nGunBarrelAttachment;
 	data.m_flScale = 1.0f;
+	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "AirboatMuzzleFlash", data );
 
 	BaseClass::DoMuzzleFlash();

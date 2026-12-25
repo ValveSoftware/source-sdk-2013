@@ -551,6 +551,7 @@ void CNPC_GroundTurret::Shoot()
 	data.m_nAttachmentIndex = LookupAttachment( "eyes" );
 	data.m_flScale = 1.0f;
 	data.m_fFlags = MUZZLEFLASH_COMBINE;
+	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "MuzzleFlash", data );
 
 	EmitSound( "NPC_FloorTurret.ShotSounds", m_ShotSounds );
