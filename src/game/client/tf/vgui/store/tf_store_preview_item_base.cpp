@@ -646,12 +646,8 @@ void CTFStorePreviewItemPanelBase::UpdateCustomizeMenu( void )
 				contextMenuBuilder.AddCascadingMenuItem( "#Context_Paint", pPaintSubMenu, "customization" );
 			}
 
-			wchar_t wBuff[256] = { 0 };
-			V_swprintf_safe( wBuff, L"     %ls", g_pVGuiLocalize->Find( pPaintCanDef->GetItemBaseName() ) );
 			int nIndex = pPaintSubMenu->AddMenuItem( "", new KeyValues( "Command", "command", CFmtStr( "SetPaint%d", paintItemDefIndex ) ), this );
 			vgui::MenuItem *pMenuItem = pPaintSubMenu->GetMenuItem( nIndex );
-			pMenuItem->SetText( wBuff );
-			pMenuItem->InvalidateLayout( true, false );
 
 			uint32 unPaintRGB0 = 0;
 			uint32 unPaintRGB1 = 0;
@@ -675,6 +671,11 @@ void CTFStorePreviewItemPanelBase::UpdateCustomizeMenu( void )
 					unPaintRGB1 = unPaintRGB0;
 				}
 			}
+
+			wchar_t wBuff[256] = { 0 };
+			V_swprintf_safe( wBuff, L"     %ls", g_pVGuiLocalize->Find( unPaintRGB0 != 0 ? pPaintCanDef->GetItemBaseName() : "#Store_NoPaint" ) );
+			pMenuItem->SetText( wBuff );
+			pMenuItem->InvalidateLayout( true, false );
 
 			vgui::HFont hFont = scheme()->GetIScheme( GetScheme() )->GetFont( pszContextMenuFont, IsProportional() );
 			int nWidth, nHeight;
