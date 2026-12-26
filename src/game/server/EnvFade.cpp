@@ -97,7 +97,7 @@ void CEnvFade::InputFade( inputdata_t &inputdata )
 	{
 		if ( inputdata.pActivator && inputdata.pActivator->IsNetClient() )
 		{
-			UTIL_ScreenFade( inputdata.pActivator, m_clrRender, Duration(), HoldTime(), fadeFlags );
+			UTIL_ScreenFade( inputdata.pActivator, m_clrRender, Duration(), HoldTime(), fadeFlags | FFADE_PURGE );
 		}
 	}
 	else
