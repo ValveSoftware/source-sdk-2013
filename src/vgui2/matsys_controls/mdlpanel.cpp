@@ -749,6 +749,12 @@ void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float fl
 		return;
 	}
 
+	// The sequence hasn't started yet, so don't treat it as having looped
+	if ( flTime < 0.0f )
+	{
+		return;
+	}
+
 	mstudioevent_t *pevent = seqdesc.pEvent( 0 );
 
 	int nFrameCount = Studio_MaxFrame( pStudioHdr, nSeqNum, m_PoseParameters );
