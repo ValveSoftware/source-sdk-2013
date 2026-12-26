@@ -3507,6 +3507,13 @@ CON_COMMAND_F( verifyloadout, "Cause the server to verify the player's items on 
 //-----------------------------------------------------------------------------
 int	CTFPlayer::ShouldTransmit( const CCheckTransmitInfo *pInfo )
 {
+	// if disguise changed in the meantime, broadcast that change regardless of PVS or other filters
+	// so that voice callouts can be correctly attributed to the imitated player
+	if ( m_Shared.DisguiseStatusChangedRecently() )
+	{
+		return FL_EDICT_ALWAYS;
+	}
+
 	// always send information to student or client
 	if ( pInfo->m_pClientEnt )
 	{
