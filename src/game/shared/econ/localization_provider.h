@@ -13,6 +13,7 @@
 
 #include "language.h"
 #include "ilocalize.h"
+#include "tier1/utlstring.h"
 
 
 // interface matches a subset of VGUI functions
@@ -36,6 +37,8 @@ public:
 	virtual ELanguage GetELang() const = 0;
 };
 CLocalizationProvider *GLocalizationProvider();
+const CLocalizationProvider *GMarketLocalizationProvider();
+bool BuildMarketListingURL( CUtlString &url, const char *pszPrefix, int nAppID, const locchar_t *pMarketName );
 
 
 #include "vgui/ILocalize.h"

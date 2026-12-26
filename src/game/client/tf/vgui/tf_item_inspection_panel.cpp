@@ -22,6 +22,7 @@
 #include "vgui_controls/Slider.h"
 #include "vgui_controls//TextEntry.h"
 #include "econ_item_description.h"
+#include "localization_provider.h"
 #include <vgui_controls/AnimationController.h>
 #include <vgui/IInput.h>
 #include "character_info_panel.h"
@@ -298,11 +299,11 @@ void CTFItemInspectionPanel::OnCommand( const char *command )
 				pszPrefix = "beta.";
 			}
 
-			CEconItemLocalizedMarketNameGenerator generator( GLocalizationProvider(), m_pItemViewData );
+			CEconItemLocalizedMarketNameGenerator generator( GMarketLocalizationProvider(), m_pItemViewData );
 
-			char szURL[512];
-			V_snprintf( szURL, sizeof(szURL), "http://%ssteamcommunity.com/market/listings/%d/%s", pszPrefix, engine->GetAppID(), CStrAutoEncode( generator.GetFullName() ).ToString() );
-			steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( szURL );
+			CUtlString url;
+			if ( BuildMarketListingURL( url, pszPrefix, engine->GetAppID(), generator.GetFullName() ) )
+				steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( url.Get() );
 		}
 
 		return;

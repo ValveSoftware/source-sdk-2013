@@ -554,7 +554,7 @@ void Econ_ConcatPaintKitName( locchar_t( &out_pItemName )[MAX_ITEM_NAME_LENGTH],
 	locchar_t tempName[MAX_ITEM_NAME_LENGTH];
 	loc_scpy_safe( tempName, out_pItemName );
 
-	const wchar_t *wpszFormatString = g_pVGuiLocalize->Find( "#ToolPaintKit_ItemDescFormat" );
+	const wchar_t *wpszFormatString = pLocalizationProvider->Find( "#ToolPaintKit_ItemDescFormat" );
 	if ( !wpszFormatString )
 	{
 		wpszFormatString = L"%s1 %s2";
@@ -3817,6 +3817,38 @@ CEconItemLocalizedFullNameGenerator::CEconItemLocalizedFullNameGenerator( const 
 	GenerateLocalizedFullItemName( m_loc_LocalizedItemName, pLocalizationProvider, &EconItemDefinitionWrapper, k_EGenerateLocalizedFullItemName_Default, bUseProperName );
 }
 
+#if defined( CLIENT_DLL )
+// Use definition attributes (including crate series) when constructing Market names.
+bool BuildMarketDefinitionListingURL( CUtlString &url, const char *pszPrefix, int nAppID, const CEconItemDefinition *pItemDef )
+{
+	if ( !pItemDef )
+		return false;
+
+	const char *pszToken = pItemDef->GetItemBaseName();
+	if ( !pszToken || !*pszToken )
+		return false;
+
+	const CLocalizationProvider *pProvider = GMarketLocalizationProvider();
+	const locchar_t *pBaseName = pProvider->Find( pszToken );
+
+	if ( pProvider != GLocalizationProvider() )
+	{
+		if ( pBaseName && *pBaseName )
+		{
+			CEconItemLocalizedFullNameGenerator generator( pProvider, pItemDef );
+			if ( BuildMarketListingURL( url, pszPrefix, nAppID, generator.GetFullName() ) )
+				return true;
+			return BuildMarketListingURL( url, pszPrefix, nAppID, pBaseName );
+		}
+
+		Warning( "Missing English Market localization for %s; using current language.\n", pszToken );
+		pBaseName = GLocalizationProvider()->Find( pszToken );
+	}
+
+	return BuildMarketListingURL( url, pszPrefix, nAppID, pBaseName );
+}
+#endif
+
 // --------------------------------------------------------------------------
 // Purpose:
 // --------------------------------------------------------------------------
@@ -3876,6 +3908,15 @@ private:
 		{
 			if( pAttrDef->CanAffectMarketName() )
 			{
+				// Strange counters reset on trade, so Market names use the base rank.
+				for ( int i = 0; i < GetKillEaterAttrCount(); ++i )
+				{
+					if ( pAttrDef == GetKillEaterAttr_Score( i ) )
+					{
+						value = 0;
+						break;
+					}
+				}
 				m_pIterator->OnIterateAttributeValue( pAttrDef, value );
 			}
 
