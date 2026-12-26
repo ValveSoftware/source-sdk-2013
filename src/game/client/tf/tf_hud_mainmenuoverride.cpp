@@ -1959,7 +1959,7 @@ void CHudMainMenuOverride::OnCommand( const char *command )
 	else if ( FStrEq( "watch_stream", command ) )
 	{
 		//SetWatchStreamVisible( !m_pWatchStreamsPanel->IsVisible() );
-		vgui::system()->ShellExecute( "open", "https://www.twitch.tv/directory/game/Team%20Fortress%202" );
+		vgui::system()->ShellExecute( "open", "https://www.twitch.tv/directory/category/team-fortress-2" );
 	}
 	else if ( FStrEq( "close_quest_map", command ) )
 	{
