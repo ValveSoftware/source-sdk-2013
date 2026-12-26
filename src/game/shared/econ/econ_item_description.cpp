@@ -2558,6 +2558,11 @@ void CEconItemDescription::Generate_LootListDesc( const CLocalizationProvider *p
 			const CEconItemDefinition *pItemDef = GetItemSchema()->GetItemDefinition( unItemDefIndex );
 			if ( pItemDef )
 			{
+				// Different loot lists can contain the same item definition. List each item only once.
+				if ( m_vecDisplayedItems.Find( unItemDefIndex ) != m_vecDisplayedItems.InvalidIndex() )
+					return;
+				m_vecDisplayedItems.AddToTail( unItemDefIndex );
+
 				// Check if this item is already owned
 				bool bOwned = false;
 				bool bUnusual = false;
@@ -2613,6 +2618,7 @@ void CEconItemDescription::Generate_LootListDesc( const CLocalizationProvider *p
 		CEconItemDescription *m_pThis;		// look at me I'm a lambda!
 		const CLocalizationProvider *m_pLocalizationProvider;
 		bool m_bUseProperName;
+		CUtlVector< item_definition_index_t > m_vecDisplayedItems;
 	};
 
 	CDescriptionLootListIterator it( this, pLocalizationProvider, TF_ANTI_IDLEBOT_VERIFICATION_ONLY_ARG_BOOL_TRUE( m_pHashContext == NULL ) );
@@ -3018,6 +3024,7 @@ void CEconItemDescription::Generate_BonusContentDesc( const CLocalizationProvide
 		static CSchemaAttributeDefHandle pAttrDef_ParticleEffect( "attach particle effect" );
 		static CSchemaAttributeDefHandle pattrDef_HatParticleEffect( "hat only unusual effect" );
 
+		const int nFirstEffectLine = m_vecDescLines.Count();
 		FOR_EACH_VEC( lootlistInfo.m_vecAttributes, i )
 		{
 			random_attrib_t *pRandom = lootlistInfo.m_vecAttributes[i];
@@ -3028,6 +3035,16 @@ void CEconItemDescription::Generate_BonusContentDesc( const CLocalizationProvide
 				{
 					AddAttributeDescription( pLocalizationProvider, pAttrDef_ParticleEffect, pRandom->m_RandomAttributes[iAttr].m_staticAttrib.m_value.asUint32, NUM_ATTRIB_COLORS, kDescLineFlag_CaseBonusContent );
 				}
+			}
+		}
+
+		// Different effect IDs can share the same localized display name.
+		for ( int i = nFirstEffectLine; i < m_vecDescLines.Count(); ++i )
+		{
+			for ( int j = m_vecDescLines.Count() - 1; j > i; --j )
+			{
+				if ( m_vecDescLines[i].sText == m_vecDescLines[j].sText )
+					m_vecDescLines.Remove( j );
 			}
 		}
 	}
