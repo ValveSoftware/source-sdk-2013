@@ -3278,6 +3278,11 @@ void CHL2_Player::UpdateClientData( void )
 		m_bitsDamageType &= iTimeBasedDamage;
 	}
 
+#ifdef HL2_EPISODIC
+	// Show acid on impact only. Older saves can still have it set between hits.
+	m_bitsDamageType &= ~DMG_ACID;
+#endif
+
 	// Update Flashlight
 #ifdef HL2_EPISODIC
 	if ( Flashlight_UseLegacyVersion() == false )
