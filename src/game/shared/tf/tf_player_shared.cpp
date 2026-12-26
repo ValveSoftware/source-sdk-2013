@@ -10422,7 +10422,9 @@ void CTFPlayer::FireBullet( CTFWeaponBase *pWpn, const FireBulletsInfo_t &info, 
 				pTarget->DispatchTraceAttack( dmgInfo, info.m_vecDirShooting, pTraceToUse, GetActiveWeapon() ? GetActiveWeapon()->GetDmgAccumulator() : NULL );
 
 				const bool bIsPenetratingPlayer = pTargetPlayer != NULL;
-				if ( bIsPenetratingPlayer )
+
+				// Don't count teammates as penetrated players.
+				if ( bIsPenetratingPlayer && OnOpposingTFTeams( GetTeamNumber(), pTargetPlayer->GetTeamNumber() ) )
 				{
 					iPenetratedPlayerCount++;
 					float flPenetrationPenalty = 1.0f;
