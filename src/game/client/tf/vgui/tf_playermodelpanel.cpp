@@ -11,6 +11,7 @@
 #include "tf_classdata.h"
 #include "tf_item_inventory.h"
 #include "vgui/IVGui.h"
+#include "vgui/IPanel.h"
 #include "game_item_schema.h"
 #include "econ_item_system.h"
 #include "animation.h"
@@ -26,6 +27,7 @@
 #include "c_tf_player.h"
 #include "tier2/renderutils.h"
 #include "bone_setup.h"
+#include "cl_animevent.h"
 #include "halloween/tf_weapon_spellbook.h"
 #include "matsys_controls/matsyscontrols.h"
 
@@ -154,6 +156,8 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 //-----------------------------------------------------------------------------
 CTFPlayerModelPanel::~CTFPlayerModelPanel( void )
 {
+	StopPreviewSounds();
+
 	delete m_StatTrackModel.m_pStudioHdr;
 	m_StatTrackModel.m_pStudioHdr = NULL;
 
@@ -200,6 +204,20 @@ void CTFPlayerModelPanel::ApplySettings( KeyValues *inResourceData )
 
 	// always allow particle for this panel
 	m_bUseParticle = true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::OnTick()
+{
+	BaseClass::OnTick();
+
+	// The scene stops running while we're hidden, so stop its sounds too
+	if ( m_vecPreviewSounds.Count() && !vgui::ipanel()->IsFullyVisible( GetVPanel() ) )
+	{
+		StopPreviewSounds();
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -405,7 +423,32 @@ void CTFPlayerModelPanel::ClearScene( void )
 	m_flSceneEndTime = 0;
 	m_flLastTickTime = 0;
 	m_bLoopScene = true;
+	StopPreviewSounds();
 	//memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Remember sounds the preview plays so looping ones can be stopped,
+//			like Taunt: The Jumping Jack's jackhammer and Taunt: The Dueling Banjo's music
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::AddPreviewSound( const char *pszSoundName )
+{
+	if ( m_vecPreviewSounds.Find( pszSoundName ) == m_vecPreviewSounds.InvalidIndex() )
+	{
+		m_vecPreviewSounds.AddToTail( pszSoundName );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Stops sounds started by the preview
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::StopPreviewSounds( void )
+{
+	FOR_EACH_VEC( m_vecPreviewSounds, i )
+	{
+		C_BaseEntity::StopSound( SOUND_FROM_UI_PANEL, m_vecPreviewSounds[i].Get() );
+	}
+	m_vecPreviewSounds.Purge();
 }
 
 extern CChoreoStringPool g_ChoreoStringPool;
@@ -502,6 +545,17 @@ void CTFPlayerModelPanel::PlayVCD( const char *pszVCD, const char *pszWeaponEnti
 void CTFPlayerModelPanel::FireEvent( const char *pszEventName, const char *pszEventOptions )
 {
 	//Plat_DebugString( CFmtStr( "********* ANIM EVENT: %s\n", pszEventName ) );
+
+	if ( V_strcmp( pszEventName, "AE_CL_PLAYSOUND" ) == 0 || V_atoi( pszEventName ) == CL_EVENT_SOUND )
+	{
+		if ( !m_bDisableSpeakEvent )
+		{
+			C_RecipientFilter filter;
+			C_BaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, pszEventOptions );
+			AddPreviewSound( pszEventOptions );
+		}
+		return;
+	}
 
 	if ( V_strcmp( pszEventName, "AE_WPN_HIDE" ) == 0 )
 	{
@@ -2043,6 +2097,7 @@ void CTFPlayerModelPanel::StartEvent( float currenttime, CChoreoScene *scene, CC
 
 			C_RecipientFilter filter;
 			C_BaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, es );
+			AddPreviewSound( es.m_pSoundName );
 		}
 		break;
 
