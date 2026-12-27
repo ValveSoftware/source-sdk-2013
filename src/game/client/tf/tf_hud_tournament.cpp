@@ -86,6 +86,7 @@ CHudTournament::CHudTournament( const char *pElementName ) : CHudElement( pEleme
 	m_bCompetitiveMode = false;
 	m_bReadyTextBlinking = false;
 	m_bCountDownVisible = false;
+	m_bStockCountdownBG = false;
 
 	m_pPlayerPanelKVs = NULL;
 	m_bReapplyPlayerPanelKVs = false;
@@ -387,6 +388,15 @@ void CHudTournament::PreparePanel( void )
 				pReadyHintIcon->SetVisible( false );
 				pReadyHintIcon->SetEnabled( false );
 			}
+		}
+
+		// The local team can change while the countdown is visible.
+		if ( bCountdownVisible && m_bStockCountdownBG )
+		{
+			C_TFPlayer *pLocalPlayer = C_TFPlayer::GetLocalTFPlayer();
+			const bool bUseBlue = pLocalPlayer && pLocalPlayer->GetTeamNumber() == TF_TEAM_BLUE &&
+				pMatchDesc && pMatchDesc->GetMatchType() == MATCH_TYPE_CASUAL;
+			m_pCountdownBG->SetImage( bUseBlue ? "../HUD/color_panel_blu" : "../HUD/color_panel_red" );
 		}
 
 		if ( m_bCountDownVisible != bCountdownVisible )
@@ -720,6 +730,17 @@ void CHudTournament::ApplySchemeSettings( IScheme *pScheme )
 
 	// load control settings...
 	LoadControlSettings( "resource/UI/HudTournament.res", NULL, NULL, pConditions );
+
+	// If reloading the HUD hid the timer, let PreparePanel replay its show animation.
+	if ( !m_pCountdownBG->IsVisible() )
+	{
+		m_bCountDownVisible = false;
+	}
+
+	// Preserve custom artwork. ScalableImagePanel prefixes the resource image with "vgui/".
+	KeyValuesAD bgSettings( "CountdownBG" );
+	static_cast< vgui::Panel * >( m_pCountdownBG )->GetSettings( bgSettings );
+	m_bStockCountdownBG = V_stricmp( bgSettings->GetString( "image", "" ), "vgui/../HUD/color_panel_red" ) == 0;
 
 	if ( pConditions )
 	{
