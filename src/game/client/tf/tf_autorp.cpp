@@ -500,10 +500,11 @@ void CTFAutoRP::ModifySpeech( const char *pszInText, char *pszOutText, int iOutL
 
 		if ( iCurLen > 0 )
 		{
+			const bool bSpaceBeforeWord = pszCurWord > pszInText && pszCurWord[-1] == ' ';
 			bool bChanged = bModifyWord ? ReplaceWord( &repCheck, szCurrentWord, sizeof(szCurrentWord), false, bInPrePost ) : false;
 
 			// If the character that broke the last two words apart was an apostrophe, see if we can replace the whole word
-			if ( !bChanged && bModifyWord )
+			if ( !bChanged && bModifyWord && !bSpaceBeforeWord )
 			{
 				if ( szStoredWord[0] )
 				{
@@ -527,14 +528,9 @@ void CTFAutoRP::ModifySpeech( const char *pszInText, char *pszOutText, int iOutL
 
 			if ( szStoredWord[0] != '\0' )
 			{
-				if ( PerformReplacement( szCurrentWord, &repCheck, szStoredWord, sizeof(szStoredWord), pszOutText, iOutLen ) )
+				if ( PerformReplacement( szCurrentWord, &repCheck, szStoredWord, sizeof(szStoredWord), pszOutText, iOutLen ) && bSpaceBeforeWord )
 				{
-					// Append a space, but not if the last character is an apostrophe
-					int iLen = Q_strlen(szStoredWord);
-					if ( szStoredWord[iLen-1] != '\'' )
-					{
-						Q_strncat( pszOutText, " ", iOutLen );
-					}
+					Q_strncat( pszOutText, " ", iOutLen );
 				}
 			}
 
@@ -572,6 +568,14 @@ void CTFAutoRP::ModifySpeech( const char *pszInText, char *pszOutText, int iOutL
 		// If it wasn't a space that ended this word, try checking it for a symbol
 		if ( *pszCh != ' ' )
 		{
+			// Start a separate word for a symbol after a space, such as the 2 in "Team Fortress 2".
+			if ( szStoredWord[0] && pszCh > pszInText && pszCh[-1] == ' ' )
+			{
+				Q_strncat( pszOutText, szStoredWord, iOutLen );
+				Q_strncat( pszOutText, " ", iOutLen );
+				szStoredWord[0] = '\0';
+			}
+
 			Q_strncpy( repCheck.szWord, pszCh, 2 );
 			repCheck.iWordLen = 1;
 			repCheck.iPrevLen = 0;
