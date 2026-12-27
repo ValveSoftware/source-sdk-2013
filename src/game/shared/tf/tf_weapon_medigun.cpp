@@ -2505,7 +2505,8 @@ void CWeaponMedigun::UpdateMedicAutoCallers( void )
 				if ( pPlayer == pLocalPlayer )
 					continue;
 
-				if ( ( pPlayer->GetTeamNumber() == GetLocalPlayerTeam() ) ||
+				const bool bTeammate = pPlayer->GetTeamNumber() == GetLocalPlayerTeam();
+				if ( bTeammate ||
 					 ( pPlayer->GetPlayerClass() && ( pPlayer->GetPlayerClass()->GetClassIndex() == TF_CLASS_SPY ) && pPlayer->m_Shared.InCond( TF_COND_DISGUISED ) && ( pPlayer->m_Shared.GetDisguiseTeam() == GetLocalPlayerTeam() ) ) )
 				{
 					if ( m_hHealingTarget != NULL )
@@ -2517,7 +2518,13 @@ void CWeaponMedigun::UpdateMedicAutoCallers( void )
 
 					if ( pPlayer->IsAlive() )
 					{
-						int iHealth = float( pPlayer->GetHealth() ) / float( pPlayer->GetMaxHealth() ) * 100;
+						// For an enemy Spy, use the same health the Medic sees on the disguise.
+						const int nHealth = bTeammate ? pPlayer->GetHealth() : pPlayer->m_Shared.GetDisguiseHealth();
+						const int nMaxHealth = bTeammate ? pPlayer->GetMaxHealth() : pPlayer->m_Shared.GetDisguiseMaxHealth();
+						if ( nMaxHealth <= 0 )
+							continue;
+
+						int iHealth = float( nHealth ) / float( nMaxHealth ) * 100;
 						int iHealthThreshold = hud_medicautocallersthreshold.GetInt();
 
 						// If it's a healthy teammate....
