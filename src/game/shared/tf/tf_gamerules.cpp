@@ -6402,7 +6402,8 @@ bool CTFGameRules::ApplyOnDamageModifyRules( CTakeDamageInfo &info, CBaseEntity 
 				if ( iMiniCritBackAttack == 1 && toEnt.LengthSqr() < Square( 512.0f ) )
 				{
 					Vector entForward;
-					AngleVectors( pVictim->EyeAngles(), &entForward );
+					// Compare both directions in the horizontal plane so looking up or down doesn't narrow the angle.
+					AngleVectors( QAngle( 0, pVictim->EyeAngles().y, 0 ), &entForward );
 					toEnt.z = 0;
 					toEnt.NormalizeInPlace();
 
