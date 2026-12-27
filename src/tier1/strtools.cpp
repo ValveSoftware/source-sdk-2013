@@ -3264,7 +3264,7 @@ bool BGetLocalFormattedDateAndTime( time_t timeVal, char *pchDate, int cubDate, 
 		if ( pchDate != NULL )
 		{
 			pchDate[ 0 ] = 0;
-			if ( 0 == strftime( pchDate, cubDate, "%A %b %d", &tmToDisplay ) )
+			if ( 0 == strftime( pchDate, cubDate, "%A, %B %-d, %Y", &tmToDisplay ) )
 				return false;
 		}
 
