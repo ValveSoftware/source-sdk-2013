@@ -225,7 +225,7 @@ void CCollectionCraftingPanel::PerformLayout()
 
 		FOR_EACH_VEC( m_vecLocalizedPanels, i )
 		{
-			bool bShow = language == k_Lang_English && m_vecLocalizedPanels[ i ].m_bShowForEnglish;
+			bool bShow = ( language == k_Lang_English ) == m_vecLocalizedPanels[ i ].m_bShowForEnglish;
 			Panel* pPanel = m_pTradeUpContainer->FindChildByName( m_vecLocalizedPanels[ i ].m_strPanel, true );
 			if ( pPanel )
 			{
