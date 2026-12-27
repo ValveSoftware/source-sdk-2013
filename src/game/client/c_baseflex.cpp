@@ -1131,7 +1131,8 @@ void C_BaseFlex::LinkToGlobalFlexControllers( CStudioHdr *hdr )
 	for (LocalFlexController_t i = LocalFlexController_t(0); i < hdr->numflexcontrollers(); i++)
 	{
 		int nGlobal = hdr->pFlexcontroller( i )->localToGlobal;
-		if ( nGlobal < 0 || nGlobal >= g_numflexcontrollers )
+		// also relink if the names don't match
+		if ( nGlobal < 0 || nGlobal >= g_numflexcontrollers || Q_stricmp( g_flexcontroller[nGlobal], hdr->pFlexcontroller( i )->pszName() ) )
 		{
 			bNeedsLink = true;
 			break;
