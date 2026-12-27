@@ -198,6 +198,9 @@ private:
 	// The particle system to draw
 	particle_data_t *m_aParticleSystems[ SYSTEM_COUNT ];
 
+	// An item's second effect from its visuals
+	particle_data_t *m_aSecondParticleSystems[ SYSTEM_COUNT ];
+
 	bool m_bUpdateEyeGlows;
 	bool m_bPlaySparks;
 

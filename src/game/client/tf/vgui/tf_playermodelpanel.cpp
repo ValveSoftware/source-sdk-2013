@@ -134,6 +134,7 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 	for ( int i = 0; i < ARRAYSIZE( m_aParticleSystems ); i++ )
 	{
 		m_aParticleSystems[i] = NULL;
+		m_aSecondParticleSystems[i] = NULL;
 	}
 
 	m_bPlaySparks = false;
@@ -164,6 +165,7 @@ CTFPlayerModelPanel::~CTFPlayerModelPanel( void )
 	for ( int i = 0; i < ARRAYSIZE( m_aParticleSystems ); i++ )
 	{
 		SafeDeleteParticleData( &m_aParticleSystems[i] );
+		SafeDeleteParticleData( &m_aSecondParticleSystems[i] );
 	}
 }
 
@@ -1455,6 +1457,11 @@ void CTFPlayerModelPanel::PostPaint3D( IMatRenderContext *pRenderContext )
 		{
 			SafeDeleteParticleData( &m_aParticleSystems[i] );
 		}
+
+		if ( m_aSecondParticleSystems[i] && !m_aSecondParticleSystems[i]->m_bIsUpdateToDate )
+		{
+			SafeDeleteParticleData( &m_aSecondParticleSystems[i] );
+		}
 	}
 
 	BaseClass::PostPaint3D( pRenderContext );
@@ -1852,6 +1859,35 @@ bool CTFPlayerModelPanel::UpdateCosmeticParticles(
 	}
 
 	m_aParticleSystems[ iSystem ]->UpdateControlPoints( pStudioHdr, pWorldMatrix, vecAttachments, iBone, vecParticleOffset );
+
+	// Some items have a second effect in their visuals, like the Earbuds' notes on the other ear
+	if ( pEconItem->GetStaticData()->GetNumAttachedParticles( GetTeam() ) > 1 && pParticleSystem == pEconItem->GetStaticData()->GetAttachedParticleData( GetTeam(), 0 ) )
+	{
+		attachedparticlesystem_t *pSecondSystem = pEconItem->GetStaticData()->GetAttachedParticleData( GetTeam(), 1 );
+		if ( m_aSecondParticleSystems[ iSystem ] && V_strcmp( m_aSecondParticleSystems[ iSystem ]->m_pParticleSystem->GetName(), pSecondSystem->pszSystemName ) )
+		{
+			SafeDeleteParticleData( &m_aSecondParticleSystems[ iSystem ] );
+		}
+
+		if ( !m_aSecondParticleSystems[ iSystem ] )
+		{
+			g_pParticleSystemMgr->PrecacheParticleSystem( pSecondSystem->pszSystemName );
+			m_aSecondParticleSystems[ iSystem ] = CreateParticleData( pSecondSystem->pszSystemName );
+		}
+
+		if ( m_aSecondParticleSystems[ iSystem ] )
+		{
+			CUtlVector< int > vecSecondAttachments;
+			int iAttachment = pSecondSystem->pszControlPoints[0] ? Studio_FindAttachment( pStudioHdr, pSecondSystem->pszControlPoints[0] ) : -1;
+			if ( iAttachment >= 0 )
+			{
+				vecSecondAttachments.AddToTail( iAttachment );
+			}
+
+			m_aSecondParticleSystems[ iSystem ]->UpdateControlPoints( pStudioHdr, pWorldMatrix, vecSecondAttachments, iBone, vecParticleOffset );
+		}
+	}
+
 	return true;
 }
 
@@ -2035,6 +2071,11 @@ void CTFPlayerModelPanel::InvalidateParticleEffects()
 		if ( m_aParticleSystems[i] )
 		{
 			SafeDeleteParticleData( &m_aParticleSystems[i] );
+		}
+
+		if ( m_aSecondParticleSystems[i] )
+		{
+			SafeDeleteParticleData( &m_aSecondParticleSystems[i] );
 		}
 	}
 }
