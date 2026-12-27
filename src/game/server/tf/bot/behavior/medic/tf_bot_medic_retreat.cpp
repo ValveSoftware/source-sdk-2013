@@ -13,25 +13,128 @@
 #include "nav_mesh.h"
 
 extern ConVar tf_bot_path_lookahead_range;
-extern ConVar tf_bot_medic_follow_range;
+extern ConVar tf_bot_medic_max_heal_range;
 
 
 //---------------------------------------------------------------------------------------------
 ActionResult< CTFBot >	CTFBotMedicRetreat::OnStart( CTFBot *me, Action< CTFBot > *priorAction )
 {
-	CTFNavArea *homeArea = me->GetSpawnArea();
+	m_goalArea = me->GetSpawnArea();
 
-	if ( homeArea == NULL )
+	if ( m_goalArea == NULL )
 	{
 		return Done( "No home area!" );
 	}
 
 	m_path.SetMinLookAheadDistance( tf_bot_path_lookahead_range.GetFloat() );
 
-	CTFBotPathCost cost( me, FASTEST_ROUTE );
-	m_path.Compute( me, homeArea->GetCenter(), cost );
+	UpdateRetreatPath( me, true );
 
 	return Continue();
+}
+
+
+//---------------------------------------------------------------------------------------------
+// Find places teammates can pass through as they leave a forward spawn.
+class CCollectMedicSpawnExitAreas : public ISearchSurroundingAreasFunctor
+{
+public:
+	virtual bool operator()( CNavArea *area, CNavArea *priorArea, float travelDistanceSoFar )
+	{
+		m_areas.AddToTail( area );
+		return true;
+	}
+
+	virtual bool ShouldSearch( CNavArea *adjArea, CNavArea *currentArea, float travelDistanceSoFar )
+	{
+		// A spawn door can be blocked until a teammate walks up to it.
+		return travelDistanceSoFar == 0.0f || !adjArea->IsBlocked( TEAM_ANY );
+	}
+
+	CUtlVector< CNavArea * > m_areas;
+};
+
+
+//---------------------------------------------------------------------------------------------
+CTFNavArea *CTFBotMedicRetreat::GetRetreatArea( CTFBot *me ) const
+{
+	// A capture can move our team's spawn while we're waiting for a patient.
+	const int spawnRoomFlag = ( me->GetTeamNumber() == TF_TEAM_RED ) ? TF_NAV_SPAWN_ROOM_RED : TF_NAV_SPAWN_ROOM_BLUE;
+	if ( m_goalArea->HasAttributeTF( spawnRoomFlag ) )
+		return m_goalArea;
+
+	CTFNavArea *homeArea = me->GetSpawnArea();
+	if ( homeArea && homeArea->HasAttributeTF( spawnRoomFlag ) )
+		return homeArea;
+
+	// Keep the existing destination on maps without marked spawn exits.
+	const CUtlVector< CTFNavArea * > *exits = TheTFNavMesh()->GetSpawnRoomExitAreas( me->GetTeamNumber() );
+	if ( !exits )
+		return m_goalArea;
+
+	CTFNavArea *closest = m_goalArea;
+	float closestRangeSq = FLT_MAX;
+	FOR_EACH_VEC( *exits, i )
+	{
+		CTFNavArea *area = (*exits)[i];
+		float rangeSq = me->GetRangeSquaredTo( area->GetCenter() );
+		if ( rangeSq < closestRangeSq && me->GetLocomotionInterface()->IsAreaTraversable( area ) )
+		{
+			closestRangeSq = rangeSq;
+			closest = area;
+		}
+	}
+
+	return closest;
+}
+
+
+//---------------------------------------------------------------------------------------------
+void CTFBotMedicRetreat::UpdateRetreatPath( CTFBot *me, bool forceRepath )
+{
+	CTFNavArea *goalArea = GetRetreatArea( me );
+	if ( !forceRepath && goalArea == m_goalArea )
+		return;
+
+	CNavArea *start = me->GetLastKnownArea();
+	if ( !start )
+	{
+		m_path.Invalidate();
+		return;
+	}
+
+	m_goalArea = goalArea;
+	CTFBotPathCost cost( me, FASTEST_ROUTE );
+	if ( m_goalArea == me->GetSpawnArea() )
+	{
+		m_path.Compute( me, m_goalArea->GetCenter(), cost );
+		return;
+	}
+
+	// Some forward spawns have a one-way drop. Look for a place we can
+	// reach along the route our teammates will take out of spawn.
+	CCollectMedicSpawnExitAreas nearby;
+	SearchSurroundingAreas( m_goalArea, nearby, MAX( 1.0f, tf_bot_medic_max_heal_range.GetFloat() ) );
+
+	m_path.Invalidate();
+	CNavArea *end = NULL;
+	if ( !NavAreaBuildPath( start, m_goalArea, &m_goalArea->GetCenter(), cost, &end, 0.0f, me->GetTeamNumber() ) )
+	{
+		// The failed search has visited every reachable area.
+		FOR_EACH_VEC( nearby.m_areas, i )
+		{
+			if ( nearby.m_areas[i]->IsClosed() )
+			{
+				end = nearby.m_areas[i];
+				break;
+			}
+		}
+	}
+
+	if ( end )
+	{
+		m_path.AssemblePrecomputedPath( me, end->GetCenter(), end );
+	}
 }
 
 
@@ -82,6 +185,8 @@ ActionResult< CTFBot >	CTFBotMedicRetreat::Update( CTFBot *me, float interval )
 	{
 		m_lookAroundTimer.Start( RandomFloat( 0.33f, 1.0f ) );
 
+		UpdateRetreatPath( me, false );
+
 		QAngle angle;
 		angle.x = 0.0f;
 		angle.y = RandomFloat( -180.0f, 180.0f );
@@ -108,8 +213,7 @@ ActionResult< CTFBot >	CTFBotMedicRetreat::Update( CTFBot *me, float interval )
 //---------------------------------------------------------------------------------------------
 ActionResult< CTFBot >	CTFBotMedicRetreat::OnResume( CTFBot *me, Action< CTFBot > *interruptingAction )
 {
-	CTFBotPathCost cost( me, FASTEST_ROUTE );
-	m_path.Compute( me, me->GetSpawnArea()->GetCenter(), cost );
+	UpdateRetreatPath( me, true );
 
 	return Continue();
 }
@@ -118,8 +222,7 @@ ActionResult< CTFBot >	CTFBotMedicRetreat::OnResume( CTFBot *me, Action< CTFBot 
 //---------------------------------------------------------------------------------------------
 EventDesiredResult< CTFBot > CTFBotMedicRetreat::OnStuck( CTFBot *me )
 {
-	CTFBotPathCost cost( me, FASTEST_ROUTE );
-	m_path.Compute( me, me->GetSpawnArea()->GetCenter(), cost );
+	UpdateRetreatPath( me, true );
 
 	return TryContinue();
 }
@@ -128,8 +231,7 @@ EventDesiredResult< CTFBot > CTFBotMedicRetreat::OnStuck( CTFBot *me )
 //---------------------------------------------------------------------------------------------
 EventDesiredResult< CTFBot > CTFBotMedicRetreat::OnMoveToFailure( CTFBot *me, const Path *path, MoveToFailureType reason )
 {
-	CTFBotPathCost cost( me, FASTEST_ROUTE );
-	m_path.Compute( me, me->GetSpawnArea()->GetCenter(), cost );
+	UpdateRetreatPath( me, true );
 
 	return TryContinue();
 }
