@@ -19441,7 +19441,12 @@ void CTFPlayer::ModifyOrAppendCriteria( AI_CriteriaSet& criteriaSet )
 						iVisibleTeam = pTFPlayer->m_Shared.GetDisguiseTeam();
 					}
 
-					if ( iVisibleTeam != GetTeamNumber() )
+					// Only the disguise's Medic call should treat its team's Medic as friendly.
+					// Teammates hear the Spy's own response in a separate pass.
+					const bool bDisguisedMedicCall = m_bSpeakingConceptAsDisguisedSpy &&
+						m_iCurrentConcept == MP_CONCEPT_PLAYER_MEDIC && iClass == TF_CLASS_MEDIC;
+					const int iSpeakerTeam = bDisguisedMedicCall ? m_Shared.GetDisguiseTeam() : GetTeamNumber();
+					if ( iVisibleTeam != iSpeakerTeam )
 					{
 						criteriaSet.AppendCriteria( "crosshair_enemy", "yes" );
 					}
