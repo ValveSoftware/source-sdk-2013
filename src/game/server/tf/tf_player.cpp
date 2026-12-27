@@ -13090,22 +13090,23 @@ void CTFPlayer::DropAmmoPack( const CTakeDamageInfo &info, bool bEmpty, bool bDi
 		nSkin = pDropWeaponProps->GetSkin();
 	}
 
-	if ( pszWorldModel == NULL )
-		return;
-
 	// Find the position and angle of the weapons so the "ammo box" matches.
 	Vector vecPackOrigin;
 	QAngle vecPackAngles;
 	if( !CalculateAmmoPackPositionAndAngles( pWeapon, vecPackOrigin, vecPackAngles ) )
 		return;
 
-	CEconItemView *pItem = pDropWeaponProps->GetAttributeContainer()->GetItem();
 	bool bIsSuicide = info.GetAttacker() ? info.GetAttacker()->GetTeamNumber() == GetTeamNumber() : false;
 
-	CTFDroppedWeapon *pDroppedWeapon = CTFDroppedWeapon::Create( this, vecPackOrigin, vecPackAngles, pszWorldModel, pItem );
-	if ( pDroppedWeapon )
+	// Weapons without a world model, like the Gunslinger, should still drop ammo.
+	if ( pszWorldModel )
 	{
-		pDroppedWeapon->InitDroppedWeapon( this, pDropWeaponProps, false, bIsSuicide );
+		CEconItemView *pItem = pDropWeaponProps->GetAttributeContainer()->GetItem();
+		CTFDroppedWeapon *pDroppedWeapon = CTFDroppedWeapon::Create( this, vecPackOrigin, vecPackAngles, pszWorldModel, pItem );
+		if ( pDroppedWeapon )
+		{
+			pDroppedWeapon->InitDroppedWeapon( this, pDropWeaponProps, false, bIsSuicide );
+		}
 	}
 
 	// Create the ammo pack.
