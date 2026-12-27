@@ -212,6 +212,14 @@ private:
 
 	CUtlString m_strPlayerModelOverride;
 
+	// Sounds a taunt item plays, which CTFPlayer does in game
+	CUtlString		m_strTauntSound;
+	float			m_flTauntSoundTime;
+	bool			m_bTauntSoundPlayed;
+	CUtlString		m_strTauntSoundLoop;
+	float			m_flTauntSoundLoopTime;
+	bool			m_bTauntSoundLoopPlayed;
+
 	void AddPreviewSound( const char *pszSoundName );
 	void StopPreviewSounds( void );
 	CUtlVector< CUtlString > m_vecPreviewSounds;
