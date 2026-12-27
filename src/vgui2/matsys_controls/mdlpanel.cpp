@@ -780,6 +780,13 @@ void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float fl
 		pEventState->m_flPrevEventCycle = -0.01f; // back up to get 0'th frame animations
 	}
 
+	// A sequence that doesn't loop only goes backwards when its scene loops back, so don't replay its events
+	if ( bNoLoop && flEventCycle < pEventState->m_flPrevEventCycle )
+	{
+		pEventState->m_flPrevEventCycle = flEventCycle;
+		return;
+	}
+
 	if ( flEventCycle == pEventState->m_flPrevEventCycle )
 	{
 		return;
