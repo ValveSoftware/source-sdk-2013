@@ -294,6 +294,13 @@ void CHL2MPRules::Think( void )
 	
 	CGameRules::Think();
 
+	const bool bRestartGameNow = mp_restartgame_immediate.GetBool();
+	if ( bRestartGameNow )
+	{
+		// Consume requests during intermission so they cannot restart the next map.
+		mp_restartgame_immediate.SetValue( 0 );
+	}
+
 	if ( g_fGameOver )   // someone else quit the game already
 	{
 		// check to see if we should change levels now
@@ -347,14 +354,21 @@ void CHL2MPRules::Think( void )
 		}
 	}
 
-	if ( gpGlobals->curtime > m_tmNextPeriodicThink )
+	if ( bRestartGameNow )
+	{
+		// An immediate restart supersedes any pending timed or ready restart.
+		mp_restartgame.SetValue( 0 );
+		mp_readyrestart.SetValue( 0 );
+		m_bAwaitingReadyRestart = false;
+	}
+	else if ( gpGlobals->curtime > m_tmNextPeriodicThink )
 	{		
 		CheckAllPlayersReady();
 		CheckRestartGame();
 		m_tmNextPeriodicThink = gpGlobals->curtime + 1.0;
 	}
 
-	if ( m_flRestartGameTime > 0.0f && m_flRestartGameTime <= gpGlobals->curtime )
+	if ( bRestartGameNow || ( m_flRestartGameTime > 0.0f && m_flRestartGameTime <= gpGlobals->curtime ) )
 	{
 		RestartGame();
 	}
