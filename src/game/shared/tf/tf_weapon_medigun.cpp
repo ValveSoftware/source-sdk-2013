@@ -2505,8 +2505,7 @@ void CWeaponMedigun::UpdateMedicAutoCallers( void )
 				if ( pPlayer == pLocalPlayer )
 					continue;
 
-				if ( ( pPlayer->GetTeamNumber() == GetLocalPlayerTeam() ) ||
-					 ( pPlayer->GetPlayerClass() && ( pPlayer->GetPlayerClass()->GetClassIndex() == TF_CLASS_SPY ) && pPlayer->m_Shared.InCond( TF_COND_DISGUISED ) && ( pPlayer->m_Shared.GetDisguiseTeam() == GetLocalPlayerTeam() ) ) )
+				if ( pPlayer->GetTeamNumber() == GetLocalPlayerTeam() )
 				{
 					if ( m_hHealingTarget != NULL )
 					{
