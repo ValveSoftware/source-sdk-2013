@@ -52,6 +52,9 @@ public:
 		// resupply cabinets (not assigned a team)
 		if ( candidate->ClassMatches( "func_regenerate" ) )
 		{
+			if ( TFGameRules()->InStalemate() )
+				return false;
+
 			if ( !m_ammoArea->HasAttributeTF( TF_NAV_SPAWN_ROOM_BLUE | TF_NAV_SPAWN_ROOM_RED ) )
 			{
 				// Assume any resupply cabinets not in a teamed spawn room are inaccessible.
