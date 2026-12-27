@@ -2417,6 +2417,18 @@ void CTFPlayerModelPanel::SetupFlexWeights( void )
 		m_pScene->Think( m_flSceneTime );
 	}
 
+	// Attached models with face flexes, like beards, follow the player's face
+	FOR_EACH_VEC( m_aMergeMDLs, iMerge )
+	{
+		studiohdr_t *pMergeStudioHdr = m_aMergeMDLs[iMerge].m_MDL.GetStudioHdr();
+		if ( !pMergeStudioHdr || !pMergeStudioHdr->numflexcontrollers )
+			continue;
+
+		CStudioHdr mergeHdr( pMergeStudioHdr, mdlcache );
+		C_BaseFlex::LinkToGlobalFlexControllers( &mergeHdr );
+		V_memcpy( m_aMergeMDLs[iMerge].m_MDL.m_pFlexControls, m_RootMDL.m_MDL.m_pFlexControls, sizeof( m_RootMDL.m_MDL.m_pFlexControls ) );
+	}
+
 	ProcessVisemes( m_PhonemeClasses );
 
 	if ( m_pScene )
