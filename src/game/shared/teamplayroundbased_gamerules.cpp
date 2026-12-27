@@ -2287,12 +2287,19 @@ void CTeamplayRoundBasedRules::State_Enter_RESTART( void )
 	m_bPrevRoundWasWaitingForPlayers = m_bInWaitingForPlayers;
 	SetInWaitingForPlayers( false );
 
+#ifdef TF_DLL
+	// ResetScores restores the defaults for the next restart.
+	m_bPlayerScoresResetThisRestart = m_bResetPlayerScores;
+#endif
 	ResetScores();
 
 	// reset the round time
 	ResetMapTime();
 
 	State_Transition( GR_STATE_PREROUND );
+#ifdef TF_DLL
+	m_bPlayerScoresResetThisRestart = false;
+#endif
 }
 
 //-----------------------------------------------------------------------------
