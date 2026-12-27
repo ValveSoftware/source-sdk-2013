@@ -338,6 +338,15 @@ void CTFHudMatchStatus::Reset()
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Leaving during the countdown can interrupt the animation that hides it.
+//-----------------------------------------------------------------------------
+void CTFHudMatchStatus::LevelShutdown()
+{
+	SetControlVisible( "CountdownLabel", false, true );
+	SetControlVisible( "CountdownLabelShadow", false, true );
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CTFHudMatchStatus::SetPanelsVisible()
