@@ -67,6 +67,7 @@ private:
 	bool			m_bCompetitiveMode;
 	bool			m_bReadyTextBlinking;
 	bool			m_bCountDownVisible;
+	bool			m_bStockCountdownBG;
 
 	CUtlVector<CTFPlayerPanel*>	m_PlayerPanels;
 	KeyValues				*m_pPlayerPanelKVs;
