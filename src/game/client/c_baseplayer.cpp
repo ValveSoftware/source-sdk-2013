@@ -1439,7 +1439,7 @@ bool C_BasePlayer::ShouldInterpolate()
 
 bool C_BasePlayer::ShouldDraw()
 {
-	return ShouldDrawThisPlayer() && BaseClass::ShouldDraw();
+	return ( ShouldDrawThisPlayer() || ShouldDrawFirstPersonBody() ) && BaseClass::ShouldDraw();
 }
 
 int C_BasePlayer::DrawModel( int flags )
@@ -1447,7 +1447,7 @@ int C_BasePlayer::DrawModel( int flags )
 #ifndef PORTAL
 	// In Portal this check is already performed as part of
 	// C_Portal_Player::DrawModel()
-	if ( !ShouldDrawThisPlayer() )
+	if ( !ShouldDrawThisPlayer() && ( !ShouldDrawFirstPersonBody() || !DrawingMainView() ) )
 	{
 		return 0;
 	}
