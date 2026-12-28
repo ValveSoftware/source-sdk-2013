@@ -21407,20 +21407,45 @@ void CTFPlayer::ItemTesting_UpdateBots( KeyValues *pKV )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-CEconItemView	*CTFPlayer::ItemTesting_GetTestItem( int iClass, int iSlot )
+CEconItemView *CTFPlayer::ItemTesting_GetTestItem( int iClass, int iSlot )
 {
 	CTFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( 1 ) );
-	if ( pPlayer && !pPlayer->IsFakeClient() )
+	if ( !pPlayer || pPlayer->IsFakeClient() )
+		return NULL;
+
+	// Which misc slot is this (0 = first, 1 = second, 2 = third)? Slot enums aren't contiguous,
+	// so count the misc slots that come before this one.
+	const bool bMiscSlot = IsMiscSlot( iSlot );
+	int nMiscOrdinal = 0;
+	if ( bMiscSlot )
 	{
-		// Loop through all the items we're testing
-		FOR_EACH_VEC( pPlayer->m_ItemsToTest, i )
+		for ( int s = 0; s < iSlot; s++ )
 		{
-			CEconItemView *pItem = &pPlayer->m_ItemsToTest[i].scriptItem;
-			if ( !pItem->GetStaticData()->CanBeUsedByClass( iClass ) )
+			if ( IsMiscSlot( s ) )
+				nMiscOrdinal++;
+		}
+	}
+
+	int nMiscSeen = 0;
+	FOR_EACH_VEC( pPlayer->m_ItemsToTest, i )
+	{
+		CEconItemView *pItem = &pPlayer->m_ItemsToTest[i].scriptItem;
+		if ( !pItem->GetStaticData()->CanBeUsedByClass( iClass ) )
+			continue;
+
+		int iItemSlot = pItem->GetStaticData()->GetLoadoutSlot( iClass );
+
+		if ( bMiscSlot )
+		{
+			if ( !IsMiscSlot( iItemSlot ) )
 				continue;
 
-			if ( pItem->GetStaticData()->GetLoadoutSlot( iClass ) == iSlot )
+			if ( nMiscSeen++ == nMiscOrdinal )
 				return pItem;
+		}
+		else if ( iItemSlot == iSlot )
+		{
+			return pItem;
 		}
 	}
 
