@@ -4309,6 +4309,19 @@ void C_TFPlayer::UpdateClientSideAnimation()
 		m_PlayerAnimState->Update( m_angEyeAngles[YAW], m_angEyeAngles[PITCH] );
 	}
 
+	if ( m_Shared.IsLoser() || m_Shared.InCond( TF_COND_COMPETITIVE_LOSER ) )
+	{
+		CTFWeaponBase *pWeapon = GetActiveTFWeapon();
+		if ( pWeapon )
+		{
+			bool bShowDuringTaunt = pWeapon->ShouldShowDuringTaunt();
+			if ( pWeapon->IsEffectActive( EF_NODRAW ) == bShowDuringTaunt )
+			{
+				pWeapon->SetWeaponVisible( bShowDuringTaunt );
+			}
+		}
+	}
+
 	// StatTrak Module Test
 	// Update ViewModels
 	// We only update the view model for the local player.

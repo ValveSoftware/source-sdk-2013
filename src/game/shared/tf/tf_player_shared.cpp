@@ -1486,9 +1486,14 @@ void CTFPlayerShared::OnDataChanged( void )
 	//             bugs elsewhere.  I'm not going to go re-fix all the spots doing this, but don't use this as a
 	//             template!  Add a check in TFWeaponBase::ShouldDraw() and call TFWeapon->UpdateVisibility() on the
 	//             edges.
-	if ( ( IsLoser() || InCond( TF_COND_COMPETITIVE_LOSER ) ) && GetActiveTFWeapon() && !GetActiveTFWeapon()->IsEffectActive( EF_NODRAW ) )
+	CTFWeaponBase *pActiveWeapon = GetActiveTFWeapon();
+	if ( ( IsLoser() || InCond( TF_COND_COMPETITIVE_LOSER ) ) && pActiveWeapon )
 	{
-		GetActiveTFWeapon()->SetWeaponVisible( false );
+		bool bShowTauntProp = pActiveWeapon->ShouldShowDuringTaunt();
+		if ( pActiveWeapon->IsEffectActive( EF_NODRAW ) == bShowTauntProp )
+		{
+			pActiveWeapon->SetWeaponVisible( bShowTauntProp );
+		}
 	}
 
 	// Local player will run this in PreThink

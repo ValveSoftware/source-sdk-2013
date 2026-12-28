@@ -3223,7 +3223,7 @@ bool CTFWeaponBase::ShouldDraw( void )
 		if ( !pTFOwner )
 			return true;
 
-		if ( pTFOwner->m_Shared.IsControlStunned() )
+		if ( pTFOwner->m_Shared.IsControlStunned() && !ShouldShowDuringTaunt() )
 			return false;
 
 		// Ghosts dont have weapons
@@ -3561,44 +3561,49 @@ void CTFWeaponBase::FireGameEvent( IGameEvent *event )
 //-----------------------------------------------------------------------------
 // Purpose:
 // ----------------------------------------------------------------------------
+bool CTFWeaponBase::ShouldShowDuringTaunt()
+{
+	CTFPlayer *pPlayer = GetTFPlayerOwner();
+	if ( !pPlayer || !pPlayer->m_Shared.InCond( TF_COND_TAUNTING ) ||
+		!pPlayer->m_PlayerAnimState->IsGestureSlotActive( GESTURE_SLOT_VCD ) )
+		return false;
+
+	if ( GetTauntPropModel() )
+		return true;
+
+	CEconItemView *pTauntItem = pPlayer->GetTauntEconItemView();
+	static CSchemaAttributeDefHandle pAttrDef_TauntForceWeaponSlot( "taunt force weapon slot" );
+	const char *pszWeaponSlot = NULL;
+	return pTauntItem && FindAttribute_UnsafeBitwiseCast<CAttribute_String>( pTauntItem, pAttrDef_TauntForceWeaponSlot, &pszWeaponSlot ) &&
+		GetSlot() == StringFieldToInt( pszWeaponSlot, GetItemSchema()->GetWeaponTypeSubstrings() );
+}
+
+const char *CTFWeaponBase::GetTauntPropModel()
+{
+	CTFPlayer *pPlayer = GetTFPlayerOwner();
+	if ( !pPlayer || !pPlayer->m_Shared.InCond( TF_COND_TAUNTING ) ||
+		( pPlayer->m_Shared.GetTauntIndex() != TAUNT_MISC_ITEM && pPlayer->m_Shared.GetTauntIndex() != TAUNT_LONG ) )
+		return NULL;
+
+	CEconItemView *pTauntItem = pPlayer->GetTauntEconItemView();
+	if ( !pTauntItem || !pTauntItem->GetStaticData() || !pTauntItem->GetStaticData()->GetTauntData() )
+		return NULL;
+
+	int iClass = pPlayer->GetPlayerClass()->GetClassIndex();
+	if ( pTauntItem->GetStaticData()->GetTauntData()->GetPropIntroScene( iClass ) )
+		return NULL;
+
+	return pTauntItem->GetStaticData()->GetTauntData()->GetProp( iClass );
+}
+
 int CTFWeaponBase::GetWorldModelIndex( void )
 {
 	CTFPlayer *pPlayer = GetTFPlayerOwner();
-
-	// Guitar Riff taunt support.
-	if ( pPlayer )
+	const char *pszTauntProp = GetTauntPropModel();
+	if ( pszTauntProp )
 	{
-		bool bReplaceModel = true;
-		const char* pszCustomTauntProp = NULL;
-
-		if ( pPlayer->m_Shared.InCond( TF_COND_TAUNTING ) && ( pPlayer->m_Shared.GetTauntIndex() == TAUNT_MISC_ITEM || pPlayer->m_Shared.GetTauntIndex() == TAUNT_LONG ) )
-		{
-			int iClass = pPlayer->GetPlayerClass()->GetClassIndex();
-
-			CEconItemView *pMiscItemView = pPlayer->GetTauntEconItemView();
-			if ( pMiscItemView && pMiscItemView->GetStaticData()->GetTauntData() )
-			{
-				// if prop has its own animation, don't replace weapon model
-				if ( !pMiscItemView->GetStaticData()->GetTauntData()->GetPropIntroScene( iClass ) )
-				{
-					pszCustomTauntProp = pMiscItemView->GetStaticData()->GetTauntData()->GetProp( iClass );
-				}
-			}
-		}
-
-		if ( pszCustomTauntProp )
-		{
-			m_iWorldModelIndex = modelinfo->GetModelIndex( pszCustomTauntProp );
-		}
-		else
-		{
-			bReplaceModel = false;
-		}
-
-		if ( bReplaceModel )
-		{
-			return m_iWorldModelIndex;
-		}
+		m_iWorldModelIndex = modelinfo->GetModelIndex( pszTauntProp );
+		return m_iWorldModelIndex;
 	}
 
 	if ( m_iCachedModelIndex == 0 )
