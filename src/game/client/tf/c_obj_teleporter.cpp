@@ -319,13 +319,33 @@ CStudioHdr *C_ObjectTeleporter::OnNewModel( void )
 //-----------------------------------------------------------------------------
 // Purpose: Update the direction arrow
 //-----------------------------------------------------------------------------
-void C_ObjectTeleporter::ClientThink( void )
+void C_ObjectTeleporter::UpdateDirectionArrow( void )
 {
 	if ( m_iState >= TELEPORTER_STATE_READY )
 	{
 		SetPoseParameter( m_iDirectionArrowPoseParam, m_flYawToExit);
 	}
+}
 
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void C_ObjectTeleporter::ClientThink( void )
+{
+	UpdateDirectionArrow();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+bool C_ObjectTeleporter::Interpolate( float currentTime )
+{
+	bool bResult = BaseClass::Interpolate( currentTime );
+
+	// Attached entities can set up our bones before ClientThink
+	UpdateDirectionArrow();
+
+	return bResult;
 }
 
 //-----------------------------------------------------------------------------
