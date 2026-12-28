@@ -857,6 +857,8 @@ CTFPlayerShared::CTFPlayerShared()
 
 	m_flCloakStartTime = -1.0f;
 
+	m_bDisguiseStatusChangedRecently = false;
+
 	ListenForGameEvent( "player_disconnect" );
 #else
 	m_pWheelEffect = NULL;
@@ -3388,6 +3390,8 @@ void CTFPlayerShared::OnAddDisguised( void )
 	UpdateCritBoostEffect( kCritBoost_ForceRefresh );
 
 	m_pOuter->UpdateSpyStateChange();
+#else
+	m_bDisguiseStatusChangedRecently = true;
 #endif
 }
 
@@ -7282,6 +7286,8 @@ void CTFPlayerShared::OnRemoveDisguised( void )
 	RemoveDisguiseWeapon();
 
 	RemoveDisguiseWearables();
+
+	m_bDisguiseStatusChangedRecently = true;
 
 #endif
 

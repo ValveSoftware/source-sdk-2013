@@ -411,6 +411,12 @@ public:
 	void	DetermineDisguiseWeapon( bool bForcePrimary = false );
 	void	DetermineDisguiseWearables();
 	void	RemoveDisguiseWearables();
+	bool	DisguiseStatusChangedRecently(void)
+	{
+		bool bReturnValue = m_bDisguiseStatusChangedRecently;
+		m_bDisguiseStatusChangedRecently = false;
+		return bReturnValue;
+	}
 	void	Heal( CBaseEntity *pHealer, float flAmount, float flOverhealBonus, float flOverhealDecayMult, bool bDispenserHeal = false, CTFPlayer *pHealScorer = NULL );
 	float	StopHealing( CBaseEntity *pHealer );
 	void	TestAndExpireChargeEffect( medigun_charge_types iCharge );
@@ -1208,6 +1214,8 @@ private:
 		float flTime;
 	};
 	CUtlVector <pulledcurrencypacks_t> m_CurrencyPacks;
+
+	bool	m_bDisguiseStatusChangedRecently;
 
 #else
 	float	m_flGotTeleEffectAt;
