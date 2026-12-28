@@ -783,6 +783,28 @@ static void ForwardSpecCmdToServer( const CCommand &args )
 	}
 }
 
+#ifdef TF_CLIENT_DLL
+static void AdjustSpectatorZoom( bool bZoomIn )
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_CHASE &&
+		pPlayer->GetObserverTarget() && pPlayer->GetObserverTarget()->IsPlayer() )
+	{
+		pPlayer->AdjustObserverChaseZoom( bZoomIn );
+	}
+}
+
+CON_COMMAND_F( spec_zoom_in, "Zoom toward the spectated player", FCVAR_CLIENTCMD_CAN_EXECUTE )
+{
+	AdjustSpectatorZoom( true );
+}
+
+CON_COMMAND_F( spec_zoom_out, "Zoom away from the spectated player up to the default distance", FCVAR_CLIENTCMD_CAN_EXECUTE )
+{
+	AdjustSpectatorZoom( false );
+}
+#endif
+
 CON_COMMAND_F( spec_next, "Spectate next player", FCVAR_CLIENTCMD_CAN_EXECUTE )
 {
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();

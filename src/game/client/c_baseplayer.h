@@ -147,6 +147,9 @@ public:
 	// observer mode
 	virtual int			GetObserverMode() const;
 	void				SetObserverMode ( int iNewMode );
+#ifdef TF_CLIENT_DLL
+	void AdjustObserverChaseZoom( bool bZoomIn );
+#endif
 	virtual CBaseEntity	*GetObserverTarget() const;
 	void			SetObserverTarget( EHANDLE hObserverTarget );
 
@@ -483,6 +486,12 @@ protected:
 	int				m_iObserverMode;	// if in spectator mode != 0
 	EHANDLE			m_hObserverTarget;	// current observer target
 	float			m_flObserverChaseDistance; // last distance to observer target
+#ifdef TF_CLIENT_DLL
+	float GetObserverChaseZoom() const;
+	float m_flObserverChaseZoom; // target zoom fraction
+	float m_flObserverChaseZoomStart;
+	float m_flObserverChaseZoomStartTime;
+#endif
 	Vector			m_vecFreezeFrameStart;
 	float			m_flFreezeFrameStartTime;	// Time at which we entered freeze frame observer mode
 	float			m_flFreezeFrameDistance;
