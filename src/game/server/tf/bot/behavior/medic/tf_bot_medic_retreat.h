@@ -22,6 +22,10 @@ public:
 	virtual const char *GetName( void ) const	{ return "Retreat"; };
 
 private:
+	CTFNavArea *GetRetreatArea( CTFBot *me ) const;
+	void UpdateRetreatPath( CTFBot *me, bool forceRepath );
+
+	CTFNavArea *m_goalArea;
 	PathFollower m_path;
 	CountdownTimer m_lookAroundTimer;
 };
