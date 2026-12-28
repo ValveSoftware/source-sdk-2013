@@ -89,6 +89,7 @@ public:
 	virtual bool ShouldDraw( void ) OVERRIDE;
 
 	virtual void Reset() OVERRIDE;
+	virtual void LevelShutdown() OVERRIDE;
 
 	void SetPanelsVisible();
 
