@@ -1611,19 +1611,32 @@ void CEconItemDescription::Generate_ItemDesc( const CLocalizationProvider *pLoca
 		LocalizedAddDescLine( pLocalizationProvider, pItemDef->GetItemDesc(), ATTRIB_COL_NEUTRAL, kDescLineFlag_Desc );
 	}
 
-	// If we're a store preview item, show the available styles in the tooltip so potential buyers
-	// have more information.
-	if ( IsStorePreviewItem( pEconItem ) )
+	// Show only player-selectable styles, adding the heading once a name is available.
+	if ( IsStorePreviewItem( pEconItem ) && pItemDef->GetNumSelectableStyles() > 1 )
 	{
-		if ( pItemDef && pItemDef->GetNumStyles() > 0 )
+		bool bAddedHeader = false;
+		for ( int i = 0; i < pItemDef->GetNumStyles(); ++i )
 		{
-			AddEmptyDescLine();
-			LocalizedAddDescLine( pLocalizationProvider, "#Store_AvailableStyles_Header", ATTRIB_COL_LEVEL, kDescLineFlag_Misc );
-			
-			for ( int i = 0; i < pItemDef->GetNumStyles(); i++ )
+			const CEconStyleInfo *pStyle = pItemDef->GetStyleInfo( i );
+			if ( !pStyle || !pStyle->IsSelectable() )
+				continue;
+
+			const char *pszName = pStyle->GetName();
+			if ( !pszName || !*pszName )
+				continue;
+
+			const locchar_t *pName = pLocalizationProvider->Find( pszName );
+			if ( ( pName && !*pName ) || ( !pName && *pszName == '#' ) )
+				continue;
+
+			if ( !bAddedHeader )
 			{
-				LocalizedAddDescLine( pLocalizationProvider, pItemDef->GetStyleInfo( i )->GetName(), ATTRIB_COL_LEVEL, kDescLineFlag_Misc );
+				AddEmptyDescLine();
+				LocalizedAddDescLine( pLocalizationProvider, "#Store_AvailableStyles_Header", ATTRIB_COL_LEVEL, kDescLineFlag_Misc );
+				bAddedHeader = true;
 			}
+
+			LocalizedAddDescLine( pLocalizationProvider, pszName, ATTRIB_COL_LEVEL, kDescLineFlag_Misc );
 		}
 	}
 }
