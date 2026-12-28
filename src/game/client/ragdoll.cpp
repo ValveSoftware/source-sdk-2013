@@ -447,6 +447,16 @@ void C_ServerRagdoll::PostDataUpdate( DataUpdateType_t updateType )
 {
 	BaseClass::PostDataUpdate( updateType );
 
+	if ( updateType == DATA_UPDATE_CREATED )
+	{
+		// Keep the NPC's material variation when it becomes a server ragdoll.
+		C_BaseEntity *pOwner = GetOwnerEntity();
+		if ( pOwner && pOwner->IsNPC() && pOwner->GetModel() == GetModel() )
+		{
+			CopyProxyRandomValue( *pOwner );
+		}
+	}
+
 	m_iv_ragPos.NoteChanged( gpGlobals->curtime, true );
 	m_iv_ragAngles.NoteChanged( gpGlobals->curtime, true );
 	// this is the local client time at which this update becomes stale

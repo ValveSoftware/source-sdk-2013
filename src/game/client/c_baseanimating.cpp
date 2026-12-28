@@ -4851,6 +4851,11 @@ C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy()
 
 	pRagdoll->m_nBody = m_nBody;
 	pRagdoll->m_nSkin = GetSkin();
+	if ( IsNPC() )
+	{
+		pRagdoll->CopyProxyRandomValue( *this );
+	}
+
 	pRagdoll->m_vecForce = m_vecForce;
 	pRagdoll->m_nForceBone = m_nForceBone;
 	pRagdoll->SetNextClientThink( CLIENT_THINK_ALWAYS );
