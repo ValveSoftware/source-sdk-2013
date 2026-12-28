@@ -593,19 +593,13 @@ bool CProtoBufScriptObjectDefinitionManager::Init()
 	}
 #endif
 
+	// The item schema may have loaded them already
+	if ( !BDefinitionsLoaded() )
 	{
 		BInitDefinitions();
-		return true;
 	}
-}
 
-void CProtoBufScriptObjectDefinitionManager::PostInit()
-{
-	// PostInit is called automatically on the client/server due to this
-	// deriving from AutoGameSystem.  The schema is also an AutoGameSystem and gets
-	// initialized in the Init() round. To make sure we go after the Schema,
-	// we need to init our defs on the PostInit() round.
-	BPostDefinitionsLoaded();
+	return true;
 }
 
 struct SpewOnDestruct
