@@ -164,7 +164,8 @@ void respawn( CBaseEntity *pEdict, bool fCopyCorpse )
 
 	if ( pPlayer )
 	{
-		if ( gpGlobals->curtime > pPlayer->GetDeathTime() + DEATH_ANIMATION_TIME )
+		// A game restart can also respawn living players, who have no death animation to wait for.
+		if ( pPlayer->IsAlive() || gpGlobals->curtime > pPlayer->GetDeathTime() + DEATH_ANIMATION_TIME )
 		{		
 			// respawn player
 			pPlayer->Spawn();			
