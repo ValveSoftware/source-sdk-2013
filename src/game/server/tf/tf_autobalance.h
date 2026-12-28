@@ -25,6 +25,7 @@ enum autobalance_state_t
 typedef struct
 {
 	CHandle<CTFPlayer> hPlayer;
+	CSteamID steamID;
 	bool bSentForceMessage;
 } candidate_info_s;
 
@@ -61,6 +62,7 @@ private:
 
 	bool IsOkayToBalancePlayers();
 	void PlayerChangeTeam( CTFPlayer *pTFPlayer, bool bFullBonus );
+	void SwitchDisconnectedCandidate( const candidate_info_s &candidate );
 
 private:
 	autobalance_state_t m_eCurrentState;

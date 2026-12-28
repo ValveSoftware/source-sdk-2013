@@ -488,6 +488,7 @@ void CTFAutobalance::ForceCandidatesSetup()
 		if ( pTFPlayer && ( nNumTold < m_nNeeded ) )
 		{
 			ClientPrint( pTFPlayer, HUD_PRINTCENTER, "#TF_Autobalance_TeamChangePending", pszTeam, CFmtStr( "%d", tf_autobalance_force_candidates_maxtime.GetInt() ) );
+			pTFPlayer->GetSteamID( &m_vecCandidates[i].steamID );
 			m_vecCandidates[i].bSentForceMessage = true;
 			nNumTold++;
 		}
@@ -497,9 +498,67 @@ void CTFAutobalance::ForceCandidatesSetup()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void CTFAutobalance::SwitchDisconnectedCandidate( const candidate_info_s &candidate )
+{
+	// already back in the game
+	CTFPlayer *pTFPlayer = ToTFPlayer( UTIL_PlayerBySteamID( candidate.steamID ) );
+	if ( pTFPlayer && ( pTFPlayer->GetTeamNumber() >= FIRST_GAME_TEAM ) )
+	{
+		if ( ( pTFPlayer->GetTeamNumber() == m_iHeaviestTeam ) && pTFPlayer->CanBeAutobalanced() )
+		{
+			PlayerChangeTeam( pTFPlayer, true );
+		}
+		return;
+	}
+
+	// still reconnecting, change their match team so they rejoin on the other team
+	CMatchInfo *pMatch = GTFGCClientSystem()->GetLiveMatch();
+	if ( pMatch )
+	{
+		const CMatchInfo::PlayerMatchData_t *pPlayerMatchData = pMatch->GetMatchDataForPlayer( candidate.steamID );
+		if ( pPlayerMatchData && !pPlayerMatchData->bDropped &&
+			 ( pPlayerMatchData->eGCTeam == TFGameRules()->GetGCTeamForGameTeam( m_iHeaviestTeam ) ) )
+		{
+			if ( !pMatch->BSentResult() )
+			{
+				pMatch->GiveXPBonus( candidate.steamID, CMsgTFXPSource_XPSourceType_SOURCE_AUTOBALANCE_BONUS, 1, tf_autobalance_xp_bonus.GetInt() );
+			}
+
+			GTFGCClientSystem()->ChangeMatchPlayerTeam( candidate.steamID, TFGameRules()->GetGCTeamForGameTeam( m_iLightestTeam ) );
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void CTFAutobalance::ForceCandidatesExecution()
 {
-	if ( !AreTeamsUnbalanced() || !ValidateCandidates() )
+	if ( !AreTeamsUnbalanced() )
+	{
+		Reset();
+		return;
+	}
+
+	// players who were told they're being switched and then left (e.g. with "retry") still get switched,
+	// otherwise they rejoin their old team and someone else is picked in their place
+	FOR_EACH_VEC_BACK( m_vecCandidates, i )
+	{
+		if ( m_vecCandidates[i].bSentForceMessage && !m_vecCandidates[i].hPlayer.Get() )
+		{
+			candidate_info_s candidate = m_vecCandidates[i];
+			m_vecCandidates.Remove( i );
+			SwitchDisconnectedCandidate( candidate );
+
+			if ( !AreTeamsUnbalanced() )
+			{
+				Reset();
+				return;
+			}
+		}
+	}
+
+	if ( !ValidateCandidates() )
 	{
 		Reset();
 		return;
