@@ -20,6 +20,7 @@ struct flame_point_t : tf_point_t
 {
 	Vector m_vecAttackerVelocity = vec3_origin;
 	Vector m_vecInitialPos = vec3_origin;
+	float m_flDensityDmgMult = 1.f;
 };
 
 #define WATERFALL_FLAMETHROWER_STREAMS 5
@@ -46,7 +47,19 @@ public:
 struct burned_entity_t
 {
 	float m_flLastBurnTime;
-	float m_flHeatIndex;
+};
+
+struct flamethrower_history_frame_t
+{
+	float m_flFrameTime;
+	QAngle m_angEye;
+};
+
+struct flamethrower_history_t
+{
+	flamethrower_history_frame_t m_Frames[16]; // ring buffer
+	int m_iLatestFrameIndex;
+
 };
 #endif // GAME_DLL
 
@@ -130,6 +143,10 @@ private:
 	float GetFlameDamageScale( const tf_point_t* pPoint, CTFPlayer *pTFTarget = NULL ) const;
 
 	void SetHitTarget( void );
+
+	const flamethrower_history_frame_t *Backtrack( int iFramesNum ) const;
+
+	flamethrower_history_t m_History;
 
 	// map of entities burnt with the last burn time
 	CUtlMap< EHANDLE, burned_entity_t > m_mapEntitiesBurnt;

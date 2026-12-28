@@ -21,12 +21,6 @@
 #include "in_buttons.h"
 #endif // CLIENT_DLL
 
-const float tf_flame_burn_index_drain_rate = 1.25f;
-const float tf_flame_burn_index_per_collide = 1.f;
-const float tf_flame_burn_index_per_collide_remap_x = 10.f;
-const float tf_flame_burn_index_per_collide_remap_y = 50.f;
-const float tf_flame_burn_index_damage_scale_min = 0.5f;
-
 ConVar tf_flame_dmg_mode_dist( "tf_flame_dmg_mode_dist", "0", FCVAR_REPLICATED | FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY | FCVAR_HIDDEN );
 
 #ifdef WATERFALL_FLAMETHROWER_TEST
@@ -52,6 +46,11 @@ const float tf_flame_maxdamagedist = 150.f;
 const float tf_flame_mindamagedist = 300.f;
 const float tf_flame_min_damage_scale_time = 0.5f;
 const float tf_flame_min_damage_scale_time_cap = 0.5f;
+
+const float tf_flame_penalized_angular_speed_x = 400.f;
+const float tf_flame_penalized_angular_speed_y = 900.f;
+const float tf_flame_min_density_damage_scale = 0.5f;
+const float tf_flame_density_estimation_time_window = 0.35f;
 #endif
 
 IMPLEMENT_NETWORKCLASS_ALIASED( TFFlameManager, DT_TFFlameManager );
@@ -156,6 +155,17 @@ CTFFlameManager::CTFFlameManager()
 
 	m_bIsFiring = false;
 
+
+#ifdef GAME_DLL
+	for ( int i = 0; i < ARRAYSIZE( m_History.m_Frames ); i++ )
+	{
+		m_History.m_Frames[i].m_flFrameTime = -9999.f;
+		m_History.m_Frames[i].m_angEye = vec3_angle;
+	}
+
+	m_History.m_iLatestFrameIndex = ARRAYSIZE( m_History.m_Frames ) - 1;
+#endif
+
 #ifdef WATERFALL_FLAMETHROWER_TEST
 	m_iWaterfallMode = 0;
 	m_iStreamIndex = -1;
@@ -251,12 +261,62 @@ void CTFFlameManager::InitializePoint( tf_point_t *pPoint, int nPointIndex )
 {
 	BaseClass::InitializePoint( pPoint, nPointIndex );
 
+	if ( !m_hAttacker )
+		return;
+
 	flame_point_t *pFlame = static_cast< flame_point_t * >( pPoint );
-	if ( m_hAttacker )
+
+	pFlame->m_vecAttackerVelocity = m_hAttacker->GetLocalVelocity();
+	pFlame->m_vecInitialPos = pPoint->m_vecPosition;
+	
+#ifdef GAME_DLL
+	float m_flEstimatedAngularSpeed = 0.f;
+
+	QAngle angTotal = vec3_angle;
+	QAngle angPrevEye = m_hAttacker->EyeAngles();
+
+	for ( int iNumFramesToBacktrack = 0; iNumFramesToBacktrack < ARRAYSIZE( m_History.m_Frames ); iNumFramesToBacktrack++ )
 	{
-		pFlame->m_vecAttackerVelocity = m_hAttacker->GetLocalVelocity();
-		pFlame->m_vecInitialPos = pPoint->m_vecPosition;
+		const flamethrower_history_frame_t *pRecordedFrame = Backtrack( iNumFramesToBacktrack );
+		
+		if ( !pRecordedFrame )
+			break;
+
+		float flDeltaTime = gpGlobals->curtime - pRecordedFrame->m_flFrameTime;
+	
+		if ( flDeltaTime > tf_flame_density_estimation_time_window )
+			break;
+	
+		if ( flDeltaTime <= 0.f )
+		{
+			Assert( 0 );
+			break;
+		}
+	
+		for ( int axis = PITCH; axis <= YAW; axis++ )
+		{
+			float flDeltaAngle = angPrevEye[axis] - pRecordedFrame->m_angEye[axis];
+			flDeltaAngle = AngleNormalize( flDeltaAngle );
+			flDeltaAngle = fabsf( flDeltaAngle );
+	
+			Assert( flDeltaAngle >= 0.f );
+			Assert( flDeltaAngle <= 180.f );
+	
+			float flAngularSpeed = ( angTotal[axis] + flDeltaAngle ) / flDeltaTime;
+
+			if ( m_flEstimatedAngularSpeed < flAngularSpeed )
+			{
+				m_flEstimatedAngularSpeed = flAngularSpeed;
+			}
+
+			angTotal[axis] += flDeltaAngle;
+		}
+
+		angPrevEye = pRecordedFrame->m_angEye;
 	}
+
+	pFlame->m_flDensityDmgMult = RemapValClamped( m_flEstimatedAngularSpeed, tf_flame_penalized_angular_speed_x, tf_flame_penalized_angular_speed_y, 1.f, tf_flame_min_density_damage_scale );
+#endif
 }
 
 
@@ -356,13 +416,6 @@ void CTFFlameManager::PostEntityThink( void )
 		}
 	}
 
-	FOR_EACH_MAP_FAST( m_mapEntitiesBurnt, i )
-	{
-		// Decay heat index (colliding refreshes it)
-		// TODO(driller): factor in time since last think
-		m_mapEntitiesBurnt[i].m_flHeatIndex = Max( m_mapEntitiesBurnt[i].m_flHeatIndex - tf_flame_burn_index_drain_rate, 0.f );
-	}
-
 	CTFFlameThrower *pFlameThrower = NULL;
 	if ( m_hWeapon.Get() && m_hWeapon.Get()->GetWeaponID() == TF_WEAPON_FLAMETHROWER )
 	{
@@ -436,6 +489,21 @@ bool CTFFlameManager::AddPoint( int iCurrentTick )
 {
 	bool bRet = BaseClass::AddPoint( iCurrentTick );
 
+	if ( bRet )
+	{
+		CTFPlayer* pAttacker = ToTFPlayer( m_hAttacker );
+		if ( pAttacker )
+		{
+			// Remember current frame
+
+			m_History.m_iLatestFrameIndex = ( m_History.m_iLatestFrameIndex + 1 ) % ARRAYSIZE( m_History.m_Frames );
+			flamethrower_history_frame_t &frame = m_History.m_Frames[m_History.m_iLatestFrameIndex];
+
+			frame.m_flFrameTime = gpGlobals->curtime;
+			frame.m_angEye = pAttacker->EyeAngles();
+		}
+	}
+
 #ifdef WATERFALL_FLAMETHROWER_TEST
 	// Temp prototype hack, going to re-do properly if we want to keep this
 	//
@@ -505,6 +573,26 @@ void CTFFlameManager::UpdateDamage( int iDmgType, float flDamage, float flBurnFr
 #endif // WATERFALL_FLAMETHROWER_TEST
 }
 
+const flamethrower_history_frame_t *CTFFlameManager::Backtrack( int iFramesNum ) const
+{
+	int iHistorySize = ARRAYSIZE( m_History.m_Frames );
+
+	if ( iFramesNum >= iHistorySize )
+	{
+		return NULL;
+	}
+
+	int iIndex = ( m_History.m_iLatestFrameIndex - iFramesNum + iHistorySize ) % iHistorySize;
+	const flamethrower_history_frame_t &result = m_History.m_Frames[iIndex];
+
+	if ( result.m_flFrameTime < 0.f )
+	{
+		return NULL;
+	}
+
+	return &result;
+}
+
 float CTFFlameManager::GetFlameDamageScale( const tf_point_t* pPoint, CTFPlayer *pTFTarget /*= NULL*/ ) const
 {
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
@@ -528,19 +616,9 @@ float CTFFlameManager::GetFlameDamageScale( const tf_point_t* pPoint, CTFPlayer 
 		flDamageScale = RemapValClamped( flTimeAlive, 0.f, flLifeMax, 1.f, tf_flame_min_damage_scale_time );
 	}
 
-	if ( pTFTarget 
-		)
+	if ( pTFTarget )
 	{
-		float flIndexMod = 1.f;
-		auto iEntIndex = m_mapEntitiesBurnt.Find( pTFTarget );
-		if ( iEntIndex != m_mapEntitiesBurnt.InvalidIndex() )
-		{
-			flIndexMod = RemapValClamped( m_mapEntitiesBurnt[iEntIndex].m_flHeatIndex, 
-										  tf_flame_burn_index_per_collide_remap_x, tf_flame_burn_index_per_collide_remap_y, 
-										  tf_flame_burn_index_damage_scale_min, 1.f );
-		}
-
-		flDamageScale *= flIndexMod;
+		flDamageScale *= pFlame->m_flDensityDmgMult;
 	}
 
 	// should we reduce damage based on reflection?
@@ -678,22 +756,11 @@ void CTFFlameManager::OnCollide( CBaseEntity *pEnt, int iPointIndex )
 	if ( !pAttacker )
 		return;
 
-	const flame_point_t *pFlame = static_cast<const flame_point_t *>( GetPointVec()[iPointIndex] );
-
-	// Do this each touch - even if we're not doing damage - to generate a heat index (rough approximation of density/accuracy - per-target)
-	int iEntIndex = m_mapEntitiesBurnt.Find( pEnt );
-	if ( iEntIndex != m_mapEntitiesBurnt.InvalidIndex() )
-	{
-		float flTimeAlive = gpGlobals->curtime - pFlame->m_flSpawnTime;
-
-		float flAmount = RemapValClamped( flTimeAlive, 0.f, 0.02f, ( tf_flame_burn_index_per_collide * 2.f ), tf_flame_burn_index_per_collide );
-
-		m_mapEntitiesBurnt[iEntIndex].m_flHeatIndex += flAmount;
-	}
-
 	// if we already burn this entity, check if we can burn it again
 	if ( !BCanBurnEntityThisFrame( pEnt ) )
 		return;
+
+	const flame_point_t *pFlame = static_cast<const flame_point_t *>( GetPointVec()[iPointIndex] );
 
 	if ( pEnt->IsPlayer() && pEnt->InSameTeam( pAttacker ) )
 	{
@@ -801,13 +868,14 @@ void CTFFlameManager::OnCollide( CBaseEntity *pEnt, int iPointIndex )
 	}
 
 	// add ent to burn list
+	int iEntIndex = m_mapEntitiesBurnt.Find( pEnt );
 	if ( iEntIndex != m_mapEntitiesBurnt.InvalidIndex() )
 	{
 		m_mapEntitiesBurnt[ iEntIndex ].m_flLastBurnTime = gpGlobals->curtime;
 	}
 	else
 	{
-		m_mapEntitiesBurnt.Insert( pEnt, { gpGlobals->curtime, tf_flame_burn_index_per_collide } );
+		m_mapEntitiesBurnt.Insert( pEnt, { gpGlobals->curtime } );
 	}
 }
 
