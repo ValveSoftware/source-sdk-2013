@@ -281,7 +281,6 @@ public:
 	CProtoBufScriptObjectDefinitionManager();
 
 	virtual bool Init() OVERRIDE;
-	virtual void PostInit();
 
 	bool BInitDefinitions();
 	bool BDefinitionsLoaded() const { return m_bDefinitionsLoaded && m_bDefinitionsPostDataLoadedCalled; }
