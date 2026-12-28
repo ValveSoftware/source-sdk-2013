@@ -27,6 +27,7 @@ public:
 	~CTFPlayerModelPanel( void );
 
 	void	ApplySettings( KeyValues *inResourceData );
+	virtual void OnTick() OVERRIDE;
 
 	void	SetToPlayerClass( int iClass, bool bForceRefresh = false, const char *pszPlayerModelOverride = NULL );
 	bool	HoldItemInSlot( int iSlot );
@@ -210,6 +211,18 @@ private:
 	float m_flTauntParticleRefireRate;
 
 	CUtlString m_strPlayerModelOverride;
+
+	// Sounds a taunt item plays, which CTFPlayer does in game
+	CUtlString		m_strTauntSound;
+	float			m_flTauntSoundTime;
+	bool			m_bTauntSoundPlayed;
+	CUtlString		m_strTauntSoundLoop;
+	float			m_flTauntSoundLoopTime;
+	bool			m_bTauntSoundLoopPlayed;
+
+	void AddPreviewSound( const char *pszSoundName );
+	void StopPreviewSounds( void );
+	CUtlVector< CUtlString > m_vecPreviewSounds;
 
 	CPanelAnimationVar( bool, m_bDisableSpeakEvent, "disable_speak_event", "0" );
 

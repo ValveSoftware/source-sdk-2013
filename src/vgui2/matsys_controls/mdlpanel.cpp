@@ -722,6 +722,18 @@ void CMDLPanel::DoAnimationEvents()
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Old style events only have a number, so use that as the name
+//-----------------------------------------------------------------------------
+static const char *GetAnimEventName( mstudioevent_t &event, char (&szNumber)[16] )
+{
+	if ( event.type & NEW_EVENT_STYLE )
+		return event.pszEventName();
+
+	V_sprintf_safe( szNumber, "%d", event.event );
+	return szNumber;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float flTime, bool bNoLoop, MDLAnimEventState_t *pEventState )
@@ -733,6 +745,12 @@ void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float fl
 
 	mstudioseqdesc_t &seqdesc = pStudioHdr->pSeqdesc( nSeqNum );
 	if ( seqdesc.numevents == 0 )
+	{
+		return;
+	}
+
+	// The sequence hasn't started yet, so don't treat it as having looped
+	if ( flTime < 0.0f )
 	{
 		return;
 	}
@@ -762,10 +780,19 @@ void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float fl
 		pEventState->m_flPrevEventCycle = -0.01f; // back up to get 0'th frame animations
 	}
 
+	// A sequence that doesn't loop only goes backwards when its scene loops back, so don't replay its events
+	if ( bNoLoop && flEventCycle < pEventState->m_flPrevEventCycle )
+	{
+		pEventState->m_flPrevEventCycle = flEventCycle;
+		return;
+	}
+
 	if ( flEventCycle == pEventState->m_flPrevEventCycle )
 	{
 		return;
 	}
+
+	char szEventNumber[16];
 
 	// check for looping
 	BOOL bLooped = (flEventCycle < pEventState->m_flPrevEventCycle);
@@ -779,7 +806,7 @@ void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float fl
 			if ( pevent[i].cycle <= pEventState->m_flPrevEventCycle )
 				continue;
 
-			FireEvent( pevent[ i ].pszEventName(), pevent[ i ].pszOptions() );
+			FireEvent( GetAnimEventName( pevent[ i ], szEventNumber ), pevent[ i ].pszOptions() );
 		}
 
 		// Necessary to get the next loop working
@@ -790,7 +817,7 @@ void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float fl
 	{
 		if ( (pevent[i].cycle > pEventState->m_flPrevEventCycle && pevent[i].cycle <= flEventCycle) )
 		{
-			FireEvent( pevent[ i ].pszEventName(), pevent[ i ].pszOptions() );
+			FireEvent( GetAnimEventName( pevent[ i ], szEventNumber ), pevent[ i ].pszOptions() );
 		}
 	}
 
