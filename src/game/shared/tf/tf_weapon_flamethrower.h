@@ -133,7 +133,7 @@ public:
 	// constant pilot light sound
 	void 			StartPilotLight();
 	void 			StopPilotLight();
-	void 			StopFullCritEffect();
+	void 			StopFullCritEffect( bool bImmediately = false );
 
 	// burning sound when you hit a player/building
 	void			StopHitSound();
@@ -143,6 +143,7 @@ public:
 #else
 	void			SetHitTarget( void );
 	void			HitTargetThink( void );
+	void			UpdateFullRage( void );
 
 	virtual float	GetDeflectionRadius() const OVERRIDE;
 	virtual bool	DeflectPlayer( CTFPlayer *pTarget, CTFPlayer *pOwner, Vector &vecForward ) OVERRIDE;
@@ -170,6 +171,7 @@ private:
 	CNetworkVar( int, m_iWeaponState );
 	CNetworkVar( bool, m_bCritFire );
 	CNetworkVar( bool, m_bHitTarget );
+	CNetworkVar( bool, m_bFullRage );			// The rage meter itself is only networked to the owner
 	CNetworkVar( int, m_iActiveFlames );		// Number of flames we have in the world
 	CNetworkVar( int, m_iDamagingFlames );		// Number of flames that have done damage
 	CNetworkVar( float, m_flChargeBeginTime );
@@ -214,7 +216,7 @@ private:
 		{}
 
 		void StartEffects( CTFPlayer *pTFOwner, const char *pszEffectName );
-		bool StopEffects();
+		bool StopEffects( bool bImmediately = false );
 		CNewParticleEffect *GetEffect() { return m_pFlameEffect; }
 
 	private:
