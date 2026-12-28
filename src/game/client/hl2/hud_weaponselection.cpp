@@ -27,13 +27,12 @@
 ConVar hud_showemptyweaponslots( "hud_showemptyweaponslots", "1", FCVAR_ARCHIVE, "Shows slots for missing weapons when recieving weapons out of order" );
 
 #define SELECTION_TIMEOUT_THRESHOLD		0.5f	// Seconds
-#define SELECTION_FADEOUT_TIME			0.75f
+#define SELECTION_FADEOUT_TIME			1.5f	// FadeOutWeaponSelectionMenu in HudAnimations.txt
 
 #define PLUS_DISPLAY_TIMEOUT			0.5f	// Seconds
 #define PLUS_FADEOUT_TIME				0.75f
 
 #define FASTSWITCH_DISPLAY_TIMEOUT		1.5f
-#define FASTSWITCH_FADEOUT_TIME			1.5f
 
 #define CAROUSEL_SMALL_DISPLAY_ALPHA	200.0f
 #define FASTSWITCH_SMALL_DISPLAY_ALPHA	160.0f
@@ -213,13 +212,7 @@ void CHudWeaponSelection::OnWeaponPickup( C_BaseCombatWeapon *pWeapon )
 //-----------------------------------------------------------------------------
 void CHudWeaponSelection::OnThink( void )
 {
-	float flSelectionTimeout = SELECTION_TIMEOUT_THRESHOLD;
-	float flSelectionFadeoutTime = SELECTION_FADEOUT_TIME;
-	if ( hud_fastswitch.GetBool() )
-	{
-		flSelectionTimeout = FASTSWITCH_DISPLAY_TIMEOUT;
-		flSelectionFadeoutTime = FASTSWITCH_FADEOUT_TIME;
-	}
+	const float flSelectionTimeout = hud_fastswitch.GetBool() ? FASTSWITCH_DISPLAY_TIMEOUT : SELECTION_TIMEOUT_THRESHOLD;
 
 	// Time out after awhile of inactivity
 	if ( ( gpGlobals->curtime - m_flSelectionTime ) > flSelectionTimeout )
@@ -230,7 +223,7 @@ void CHudWeaponSelection::OnThink( void )
 			g_pClientMode->GetViewportAnimationController()->StartAnimationSequence( "FadeOutWeaponSelectionMenu" );
 			m_bFadingOut = true;
 		}
-		else if ( gpGlobals->curtime - m_flSelectionTime > flSelectionTimeout + flSelectionFadeoutTime )
+		else if ( gpGlobals->curtime - m_flSelectionTime > flSelectionTimeout + SELECTION_FADEOUT_TIME )
 		{
 			// finished fade, close
 			HideSelection();
@@ -264,7 +257,7 @@ bool CHudWeaponSelection::ShouldDraw()
 		return false;
 
 	// draw weapon selection a little longer if in fastswitch so we can see what we've selected
-	if ( hud_fastswitch.GetBool() && ( gpGlobals->curtime - m_flSelectionTime ) < (FASTSWITCH_DISPLAY_TIMEOUT + FASTSWITCH_FADEOUT_TIME) )
+	if ( hud_fastswitch.GetBool() && ( gpGlobals->curtime - m_flSelectionTime ) < (FASTSWITCH_DISPLAY_TIMEOUT + SELECTION_FADEOUT_TIME) )
 		return true;
 
 	return ( m_bSelectionVisible ) ? true : false;
