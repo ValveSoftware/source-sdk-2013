@@ -278,7 +278,7 @@ public:
 	void			RemoveFollower( CTFBot* pBot );
 	int				GetNumFollowers() const { return m_followers.Count(); }
 
-	void			AddPointValue( int nPoints );
+	void			AddPointValue( int nPoints, bool bFirePickupEvent = true );
 
 #else // CLIENT DLL Functions
 	virtual bool	ShouldDraw() OVERRIDE;

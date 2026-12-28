@@ -1599,7 +1599,8 @@ int CRobotDestructionVaultTrigger::StealPoints( CTFPlayer *pPlayer )
 		if ( nEnemyPoints )
 		{
 			int nPointsToSteal = Min( nEnemyPoints, tf_rd_points_per_steal.GetInt() );
-			pFlag->AddPointValue( nPointsToSteal );
+			// The initial pickup already announced the player carrying this core.
+			pFlag->AddPointValue( nPointsToSteal, false );
 			CTFRobotDestructionLogic::GetRobotDestructionLogic()->ScorePoints( nEnemyTeamNumber
 																			 , -nPointsToSteal
 																			 , SCORE_REACTOR_STEAL
