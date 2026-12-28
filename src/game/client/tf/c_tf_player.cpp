@@ -4720,6 +4720,7 @@ void C_TFPlayer::OnDataChanged( DataUpdateType_t updateType )
 
 		}
 
+		const bool bWasInEye = m_iOldObserverMode == OBS_MODE_IN_EYE;
 		bool bUpdateAttachedWeapons = (GetObserverTarget() != m_hOldObserverTarget);
 		if ( m_iOldObserverMode != GetObserverMode() )
 		{
@@ -4746,12 +4747,12 @@ void C_TFPlayer::OnDataChanged( DataUpdateType_t updateType )
 				}
 			}
 
-			if ( m_iOldObserverMode == OBS_MODE_IN_EYE || GetObserverMode() == OBS_MODE_IN_EYE )
+			if ( bWasInEye || GetObserverMode() == OBS_MODE_IN_EYE )
 			{
 				bUpdateAttachedWeapons = true;
 			}
 
-			if ( m_iOldObserverMode == OBS_MODE_IN_EYE )
+			if ( bWasInEye )
 			{
 				CBaseEntity* pObserveTarget = GetObserverTarget();
 				if( pObserveTarget )
@@ -4776,6 +4777,13 @@ void C_TFPlayer::OnDataChanged( DataUpdateType_t updateType )
 			C_TFPlayer *pTFOldObserverTarget = ToTFPlayer( m_hOldObserverTarget.Get() );
 			if ( m_hOldObserverTarget != GetObserverTarget() && pTFOldObserverTarget )
 			{
+				// An in-eye target may have been removed from the leaf system.
+				// Reevaluate the player model as well as its attachments.
+				if ( bWasInEye )
+				{
+					pTFOldObserverTarget->UpdateVisibility();
+				}
+
 				C_TFWeaponBase *pWeapon = pTFOldObserverTarget->m_Shared.GetActiveTFWeapon();
 				if ( pWeapon )
 				{
