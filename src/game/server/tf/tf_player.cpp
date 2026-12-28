@@ -2106,6 +2106,12 @@ CTFPlayer *CTFPlayer::CreatePlayer( const char *className, edict_t *ed )
 void CTFPlayer::UpdateTimers( void )
 {
 	m_Shared.SharedThink();
+
+	CTFFlameThrower *pFlamethrower = dynamic_cast< CTFFlameThrower* >( GetActiveTFWeapon() );
+	if ( pFlamethrower )
+	{
+		pFlamethrower->UpdateFullRage();
+	}
 }
 
 //-----------------------------------------------------------------------------
