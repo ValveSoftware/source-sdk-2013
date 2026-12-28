@@ -1048,6 +1048,13 @@ void CObjectTeleporter::TeleporterThink( void )
 
 	SetContextThink( &CObjectTeleporter::TeleporterThink, gpGlobals->curtime + BUILD_TELEPORTER_NEXT_THINK, TELEPORTER_THINK_CONTEXT );
 
+	// Still being rebuilt, keep the BUILDING state
+	if ( IsBuilding() )
+	{
+		ShowDirectionArrow( false );
+		return;
+	}
+
 	// At any point, if our match is not ready, revert to IDLE
 	if ( IsDisabled() || IsMatchingTeleporterReady() == false )
 	{

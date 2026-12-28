@@ -598,7 +598,7 @@ void CObjectDispenser::RefillThink( void )
 
 	SetContextThink( &CObjectDispenser::RefillThink, gpGlobals->curtime + 6, REFILL_CONTEXT );
 
-	if ( IsDisabled() )
+	if ( IsDisabled() || IsBuilding() )
 	{
 		return;
 	}
@@ -628,7 +628,7 @@ void CObjectDispenser::DispenseThink( void )
 	if ( IsCarried() )
 		return;
 
-	if ( IsDisabled() )
+	if ( IsDisabled() || IsBuilding() )
 	{
 		// Don't heal or dispense ammo
 		SetContextThink( &CObjectDispenser::DispenseThink, gpGlobals->curtime + 0.1, DISPENSE_CONTEXT );
