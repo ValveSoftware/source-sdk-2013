@@ -199,6 +199,7 @@ void CHudTFCrosshair::Paint()
 #ifdef TF_CLIENT_DLL
 	Color clr( cl_crosshair_red.GetInt(), cl_crosshair_green.GetInt(), cl_crosshair_blue.GetInt(), 255 );
 	flPlayerScale = cl_crosshair_scale.GetFloat() / 32.0f;  // the player can change the scale in the options/multiplayer tab
+	flPlayerScale *= GetResolutionScale();
 #else
 	Color clr = m_clrCrosshair;
 #endif

@@ -45,6 +45,20 @@ ITexture* CBaseClientRenderTargets::CreateCameraTexture( IMaterialSystem* pMater
 		CREATERENDERTARGETFLAGS_HDR );
 }
 
+ITexture* CBaseClientRenderTargets::CreateUITexture( IMaterialSystem* pMaterialSystem )
+{
+	// The VR client paints VGUI here before drawing it as a world-space quad.
+	return pMaterialSystem->CreateNamedRenderTargetTextureEx2(
+		"_rt_OpenVRUI",
+		// Match VGUI's desktop-sized layout before and after a map loads.
+		1, 1, RT_SIZE_FULL_FRAME_BUFFER,
+		IMAGE_FORMAT_BGRA8888,
+		// In-game VGUI paints 3D model panels into this target as well.
+		MATERIAL_RT_DEPTH_SEPARATE,
+		TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP,
+		0 );
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Called by the engine in material system init and shutdown.
 //			Clients should override this in their inherited version, but the base
@@ -60,6 +74,18 @@ void CBaseClientRenderTargets::InitClientRenderTargets( IMaterialSystem* pMateri
 
 	// Monitors
 	m_CameraTexture.Init( CreateCameraTexture( pMaterialSystem, iCameraTextureSize ) );
+
+	if ( CommandLine()->CheckParm( "-openvr" ) )
+	{
+		// UI used by stereo/head-tracked rendering.
+		m_UITexture.Init( CreateUITexture( pMaterialSystem ) );
+		// Pre-map menus are captured from the desktop, not repainted into the
+		// in-game HUD target. Follow video-mode changes without a 720p downsample.
+		m_MenuUITexture.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2(
+			"_rt_OpenVRMenu", 1, 1, RT_SIZE_FULL_FRAME_BUFFER,
+			IMAGE_FORMAT_BGRA8888, MATERIAL_RT_DEPTH_NONE,
+			TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, 0 ) );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -75,4 +101,8 @@ void CBaseClientRenderTargets::ShutdownClientRenderTargets()
 
 	// Monitors
 	m_CameraTexture.Shutdown();
+
+	// Stereo/head-tracked UI
+	m_UITexture.Shutdown();
+	m_MenuUITexture.Shutdown();
 }
