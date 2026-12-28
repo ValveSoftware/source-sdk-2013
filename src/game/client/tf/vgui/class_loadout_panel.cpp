@@ -23,6 +23,25 @@
 
 extern ConVar tf_respawn_on_loadoutchanges;
 
+// weapon_uses_stattrak_module describes a war-paint weapon's module capability.
+// A physical Stat Clock is only attached when the item also has Strange data.
+static bool ItemHasAttachedStatClock( const CEconItemView *pItem )
+{
+	return pItem && GetStattrak( pItem ) && BIsItemStrange( pItem );
+}
+
+// Return the number of physical Kill Eater slots that contain real counters
+static int GetStatClockCounterCount( const CEconItemView *pItem )
+{
+	int iCounterCount = 0;
+	for ( int iSlot = 0; pItem && iSlot < GetKillEaterAttrCount(); ++iSlot )
+	{
+		if ( BIsValidKillEaterSlotForItem( pItem, iSlot ) )
+			++iCounterCount;
+	}
+	return iCounterCount;
+}
+
 ConVar tf_show_preset_explanation_in_class_loadout( "tf_show_preset_explanation_in_class_loadout", "1", FCVAR_HIDDEN | FCVAR_CLIENTDLL | FCVAR_ARCHIVE );
 ConVar tf_show_taunt_explanation_in_class_loadout( "tf_show_taunt_explanation_in_class_loadout", "1", FCVAR_HIDDEN | FCVAR_CLIENTDLL | FCVAR_ARCHIVE );
 
@@ -213,6 +232,10 @@ CLoadoutItemOptionsPanel::CLoadoutItemOptionsPanel( Panel *parent, const char *p
 	m_pHatParticleUseHeadButton->AddActionSignalTarget( this );
 	m_pSetStyleButton = new CExButton( m_pListPanel, "SetStyleButton", "#TF_Item_SelectStyle" );
 	m_pSetStyleButton->AddActionSignalTarget( this );
+	m_pStatTrakDisplayHeader = new CExLabel( m_pListPanel, "StatTrakDisplayHeader", "Stat Clock" );
+	m_pStatTrakDisplayHeader->SetContentAlignment( vgui::Label::a_west );
+	m_pStatTrakDisplayComboBox = new vgui::ComboBox( m_pListPanel, "StatTrakDisplayComboBox", GetKillEaterAttrCount(), false );
+	m_pStatTrakDisplayComboBox->AddActionSignalTarget( this );
 }
 
 //-----------------------------------------------------------------------------
@@ -220,12 +243,29 @@ void CLoadoutItemOptionsPanel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 	LoadControlSettings( "resource/UI/ItemOptionsPanel.res" );
+
+	// HACK: We currently set the UI font for Stat Clock dropdown via code
+	// SetStyleButton receives its TF Build font from ItemOptionsPanel.res
+	m_pStatTrakDisplayHeader->SetFont( m_pSetStyleButton->GetFont() );
+	m_pStatTrakDisplayHeader->SetFgColor( m_pSetStyleButton->GetFgColor() );
+
+
+	// Dynamically create controls for the Stat Clock selector so font doesn't overflow at high resolutions.
+	const int iOptionRowTall = m_pSetStyleButton->GetTall();
+	m_pStatTrakDisplayHeader->SetTall( iOptionRowTall );
+	m_pStatTrakDisplayComboBox->SetTall( iOptionRowTall );
 }
 
 //-----------------------------------------------------------------------------
 void CLoadoutItemOptionsPanel::PerformLayout( void ) 
 {
 	BaseClass::PerformLayout();
+
+	// Resize list to match the panel width from ItemOptionsPanel.res
+	const int iListX = m_pListPanel->GetXPos();
+	m_pListPanel->SetWide( Max( 0, GetWide() - ( iListX * 2 ) ) );
+	m_pListPanel->InvalidateLayout( true, false );
+
 	m_pHatParticleSlider->SetTickColor( Color( 235, 226, 202, 255 ) ); // tanlight
 }
 
@@ -280,6 +320,29 @@ void CLoadoutItemOptionsPanel::OnMessage( const KeyValues* pParams, vgui::VPANEL
 }
 
 //-----------------------------------------------------------------------------
+void CLoadoutItemOptionsPanel::OnStatTrakDisplayChanged( vgui::Panel *panel )
+{
+	if ( panel != m_pStatTrakDisplayComboBox )
+		return;
+
+	CEconItemView *pItem = GetItem();
+	if ( !ItemHasAttachedStatClock( pItem ) || pItem->GetItemID() == INVALID_ITEM_ID || GetStatClockCounterCount( pItem ) < 2 )
+		return;
+
+	KeyValues *pUserData = m_pStatTrakDisplayComboBox->GetActiveItemUserData();
+	if ( !pUserData )
+		return;
+
+	int iDisplaySlot = pUserData->GetInt( "kill_eater_slot", -1 );
+	if ( !BIsValidKillEaterSlotForItem( pItem, iDisplaySlot ) )
+		return;
+
+	// TODO: Send pItem->GetItemID() and iDisplaySlot to the GC to add/update/remove "stattrak display override" attribute
+	// "stattrakdisplay override" is a uint32 attribute that stores the index of the Kill Eater slot to display on the Stat Clock model
+	// 0 - default slots; 1-2 - additional built in slots; 3-5 - strange part slots
+}
+
+//-----------------------------------------------------------------------------
 void CLoadoutItemOptionsPanel::SetItemSlot( loadout_positions_t eItemSlot, int iClassIndex )
 {
 	m_eItemSlot = eItemSlot;
@@ -323,6 +386,7 @@ void CLoadoutItemOptionsPanel::UpdateItemOptionsUI()
 
 	// Add controls for various item options
 	AddControlsParticleEffect();
+	AddControlsStatTrakDisplay();
 	AddControlsSetStyle();
 
 	// Bail if no controls added
@@ -341,6 +405,68 @@ void CLoadoutItemOptionsPanel::UpdateItemOptionsUI()
 	m_pListPanel->SetTall( nNewTall );
 	SetTall( nNewTall );
 	InvalidateLayout( true, false );
+}
+
+//-----------------------------------------------------------------------------
+void CLoadoutItemOptionsPanel::AddControlsStatTrakDisplay( void )
+{
+	m_pStatTrakDisplayHeader->SetVisible( false );
+	m_pStatTrakDisplayComboBox->SetVisible( false );
+	m_pStatTrakDisplayComboBox->RemoveAll();
+
+	CEconItemView *pItem = GetItem();
+	if ( ItemHasAttachedStatClock( pItem ) && GetStatClockCounterCount( pItem ) > 1 )
+	{
+		static CSchemaAttributeDefHandle pAttrDef_StatTrakDisplayOverride( "stattrak display override" );
+		uint32 unSelectedSlot = 0;
+		if ( pAttrDef_StatTrakDisplayOverride )
+			pItem->FindAttribute( pAttrDef_StatTrakDisplayOverride, &unSelectedSlot );
+
+		int iSelectedRow = 0;
+		int iRow = 0;
+		KeyValues *pUserData = new KeyValues( "data" );
+		for ( int iSlot = 0; iSlot < GetKillEaterAttrCount(); ++iSlot )
+		{
+			if ( !BIsValidKillEaterSlotForItem( pItem, iSlot ) )
+				continue;
+
+			// Kill Eater event types use float-sized econ attribute storage. Read
+			// them the same way as the Stat Clock material proxy so the localized
+			// Strange Part title is resolved from the correct enum value.
+			float flEventType = (float)kKillEaterEvent_PlayerKill;
+			FindAttribute_UnsafeBitwiseCast<attrib_value_t>( pItem, GetKillEaterAttr_Type( iSlot ), &flEventType );
+			uint32 unEventType = (uint32)flEventType;
+
+			pUserData->SetInt( "kill_eater_slot", iSlot );
+			const char *pszCounterName = GetItemSchema()->GetKillEaterScoreTypeLocString( unEventType );
+			const wchar_t *pwszCounterName = pszCounterName ? g_pVGuiLocalize->Find( pszCounterName ) : NULL;
+			if ( pwszCounterName )
+			{
+				m_pStatTrakDisplayComboBox->AddItem( pwszCounterName, pUserData );
+			}
+			else
+			{
+				wchar_t wszFallback[64];
+				V_swprintf_safe( wszFallback, L"Kill Eater slot %d", iSlot );
+				m_pStatTrakDisplayComboBox->AddItem( wszFallback, pUserData );
+			}
+
+			if ( iSlot == (int)unSelectedSlot )
+				iSelectedRow = iRow;
+			++iRow;
+		}
+		pUserData->deleteThis();
+
+		if ( iRow > 0 )
+		{
+			m_pStatTrakDisplayComboBox->SetNumberOfEditLines( iRow );
+			m_pStatTrakDisplayComboBox->SilentActivateItemByRow( iSelectedRow );
+			m_pStatTrakDisplayHeader->SetVisible( true );
+			m_pStatTrakDisplayComboBox->SetVisible( true );
+			m_pListPanel->AddItem( NULL, m_pStatTrakDisplayHeader );
+			m_pListPanel->AddItem( NULL, m_pStatTrakDisplayComboBox );
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -394,7 +520,7 @@ void CLoadoutItemOptionsPanel::AddControlsSetStyle( void ) const
 	m_pSetStyleButton->SetVisible( false );
 
 	CEconItemView *pItem = GetItem();
-	if ( pItem && pItem->GetStaticData()->GetNumStyles() )
+	if ( pItem && pItem->GetStaticData()->GetNumSelectableStyles() > 1 )
 	{
 		m_pSetStyleButton->SetVisible( true );
 		m_pListPanel->AddItem( NULL, m_pSetStyleButton );
@@ -565,8 +691,10 @@ void CClassLoadoutPanel::PerformLayout( void )
 	for ( int i = 0; i < m_pItemModelPanels.Count(); i++ )
 	{
 		// Viewing a class loadout. Layout the buttons & the class image.
+		int iModifierIconTopInset = 0;
 		if ( i >= NUM_ITEM_PANELS_IN_LOADOUT )
 		{
+			m_pItemModelPanels[i]->SetModifierIconTopInset( 0 );
 			m_pItemModelPanels[i]->SetVisible( false );
 			continue;
 		}
@@ -623,10 +751,14 @@ void CClassLoadoutPanel::PerformLayout( void )
 				CEconItemView *pItemData = TFInventoryManager()->GetItemInLoadoutForClass( m_iCurrentClassIndex, i );
 				// Enable or disable the item options button for this item model panel
 				pItemOptionsPanel->SetVisible( !m_bInTauntLoadoutMode && AnyOptionsAvailableForItem( pItemData ) );
+				// Leave room for the options button on weapon and PDA slots, regardless of column.
+				if ( i >= LOADOUT_POSITION_PRIMARY && i < LOADOUT_POSITION_HEAD && pItemOptionsPanel->IsVisible() )
+					iModifierIconTopInset = pItemOptionsPanel->GetTall();
 				pItemOptionsPanel->SetCommand( CFmtStr( "options%d", i ) );
 			}
 		}
 
+		m_pItemModelPanels[i]->SetModifierIconTopInset( iModifierIconTopInset );
 		m_pItemModelPanels[ i ]->SetSelected( false );
 	}
 
@@ -1136,6 +1268,11 @@ bool CClassLoadoutPanel::AnyOptionsAvailableForItem( const CEconItemView *pItem 
 	// Unusual particle effect! For Cosmetics only
 	static CSchemaAttributeDefHandle pAttrDef_AttachParticleEffect( "attach particle effect" );
 	if ( pItem->FindAttribute( pAttrDef_AttachParticleEffect ) && pItem->GetItemDefinition()->GetLoadoutSlot( 0 ) >= LOADOUT_POSITION_HEAD )
+		return true;
+
+	// Stat Clock display selection. GetStattrak() specifically requires the
+	// attached Stat Clock module, so an ordinary Strange weapon is not enough.
+	if ( ItemHasAttachedStatClock( pItem ) && GetStatClockCounterCount( pItem ) > 1 )
 		return true;
 
 	return false;

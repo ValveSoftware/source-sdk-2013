@@ -1380,6 +1380,7 @@ CItemModelPanel::CItemModelPanel( vgui::Panel *parent, const char *name ) : vgui
 	m_pItemQuantityLabel = NULL;
 	m_pVisionRestrictionImage = NULL;
 	m_pIsStrangeImage = NULL;
+	m_iModifierIconTopInset = 0;
 	m_pIsUnusualImage = NULL;
 	m_pIsLoanerImage = NULL;
 	m_pSeriesLabel = NULL;
@@ -1927,7 +1928,7 @@ void CItemModelPanel::PerformLayout( void )
 
 	// pin icons to top right corner
 	int xpos = m_iBaseWide - XRES(1);
-	int ypos = YRES(1);
+	int ypos = YRES(1) + m_iModifierIconTopInset;
 
 	if ( m_pPaintIcon && m_pPaintIcon->IsVisible() )
 	{
@@ -3409,6 +3410,18 @@ bool CItemModelPanel::HasItem( void )
 	return m_ItemData.IsValid();
 }
 
+//-----------------------------------------------------------------------------
+void CItemModelPanel::SetModifierIconTopInset( int iInset )
+{
+	iInset = Max( 0, iInset );
+	if ( m_iModifierIconTopInset != iInset )
+	{
+		m_iModifierIconTopInset = iInset;
+		InvalidateLayout();
+	}
+}
+
+//-----------------------------------------------------------------------------
 void CItemModelPanel::SetModelIsHidden( bool bHideModel )
 { 
 	m_bHideModel = bHideModel;

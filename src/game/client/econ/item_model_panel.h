@@ -221,6 +221,7 @@ public:
 	CEconItemView *GetItem( void ) { return ( m_ItemData.IsValid() ? &m_ItemData : NULL ); }
 	bool	ModelIsHidden( void ) const { return m_bHideModel; }
 	void	SetModelIsHidden( bool bHideModel );
+	void	SetModifierIconTopInset( int iInset );
 	virtual void OnTick() OVERRIDE;
 	void	SetNeedsToLoad();
 	bool	LoadData();
@@ -353,6 +354,7 @@ private:
 	bool				m_bMouseOver;
 	bool				m_bSelected;
 	bool				m_bShowEquipped;
+	int					m_iModifierIconTopInset;
 	bool				m_bForceShowEquipped;
 	const char			*m_pszGreyedOutReason;
 	bool				m_bShowGreyedOutTooltip;
