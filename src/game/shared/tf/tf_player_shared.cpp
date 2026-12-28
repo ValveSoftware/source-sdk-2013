@@ -4157,9 +4157,14 @@ void CTFPlayerShared::OnRemoveBleeding( void )
 
 const char* CTFPlayerShared::GetSoldierBuffEffectName( void )
 {
+	int nTeam = m_pOuter->GetTeamNumber();
+#ifdef CLIENT_DLL
+	nTeam = GetDisplayedTeam();
+#endif
+
 	if ( TFGameRules()->IsMannVsMachineMode() )
 	{
-		if ( m_pOuter->GetTeamNumber() == TF_TEAM_BLUE )
+		if ( nTeam == TF_TEAM_BLUE )
 		{
 			// MVM robot version has fewer particles. Helps keep the framerate up.
 			return "soldierbuff_mvm";
@@ -4171,7 +4176,7 @@ const char* CTFPlayerShared::GetSoldierBuffEffectName( void )
 	}
 	else
 	{
-		if ( m_pOuter->GetTeamNumber() == TF_TEAM_BLUE )
+		if ( nTeam == TF_TEAM_BLUE )
 		{
 			return "soldierbuff_blue_soldier";
 		}
@@ -4190,7 +4195,7 @@ void CTFPlayerShared::OnAddSoldierOffensiveBuff( void )
 #ifdef CLIENT_DLL
 	const char* strBuffName = GetSoldierBuffEffectName();
 
-	if ( !m_pOuter->m_pSoldierOffensiveBuffEffect )
+	if ( !m_pOuter->m_pSoldierOffensiveBuffEffect && !IsStealthed() && !InCond( TF_COND_FEIGN_DEATH ) )
 	{
 		m_pOuter->m_pSoldierOffensiveBuffEffect = m_pOuter->ParticleProp()->Create( strBuffName, PATTACH_ABSORIGIN_FOLLOW );
 	}
@@ -4213,7 +4218,7 @@ void CTFPlayerShared::OnAddSoldierDefensiveBuff( void )
 #ifdef CLIENT_DLL
 	const char* strBuffName = GetSoldierBuffEffectName();
 
-	if ( !m_pOuter->m_pSoldierDefensiveBuffEffect )
+	if ( !m_pOuter->m_pSoldierDefensiveBuffEffect && !IsStealthed() && !InCond( TF_COND_FEIGN_DEATH ) )
 	{
 		m_pOuter->m_pSoldierDefensiveBuffEffect = m_pOuter->ParticleProp()->Create( strBuffName, PATTACH_ABSORIGIN_FOLLOW );
 	}
@@ -4238,7 +4243,7 @@ void CTFPlayerShared::OnAddSoldierOffensiveHealthRegenBuff( void )
 #else
 	const char* strBuffName = GetSoldierBuffEffectName();
 
-	if ( !m_pOuter->m_pSoldierOffensiveHealthRegenBuffEffect )
+	if ( !m_pOuter->m_pSoldierOffensiveHealthRegenBuffEffect && !IsStealthed() && !InCond( TF_COND_FEIGN_DEATH ) )
 	{
 		m_pOuter->m_pSoldierOffensiveHealthRegenBuffEffect = m_pOuter->ParticleProp()->Create( strBuffName, PATTACH_ABSORIGIN_FOLLOW );
 	}
@@ -4263,7 +4268,7 @@ void CTFPlayerShared::OnAddSoldierNoHealingDamageBuff( void )
 #ifdef CLIENT_DLL
 	const char* strBuffName = GetSoldierBuffEffectName();
 
-	if ( !m_pOuter->m_pSoldierNoHealingDamageBuffEffect )
+	if ( !m_pOuter->m_pSoldierNoHealingDamageBuffEffect && !IsStealthed() && !InCond( TF_COND_FEIGN_DEATH ) )
 	{
 		m_pOuter->m_pSoldierNoHealingDamageBuffEffect = m_pOuter->ParticleProp()->Create( strBuffName, PATTACH_ABSORIGIN_FOLLOW );
 	}
@@ -4356,7 +4361,7 @@ void CTFPlayerShared::OnAddSpeedBoost( bool IsNonCombat )
 	if ( !m_pOuter->m_pSpeedBoostEffect )
 	{
 		// No speedlines at all for stealth or feign death 
-		if ( !InCond( TF_COND_STEALTHED ) && !InCond(TF_COND_FEIGN_DEATH) )
+		if ( !IsStealthed() && !InCond(TF_COND_FEIGN_DEATH) )
 		{
 			m_pOuter->m_pSpeedBoostEffect = m_pOuter->ParticleProp()->Create( strBuffName, PATTACH_ABSORIGIN_FOLLOW );
 		}
@@ -5457,6 +5462,7 @@ void CTFPlayerShared::OnRemoveHalloweenGhostMode( void )
 	m_pOuter->ParticleProp()->StopEmission();
 	m_pOuter->SetRenderColor( 255, 255, 255 );
 	m_pOuter->UpdateWearables();
+	RefreshConditionEffects();
 #else
 
 	// We don't do the rest if we're a spectator
@@ -6345,18 +6351,14 @@ void CTFPlayerShared::OnAddRadiusHeal( void )
 #ifdef CLIENT_DLL
 	if ( InCond( TF_COND_RADIUSHEAL ) )
 	{
-		if ( IsStealthed() )
+		if ( IsStealthed() || InCond( TF_COND_FEIGN_DEATH ) )
 		{
 			EndRadiusHealEffect();
 			return;
 		}
 
 		const char *pszRadiusHealEffect;
-		int nTeamNumber = m_pOuter->GetTeamNumber();
-		if ( m_pOuter->IsPlayerClass( TF_CLASS_SPY ) && InCond( TF_COND_DISGUISED ) && ( GetDisguiseTeam() == GetLocalPlayerTeam() ) )
-		{
-			nTeamNumber = GetLocalPlayerTeam();
-		}
+		int nTeamNumber = GetDisplayedTeam();
 
 		if ( nTeamNumber == TF_TEAM_RED )
 		{
@@ -6391,10 +6393,12 @@ void CTFPlayerShared::OnRemoveRadiusHeal( void )
 void CTFPlayerShared::OnAddMegaHeal( void )
 {
 #ifdef CLIENT_DLL
+	int nTeam = GetDisplayedTeam();
+
 	if ( m_pOuter->IsLocalPlayer() )
 	{
 		const char *pEffectName = NULL;
-		if ( m_pOuter->GetTeamNumber() == TF_TEAM_RED )
+		if ( nTeam == TF_TEAM_RED )
 		{
 			pEffectName = TF_SCREEN_OVERLAY_MATERIAL_INVULN_RED;
 		}
@@ -6410,10 +6414,10 @@ void CTFPlayerShared::OnAddMegaHeal( void )
 		}
 	}
 
-	if ( InCond( TF_COND_MEGAHEAL ) )
+	if ( InCond( TF_COND_MEGAHEAL ) && !IsStealthed() && !InCond( TF_COND_FEIGN_DEATH ) )
 	{
 		const char *pszMegaHealEffectName;
-		if ( m_pOuter->GetTeamNumber() == TF_TEAM_RED )
+		if ( nTeam == TF_TEAM_RED )
 		{
 			pszMegaHealEffectName = "medic_megaheal_red";
 		}
@@ -6902,6 +6906,106 @@ void CTFPlayerShared::OnRemoveBurning( void )
 	}
 #endif
 }
+
+#ifdef CLIENT_DLL
+void CTFPlayerShared::RefreshConditionEffects( void )
+{
+	if ( !m_pOuter )
+		return;
+
+	m_pOuter->m_pBurningEffect = NULL;
+	m_pOuter->m_pUrineEffect = NULL;
+	m_pOuter->m_pMilkEffect = NULL;
+	m_pOuter->m_pGasEffect = NULL;
+	m_pOuter->m_pSpeedBoostEffect = NULL;
+	m_pOuter->m_pSoldierOffensiveBuffEffect = NULL;
+	m_pOuter->m_pSoldierDefensiveBuffEffect = NULL;
+	m_pOuter->m_pSoldierOffensiveHealthRegenBuffEffect = NULL;
+	m_pOuter->m_pSoldierNoHealingDamageBuffEffect = NULL;
+	m_pOuter->m_pRadiusHealEffect = NULL;
+	m_pOuter->m_pMegaHealEffect = NULL;
+
+	if ( InCond( TF_COND_BURNING ) && !( IsLocalPlayerUsingVisionFilterFlags( TF_VISION_FILTER_PYRO ) && m_pOuter->IsLocalPlayer() ) )
+	{
+		const char *pEffectName = ( m_pOuter->GetTeamNumber() == TF_TEAM_RED ) ? "burningplayer_red" : "burningplayer_blue";
+		m_pOuter->m_pBurningEffect = m_pOuter->ParticleProp()->Create( pEffectName, PATTACH_ABSORIGIN_FOLLOW );
+	}
+
+	if ( InCond( TF_COND_URINE ) )
+	{
+		m_pOuter->m_pUrineEffect = m_pOuter->ParticleProp()->Create( "peejar_drips", PATTACH_ABSORIGIN_FOLLOW );
+		if ( m_pOuter->m_pUrineEffect )
+		{
+			m_pOuter->ParticleProp()->AddControlPoint( m_pOuter->m_pUrineEffect, 1, m_pOuter, PATTACH_ABSORIGIN_FOLLOW );
+		}
+	}
+
+	if ( InCond( TF_COND_MAD_MILK ) )
+	{
+		m_pOuter->m_pMilkEffect = m_pOuter->ParticleProp()->Create( "peejar_drips_milk", PATTACH_ABSORIGIN_FOLLOW );
+		if ( m_pOuter->m_pMilkEffect )
+		{
+			m_pOuter->ParticleProp()->AddControlPoint( m_pOuter->m_pMilkEffect, 1, m_pOuter, PATTACH_ABSORIGIN_FOLLOW );
+		}
+	}
+
+	if ( InCond( TF_COND_GAS ) && !InCond( TF_COND_BURNING ) )
+	{
+		m_pOuter->m_pGasEffect = m_pOuter->ParticleProp()->Create( ( m_pOuter->GetTeamNumber() == TF_TEAM_BLUE ) ? "gas_can_drips_red" : "gas_can_drips_blue", PATTACH_ABSORIGIN_FOLLOW );
+		if ( m_pOuter->m_pGasEffect )
+		{
+			m_pOuter->ParticleProp()->AddControlPoint( m_pOuter->m_pGasEffect, 1, m_pOuter, PATTACH_ABSORIGIN_FOLLOW );
+		}
+	}
+
+	RefreshPositiveEffects();
+}
+
+void CTFPlayerShared::RefreshPositiveEffects( void )
+{
+	if ( IsStealthed() || InCond( TF_COND_FEIGN_DEATH ) )
+		return;
+
+	if ( InCond( TF_COND_SPEED_BOOST ) )
+		OnAddSpeedBoost( true );
+	if ( InCond( TF_COND_OFFENSEBUFF ) )
+		OnAddOffenseBuff();
+	if ( InCond( TF_COND_DEFENSEBUFF ) || InCond( TF_COND_DEFENSEBUFF_NO_CRIT_BLOCK ) || InCond( TF_COND_DEFENSEBUFF_HIGH ) )
+		OnAddDefenseBuff();
+	if ( InCond( TF_COND_REGENONDAMAGEBUFF ) )
+		OnAddOffenseHealthRegenBuff();
+	if ( InCond( TF_COND_NOHEALINGDAMAGEBUFF ) )
+		OnAddNoHealingDamageBuff();
+	if ( InCond( TF_COND_RADIUSHEAL ) )
+		OnAddRadiusHeal();
+	if ( InCond( TF_COND_MEGAHEAL ) && !m_pOuter->m_pMegaHealEffect )
+	{
+		const char *pszMegaHealEffectName = ( GetDisplayedTeam() == TF_TEAM_RED ) ? "medic_megaheal_red" : "medic_megaheal_blue";
+		m_pOuter->m_pMegaHealEffect = m_pOuter->ParticleProp()->Create( pszMegaHealEffectName, PATTACH_ABSORIGIN_FOLLOW );
+	}
+}
+
+void CTFPlayerShared::HidePositiveEffects( void )
+{
+	if ( m_pOuter->m_pSpeedBoostEffect )
+	{
+		m_pOuter->ParticleProp()->StopEmission( m_pOuter->m_pSpeedBoostEffect );
+		m_pOuter->m_pSpeedBoostEffect = NULL;
+	}
+
+	OnRemoveSoldierOffensiveBuff();
+	OnRemoveSoldierDefensiveBuff();
+	OnRemoveSoldierOffensiveHealthRegenBuff();
+	OnRemoveSoldierNoHealingDamageBuff();
+	EndRadiusHealEffect();
+
+	if ( m_pOuter->m_pMegaHealEffect )
+	{
+		m_pOuter->m_pMegaHealEffect->StopEmission();
+		m_pOuter->m_pMegaHealEffect = NULL;
+	}
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 

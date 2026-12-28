@@ -471,6 +471,7 @@ public:
 	CUtlVector< CHandle<C_BaseObject> > m_aObjects;
 
 	virtual CStudioHdr *OnNewModel( void );
+	virtual void InitModelEffects() OVERRIDE;
 
 	void				DisplaysHintsForTarget( C_BaseEntity *pTarget );
 

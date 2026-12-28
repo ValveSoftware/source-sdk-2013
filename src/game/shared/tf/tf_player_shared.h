@@ -356,6 +356,9 @@ public:
 	bool	ShouldShowRecentlyTeleported( void );
 	void	EndRadiusHealEffect( void );
 	void	EndKingBuffRadiusEffect( void );
+	void	RefreshConditionEffects( void );
+	void	RefreshPositiveEffects( void );
+	void	HidePositiveEffects( void );
 #endif
 
 	bool	IsCritBoosted( void ) const;

@@ -424,7 +424,7 @@ public:
 	static void UpdateClientSideAnimations();
 
 	// Load the model's keyvalues section and create effects listed inside it
-	void InitModelEffects( void );
+	virtual void InitModelEffects( void );
 
 	// Sometimes the server wants to update the client's cycle to get the two to run in sync (for proper hit detection)
 	virtual void SetServerIntendedCycle( float intended ) { (void)intended; }
