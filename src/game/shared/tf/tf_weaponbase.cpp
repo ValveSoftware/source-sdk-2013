@@ -2019,7 +2019,9 @@ bool CTFWeaponBase::ReloadSingly( void )
 
 			if ( SendWeaponAnim( ACT_VM_RELOAD ) )
 			{
-				if ( GetWeaponID() == TF_WEAPON_GRENADELAUNCHER )
+				// The Loose Cannon (TF_WEAPON_CANNON) shares the grenade launcher's reload script values,
+				// but previously fell through to SequenceDuration() and reloaded each shell slower (0.667s vs 0.6s).
+				if ( GetWeaponID() == TF_WEAPON_GRENADELAUNCHER || GetWeaponID() == TF_WEAPON_CANNON )
 				{
 					SetReloadTimer( GetTFWpnData().m_WeaponData[TF_WEAPON_PRIMARY_MODE].m_flTimeReload );
 				}
