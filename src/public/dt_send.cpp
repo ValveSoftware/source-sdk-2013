@@ -715,6 +715,7 @@ SendProp::SendProp()
 	m_ArrayLengthProxy = 0;
 	m_nElements = 1;
 	m_ElementStride = -1;
+	m_pExtraData = NULL;
 }
 
 
