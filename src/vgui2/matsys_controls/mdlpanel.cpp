@@ -411,6 +411,35 @@ void CMDLPanel::SetupRenderState( int nDisplayWidth, int nDisplayHeight )
 }
 
 //-----------------------------------------------------------------------------
+// Returns true if any of the model's materials are translucent
+//-----------------------------------------------------------------------------
+static bool IsMDLTranslucent( studiohdr_t *pStudioHdr )
+{
+	if ( !pStudioHdr )
+		return false;
+
+	for ( int i = 0; i < pStudioHdr->numtextures; ++i )
+	{
+		for ( int j = 0; j < pStudioHdr->numcdtextures; ++j )
+		{
+			char szPath[MAX_PATH];
+			Q_snprintf( szPath, sizeof( szPath ), "%s%s", pStudioHdr->pCdtexture( j ), pStudioHdr->pTexture( i )->pszName() );
+
+			IMaterial *pMaterial = materials->FindMaterial( szPath, TEXTURE_GROUP_MODEL, false );
+			if ( !IsErrorMaterial( pMaterial ) )
+			{
+				if ( pMaterial->IsTranslucent() )
+					return true;
+
+				break;
+			}
+		}
+	}
+
+	return false;
+}
+
+//-----------------------------------------------------------------------------
 // paint it!
 //-----------------------------------------------------------------------------
 void CMDLPanel::OnPaint3D()
@@ -474,11 +503,22 @@ void CMDLPanel::OnPaint3D()
 
 	pOverrideMaterial = NULL;
 
-	// Draw the merge MDLs.
-	matrix3x4_t matMergeBoneToWorld[MAXSTUDIOBONES];
-	int nMergeCount = m_aMergeMDLs.Count();
-	for ( int iMerge = 0; iMerge < nMergeCount; ++iMerge )
+	// Draw the merge MDLs. Translucent ones go last so opaque ones can't draw over them.
+	CUtlVector< int > drawOrder;
+	CUtlVector< int > translucentMerges;
+	FOR_EACH_VEC( m_aMergeMDLs, i )
 	{
+		if ( IsMDLTranslucent( m_aMergeMDLs[i].m_MDL.GetStudioHdr() ) )
+			translucentMerges.AddToTail( i );
+		else
+			drawOrder.AddToTail( i );
+	}
+	drawOrder.AddVectorToTail( translucentMerges );
+
+	matrix3x4_t matMergeBoneToWorld[MAXSTUDIOBONES];
+	FOR_EACH_VEC( drawOrder, iOrder )
+	{
+		int iMerge = drawOrder[iOrder];
 		if ( m_aMergeMDLs[iMerge].m_bDisabled )
 			continue;
 
