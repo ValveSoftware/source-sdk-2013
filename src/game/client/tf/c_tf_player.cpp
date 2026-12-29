@@ -4603,6 +4603,11 @@ void C_TFPlayer::OnDataChanged( DataUpdateType_t updateType )
 
 		// See if we should show or hide nemesis icon for this player
 		bool bShouldDisplayNemesisIcon = ( !bShouldShowDuelingIcon && !m_bIsDisplayingIconForIT && ShouldShowNemesisIcon() );
+		if ( m_bIsDisplayingNemesisIcon && m_iOldTeam != GetTeamNumber() )
+		{
+			// the icon is team colored: create it again for the new team
+			ShowNemesisIcon( false );
+		}
 		if ( bShouldDisplayNemesisIcon != m_bIsDisplayingNemesisIcon )
 		{
 			ShowNemesisIcon( bShouldDisplayNemesisIcon );
