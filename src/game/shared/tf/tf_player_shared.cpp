@@ -7033,7 +7033,6 @@ void CTFPlayerShared::OnAddStealthed( void )
 		m_pOuter->ParticleProp()->StopParticlesNamed( "balloontoss_drip", true );
 
 		m_pOuter->UpdateSpyStateChange();
-		m_pOuter->UpdateKillStreakEffects( GetStreak( kTFStreak_Kills ) );
 	}
 #endif
 
@@ -7121,7 +7120,6 @@ void CTFPlayerShared::OnRemoveStealthed( void )
 	if ( bFirstPrediction )
 	{
 		m_pOuter->UpdateSpyStateChange();
-		m_pOuter->UpdateKillStreakEffects( GetStreak( kTFStreak_Kills ) );
 	}
 #endif
 

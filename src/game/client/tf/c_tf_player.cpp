@@ -10054,6 +10054,8 @@ void C_TFPlayer::UpdateSpyStateChange( void )
 		GetActiveWeapon()->PreDataUpdate( DATA_UPDATE_DATATABLE_CHANGED );
 	}
 
+	UpdateKillStreakEffects( m_Shared.GetStreak( CTFPlayerShared::kTFStreak_Kills ) );
+
 	// TranqMark
 	// test : Let Marked spies be seen via the debuff
 	//bool bShow = ( m_Shared.InCond( TF_COND_TRANQ_MARKED )
@@ -10433,6 +10435,10 @@ void C_TFPlayer::UpdateKillStreakEffects( int iCount, bool bKillScored /* = fals
 {
 	const int HIGH_GLOW = 20000;
 
+	bool bDisguisedEnemy = m_Shared.InCond( TF_COND_DISGUISED ) && IsEnemyPlayer();
+	int iDisplayedTeam = m_Shared.GetDisplayedTeam();
+	int iDisplayedClass = bDisguisedEnemy ? m_Shared.GetDisguiseClass() : GetPlayerClass()->GetClassIndex();
+
 	// Staging only hack to test eye glows on players
 	if ( m_pEyeGlowEffect[0] )
 	{
@@ -10450,7 +10456,7 @@ void C_TFPlayer::UpdateKillStreakEffects( int iCount, bool bKillScored /* = fals
 		return;
 
 	// Disguised Spies, Use targets kill streak.  Otherwise nothing
-	if ( m_Shared.InCond( TF_COND_DISGUISED ) )
+	if ( bDisguisedEnemy )
 	{
 		C_TFPlayer *pDisguiseTarget = m_Shared.GetDisguiseTarget();
 		if ( pDisguiseTarget )
@@ -10498,8 +10504,8 @@ void C_TFPlayer::UpdateKillStreakEffects( int iCount, bool bKillScored /* = fals
 	}
 
 	// Play the pop effect on all kills
-	GetVectorColorForParticleSystem( iKillStreakColorIndex, GetTeamNumber() == TF_TEAM_BLUE, false, m_vEyeGlowColor1 );
-	GetVectorColorForParticleSystem( iKillStreakColorIndex, GetTeamNumber() == TF_TEAM_BLUE, true, m_vEyeGlowColor2 );
+	GetVectorColorForParticleSystem( iKillStreakColorIndex, iDisplayedTeam == TF_TEAM_BLUE, false, m_vEyeGlowColor1 );
+	GetVectorColorForParticleSystem( iKillStreakColorIndex, iDisplayedTeam == TF_TEAM_BLUE, true, m_vEyeGlowColor2 );
 
 	// Do not render in first person
 	if ( !pActiveWeapon->IsFirstPersonView() && bKillScored )
@@ -10515,7 +10521,7 @@ void C_TFPlayer::UpdateKillStreakEffects( int iCount, bool bKillScored /* = fals
 			}
 		}
 
-		if ( GetPlayerClass()->GetClassIndex() != TF_CLASS_DEMOMAN )
+		if ( iDisplayedClass != TF_CLASS_DEMOMAN )
 		{
 			iAttachment = LookupAttachment( "eyeglow_L" );
 			if ( iAttachment != INVALID_PARTICLE_ATTACHMENT )
@@ -10565,13 +10571,13 @@ void C_TFPlayer::UpdateKillStreakEffects( int iCount, bool bKillScored /* = fals
 		if ( pSystem )
 		{
 			// Check for TeamColor EyeGlows
-			if ( GetTeamNumber() == TF_TEAM_BLUE && V_stristr( pSystem->pszSystemName, "_teamcolor_red" ))
+			if ( iDisplayedTeam == TF_TEAM_BLUE && V_stristr( pSystem->pszSystemName, "_teamcolor_red" ))
 			{
 				static char pBlue[256];
 				V_StrSubst( pSystem->pszSystemName, "_teamcolor_red", "_teamcolor_blue", pBlue, 256 );
 				pSystem = GetItemSchema()->FindAttributeControlledParticleSystem( pBlue );
 			}
-			else if ( GetTeamNumber() == TF_TEAM_RED && V_stristr( pSystem->pszSystemName, "_teamcolor_blue" ))
+			else if ( iDisplayedTeam == TF_TEAM_RED && V_stristr( pSystem->pszSystemName, "_teamcolor_blue" ))
 			{
 				// Guard against accidentally giving out the blue team color (support tool)
 				static char pRed[256];
@@ -10604,7 +10610,7 @@ void C_TFPlayer::UpdateKillStreakEffects( int iCount, bool bKillScored /* = fals
 				} 
 				
 				// do not put glow on left eye, that is reserved for eyelander
-				if ( GetPlayerClass()->GetClassIndex() != TF_CLASS_DEMOMAN )
+				if ( iDisplayedClass != TF_CLASS_DEMOMAN )
 				{
 					iAttachment = LookupAttachment( "eyeglow_L" );
 					if ( iAttachment != INVALID_PARTICLE_ATTACHMENT )
