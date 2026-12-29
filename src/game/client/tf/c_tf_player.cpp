@@ -2261,6 +2261,11 @@ public:
 				pScriptItem = pItem->GetAttributeContainer()->GetItem();
 			}
 		}
+		else
+		{
+			// Proxy data can be a script created item itself, if we're in a vgui CModelPanel
+			pScriptItem = dynamic_cast< CEconItemView* >( pRend );
+		}
 
 		if ( pScriptItem )
 		{
