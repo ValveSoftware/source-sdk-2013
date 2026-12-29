@@ -26,6 +26,8 @@
 #include "c_tf_player.h"
 #include "tier2/renderutils.h"
 #include "bone_setup.h"
+#include "weapon_parse.h"
+#include "particle_parse.h"
 #include "halloween/tf_weapon_spellbook.h"
 #include "matsys_controls/matsyscontrols.h"
 
@@ -125,6 +127,9 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 	InitPhonemeMappings();
 
 	m_pScene = NULL;
+	m_pPropScene = NULL;
+	m_pszTauntProp = NULL;
+	m_bFiringTauntPropEvents = false;
 	ClearScene();
 	memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
 
@@ -405,6 +410,17 @@ void CTFPlayerModelPanel::ClearScene( void )
 	m_flSceneEndTime = 0;
 	m_flLastTickTime = 0;
 	m_bLoopScene = true;
+
+	if ( m_pPropScene )
+	{
+		delete m_pPropScene;
+	}
+
+	m_pPropScene = NULL;
+	m_flPropSceneTime = 0;
+	m_strPropSequence.Clear();
+	m_flPropSequenceBeganAt = 0;
+	ResetAnimationEventState( &m_PropEventState );
 	//memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
 }
 
@@ -503,10 +519,40 @@ void CTFPlayerModelPanel::FireEvent( const char *pszEventName, const char *pszEv
 {
 	//Plat_DebugString( CFmtStr( "********* ANIM EVENT: %s\n", pszEventName ) );
 
-	if ( V_strcmp( pszEventName, "AE_WPN_HIDE" ) == 0 )
+	if ( m_bFiringTauntPropEvents )
+	{
+		// Taunt: Pool Party's props uniquely use bodygroups that activate during the taunt
+		int iProp = GetTauntPropMergeIndex();
+		if ( iProp >= 0 && m_aMergeMDLs[iProp].m_pStudioHdr && V_strcmp( pszEventName, "AE_CL_CREATE_PARTICLE_EFFECT" ) == 0 )
+		{
+			CreateAnimEventParticle( pszEventOptions, m_aMergeMDLs[iProp].m_pStudioHdr, true );
+		}
+		else if ( iProp >= 0 && m_aMergeMDLs[iProp].m_pStudioHdr && V_strcmp( pszEventName, "AE_CL_BODYGROUP_SET_VALUE" ) == 0 )
+		{
+			char szBodygroup[256];
+			int nValue = 0;
+			if ( sscanf( pszEventOptions, "%255s %d", szBodygroup, &nValue ) == 2 )
+			{
+				int iGroup = ::FindBodygroupByName( m_aMergeMDLs[iProp].m_pStudioHdr, szBodygroup );
+				if ( iGroup >= 0 )
+				{
+					::SetBodygroup( m_aMergeMDLs[iProp].m_pStudioHdr, m_aMergeMDLs[iProp].m_MDL.m_nBody, iGroup, nValue );
+				}
+			}
+		}
+		return;
+	}
+
+	if ( V_strcmp( pszEventName, "AE_CL_CREATE_PARTICLE_EFFECT" ) == 0 )
+	{
+		CreateAnimEventParticle( pszEventOptions, GetRootStudioHdr(), false );
+	}
+	else if ( V_strcmp( pszEventName, "AE_WPN_HIDE" ) == 0 )
 	{
 		int nWeaponIndex = GetMergeMDLIndex( static_cast<IClientRenderable*>(m_pHeldItem) );
-		if ( nWeaponIndex >= 0 )
+
+		// A taunt prop with its own scene isn't the weapon being hidden, it stays out like tf_taunt_prop
+		if ( nWeaponIndex >= 0 && nWeaponIndex != GetTauntPropMergeIndex() )
 		{
 			m_aMergeMDLs[nWeaponIndex].m_bDisabled = true;
 		}
@@ -529,6 +575,7 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 	m_nBody = 0;
 
 	ClearScene();
+	ClearAnimEventParticles();
 
 	//purge weapon attachments
 	m_AttachedModels.Purge();
@@ -690,6 +737,14 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 			if ( pszProp )
 			{
 				LoadAndAttachAdditionalModel( pszProp, pItem );
+
+				// Props with their own scene aren't moved by the player's prop bones
+				const char *pszPropScene = pItem->GetStaticData()->GetTauntData()->GetPropIntroScene( m_iCurrentClassIndex );
+				if ( pszPropScene )
+				{
+					m_pszTauntProp = pszProp;
+					m_pPropScene = LoadSceneForModel( pszPropScene, this, NULL );
+				}
 			}
 
 			// force taunt to equip certain slot
@@ -698,7 +753,7 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 			if ( FindAttribute_UnsafeBitwiseCast<CAttribute_String>( pItem, pAttrDef_TauntForceWeaponSlot, &pszTauntForceWeaponSlotName ) )
 			{
 				int iForceWeaponSlot = StringFieldToInt( pszTauntForceWeaponSlotName, GetItemSchema()->GetWeaponTypeSubstrings() );
-				EquipRequiredLoadoutSlot( iForceWeaponSlot );
+				EquipRequiredWeaponSlot( iForceWeaponSlot );
 			}
 		}
 		else
@@ -781,6 +836,35 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 
 	// update eyeglows
 	m_bUpdateEyeGlows = true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Wields the carried weapon in a weapon slot if a taunt forces one (ex: Spy's Punchline taunt)
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::EquipRequiredWeaponSlot( int iWeaponSlot )
+{
+	// This is the weapon's slot, as Weapon_GetSlot uses on the server, not its loadout slot.
+	// They aren't always the same, like the Spy's revolvers which internally are identified as a "secondary" item slot weapon.
+	FOR_EACH_VEC( m_ItemsToCarry, i )
+	{
+		CEconItemView *pItem = m_ItemsToCarry[i];
+		if ( pItem->GetStaticData()->IsAWearable() )
+			continue;
+
+		// The weapon scripts aren't loaded in the main menu until a map precaches them, so load them here
+		const char *pszWeaponClass = TranslateWeaponEntForClass( pItem->GetStaticData()->GetItemClass(), m_iCurrentClassIndex );
+		WEAPON_FILE_INFO_HANDLE hWpnInfo = GetInvalidWeaponInfoHandle();
+		if ( !pszWeaponClass || !ReadWeaponDataFromFileForSlot( filesystem, pszWeaponClass, &hWpnInfo, GetTFEncryptionKey() ) )
+			continue;
+
+		if ( GetFileWeaponInfoFromHandle( hWpnInfo )->iSlot == iWeaponSlot )
+		{
+			EquipItem( pItem );
+			return;
+		}
+	}
+
+	EquipRequiredLoadoutSlot( iWeaponSlot );
 }
 
 //-----------------------------------------------------------------------------
@@ -1477,6 +1561,8 @@ void CTFPlayerModelPanel::RenderingRootModel( IMatRenderContext *pRenderContext,
 	
 	// Taunt Effects
 	UpdateTauntEffects( pRenderContext, pStudioHdr, mdlHandle, pWorldMatrix );
+
+	UpdateAnimEventParticles( pStudioHdr, pWorldMatrix, false );
 }
 
 CEconItemView *CTFPlayerModelPanel::GetLoadoutItemFromMDLHandle( loadout_positions_t iPosition, MDLHandle_t mdlHandle )
@@ -1515,6 +1601,12 @@ void CTFPlayerModelPanel::RenderingMergedModel( IMatRenderContext *pRenderContex
 {
 	if ( !m_bUseParticle )
 		return;
+
+	int iProp = GetTauntPropMergeIndex();
+	if ( iProp >= 0 && m_aMergeMDLs[iProp].m_MDL.GetMDL() == mdlHandle )
+	{
+		UpdateAnimEventParticles( pStudioHdr, pWorldMatrix, true );
+	}
 	
 	static struct MergeModelSlot_t
 	{
@@ -1980,6 +2072,8 @@ void CTFPlayerModelPanel::SetEyeGlowEffect( const char *pEffectName, Vector vCol
 //-----------------------------------------------------------------------------
 void CTFPlayerModelPanel::InvalidateParticleEffects()
 {
+	ClearAnimEventParticles();
+
 	for ( int i=0; i<ARRAYSIZE(m_aParticleSystems); ++i )
 	{
 		if ( m_aParticleSystems[i] )
@@ -2004,6 +2098,21 @@ void CTFPlayerModelPanel::StartEvent( float currenttime, CChoreoScene *scene, CC
 	CChoreoChannel *channel = event->GetChannel();
 	if ( channel && !channel->GetActive() )
 		return;
+
+	// The prop's scene only moves the prop
+	if ( scene == m_pPropScene )
+	{
+		if ( event->GetType() == CChoreoEvent::SEQUENCE )
+		{
+			m_strPropSequence = event->GetParameters();
+			m_flPropSequenceBeganAt = m_RootMDL.m_MDL.m_flTime;
+		}
+		else if ( event->GetType() == CChoreoEvent::LOOP )
+		{
+			ProcessLoop( scene, event );
+		}
+		return;
+	}
 
 	//Msg( "Got STARTEVENT at %.2f\n", currenttime );
 	//Msg( "%8.4f:  start %s\n", currenttime, event->GetDescription() );
@@ -2075,7 +2184,7 @@ void CTFPlayerModelPanel::StartEvent( float currenttime, CChoreoScene *scene, CC
 //-----------------------------------------------------------------------------
 void CTFPlayerModelPanel::EndEvent( float currenttime, CChoreoScene *scene, CChoreoEvent *event )
 {
-	if ( !event || !event->GetActive() )
+	if ( !event || !event->GetActive() || scene == m_pPropScene )
 		return;
 
 	CChoreoActor *actor = event->GetActor();
@@ -2117,7 +2226,7 @@ void CTFPlayerModelPanel::EndEvent( float currenttime, CChoreoScene *scene, CCho
 //-----------------------------------------------------------------------------
 void CTFPlayerModelPanel::ProcessEvent( float currenttime, CChoreoScene *scene, CChoreoEvent *event )
 {
-	if ( !event || !event->GetActive() )
+	if ( !event || !event->GetActive() || scene == m_pPropScene )
 		return;
 
 	CChoreoActor *actor = event->GetActor();
@@ -2237,6 +2346,14 @@ void CTFPlayerModelPanel::ProcessLoop( CChoreoScene *scene, CChoreoEvent *event 
 
 	//Msg("LOOP: %.2f (%.2f)\n", m_flSceneTime, scene->GetTime() );
 
+	if ( scene == m_pPropScene )
+	{
+		m_flPropSequenceBeganAt += m_flPropSceneTime - backtime;
+		scene->LoopToTime( backtime );
+		m_flPropSceneTime = backtime;
+		return;
+	}
+
 	float flPrevTime = m_flSceneTime;
 	scene->LoopToTime( backtime );
 	m_flSceneTime = backtime;
@@ -2255,6 +2372,126 @@ void CTFPlayerModelPanel::ProcessLoop( CChoreoScene *scene, CChoreoEvent *event 
 			m_SequenceLayers[i].m_flCycleBeganAt += flDelta;
 		}
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: The attached model of a taunt prop with its own scene, or -1
+//-----------------------------------------------------------------------------
+int CTFPlayerModelPanel::GetTauntPropMergeIndex( void )
+{
+	if ( !m_pPropScene || !m_pszTauntProp )
+		return -1;
+
+	MDLHandle_t hProp = vgui::MDLCache()->FindMDL( m_pszTauntProp );
+	int iProp = GetMergeMDLIndex( hProp );
+	vgui::MDLCache()->Release( hProp );
+	return iProp;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Plays the prop scene's sequence on the taunt prop, once its model has loaded
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::UpdateTauntPropSequence( void )
+{
+	if ( !m_pszTauntProp || m_strPropSequence.IsEmpty() )
+		return;
+
+	int iProp = GetTauntPropMergeIndex();
+
+	if ( iProp < 0 || !m_aMergeMDLs[iProp].m_pStudioHdr )
+		return;
+
+	int iSequence = LookupSequence( m_aMergeMDLs[iProp].m_pStudioHdr, m_strPropSequence.Get() );
+	SetMergeMDLSequence( iProp, iSequence, m_flPropSequenceBeganAt );
+
+	m_bFiringTauntPropEvents = true;
+	DoAnimationEvents( m_aMergeMDLs[iProp].m_pStudioHdr, iSequence, m_RootMDL.m_MDL.m_flTime - m_flPropSequenceBeganAt, true, &m_PropEventState, m_aMergeMDLs[iProp].m_MDL.m_flPlaybackRate );
+	m_bFiringTauntPropEvents = false;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Starts a particle from an AE_CL_CREATE_PARTICLE_EFFECT event, like C_BaseAnimating does
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::CreateAnimEventParticle( const char *pszOptions, CStudioHdr *pStudioHdr, bool bOnTauntProp )
+{
+	if ( !m_bUseParticle || !pStudioHdr )
+		return;
+
+	CSplitString splitString( pszOptions, " " );
+	if ( splitString.Count() < 2 )
+		return;
+
+	int iAttachType = GetAttachTypeFromString( splitString[1] );
+	if ( iAttachType == -1 )
+		return;
+
+	int iAttachment = -1;
+	if ( splitString.Count() > 2 )
+	{
+		iAttachment = Studio_FindAttachment( pStudioHdr, splitString[2] );
+		if ( iAttachment < 0 )
+			return;
+	}
+
+	// Effects that maps use are only precached by those maps, and draw nothing until they are
+	g_pParticleSystemMgr->PrecacheParticleSystem( splitString[0] );
+
+	particle_data_t *pData = CreateParticleData( splitString[0] );
+	if ( !pData )
+		return;
+
+	AnimEventParticle_t &particle = m_vecAnimEventParticles[ m_vecAnimEventParticles.AddToTail() ];
+	particle.m_pData = pData;
+	particle.m_iAttachment = iAttachment;
+	particle.m_bFollow = ( iAttachType == PATTACH_POINT_FOLLOW || iAttachType == PATTACH_ABSORIGIN_FOLLOW || iAttachType == PATTACH_ROOTBONE_FOLLOW );
+	particle.m_bOnTauntProp = bOnTauntProp;
+	particle.m_bPlaced = false;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Moves animation event particles with the model they started on, and removes finished ones
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::UpdateAnimEventParticles( CStudioHdr *pStudioHdr, matrix3x4_t *pWorldMatrix, bool bOnTauntProp )
+{
+	FOR_EACH_VEC_BACK( m_vecAnimEventParticles, i )
+	{
+		AnimEventParticle_t &particle = m_vecAnimEventParticles[i];
+		if ( particle.m_bOnTauntProp != bOnTauntProp )
+			continue;
+
+		if ( particle.m_bPlaced && particle.m_pData->m_pParticleSystem->IsFinished() )
+		{
+			SafeDeleteParticleData( &particle.m_pData );
+			m_vecAnimEventParticles.Remove( i );
+			continue;
+		}
+
+		if ( particle.m_bPlaced && !particle.m_bFollow )
+		{
+			particle.m_pData->m_bIsUpdateToDate = true;
+			continue;
+		}
+
+		CUtlVector< int > vecAttachments;
+		if ( particle.m_iAttachment >= 0 )
+		{
+			vecAttachments.AddToTail( particle.m_iAttachment );
+		}
+		particle.m_pData->UpdateControlPoints( pStudioHdr, pWorldMatrix, vecAttachments );
+		particle.m_bPlaced = true;
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Removes all particles started by animation events
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::ClearAnimEventParticles( void )
+{
+	FOR_EACH_VEC( m_vecAnimEventParticles, i )
+	{
+		SafeDeleteParticleData( &m_vecAnimEventParticles[i].m_pData );
+	}
+	m_vecAnimEventParticles.RemoveAll();
 }
 
 //-----------------------------------------------------------------------------
@@ -2417,6 +2654,12 @@ void CTFPlayerModelPanel::SetupFlexWeights( void )
 		m_pScene->Think( m_flSceneTime );
 	}
 
+	if ( m_pPropScene )
+	{
+		m_pPropScene->Think( m_flPropSceneTime );
+		UpdateTauntPropSequence();
+	}
+
 	ProcessVisemes( m_PhonemeClasses );
 
 	if ( m_pScene )
@@ -2429,6 +2672,7 @@ void CTFPlayerModelPanel::SetupFlexWeights( void )
 
 		m_flSceneTime += (m_RootMDL.m_MDL.m_flTime - m_flLastTickTime);
 		m_flSceneTime = Max( m_flSceneTime, -SCENE_LERP_TIME );
+		m_flPropSceneTime += (m_RootMDL.m_MDL.m_flTime - m_flLastTickTime);
 		m_flLastTickTime = m_RootMDL.m_MDL.m_flTime;
 
 		if ( m_flSceneEndTime > FLT_EPSILON && m_flSceneTime > m_flSceneEndTime )
@@ -2436,6 +2680,11 @@ void CTFPlayerModelPanel::SetupFlexWeights( void )
 			bool bLoopScene = m_bLoopScene;
 			char filename[MAX_PATH];
 			V_strcpy_safe( filename, m_pScene->GetFilename() );
+			char propFilename[MAX_PATH] = "";
+			if ( m_pPropScene )
+			{
+				V_strcpy_safe( propFilename, m_pPropScene->GetFilename() );
+			}
 
 			SetSequenceLayers( NULL, 0 );
 			ClearScene();
@@ -2443,6 +2692,10 @@ void CTFPlayerModelPanel::SetupFlexWeights( void )
 			if ( bLoopScene )
 			{
 				m_pScene = LoadSceneForModel( filename, this, &m_flSceneEndTime );
+				if ( propFilename[0] )
+				{
+					m_pPropScene = LoadSceneForModel( propFilename, this, NULL );
+				}
 			}
 			else
 			{

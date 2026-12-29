@@ -491,7 +491,21 @@ void CMDLPanel::OnPaint3D()
 		if ( pMergeHdr != NULL )
 		{
 			CStudioHdr &mergeHdr = *pMergeHdr;
-			m_aMergeMDLs[iMerge].m_MDL.SetupBonesWithBoneMerge( &mergeHdr, pMergeBoneToWorld, &studioHdr, pBoneToWorld, m_RootMDL.m_MDLToWorld );		
+			if ( m_aMergeMDLs[iMerge].m_nOwnSequence >= 0 )
+			{
+				MDLSquenceLayer_t sequenceLayer;
+				sequenceLayer.m_nSequenceIndex = m_aMergeMDLs[iMerge].m_nOwnSequence;
+				sequenceLayer.m_flWeight = 1.0f;
+				sequenceLayer.m_bNoLoop = true;
+				sequenceLayer.m_flCycleBeganAt = m_aMergeMDLs[iMerge].m_flOwnSequenceBeganAt;
+
+				m_aMergeMDLs[iMerge].m_MDL.m_flTime = m_RootMDL.m_MDL.m_flTime;
+				m_aMergeMDLs[iMerge].m_MDL.SetUpBones( m_RootMDL.m_MDLToWorld, mergeHdr.numbones(), pMergeBoneToWorld, NULL, &sequenceLayer, 1 );
+			}
+			else
+			{
+				m_aMergeMDLs[iMerge].m_MDL.SetupBonesWithBoneMerge( &mergeHdr, pMergeBoneToWorld, &studioHdr, pBoneToWorld, m_RootMDL.m_MDLToWorld );
+			}
 
 			pOverrideMaterial = GetOverrideMaterial( m_aMergeMDLs[iMerge].m_MDL.GetMDL() );
 			if ( pOverrideMaterial != NULL ) 
@@ -724,7 +738,7 @@ void CMDLPanel::DoAnimationEvents()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float flTime, bool bNoLoop, MDLAnimEventState_t *pEventState )
+void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float flTime, bool bNoLoop, MDLAnimEventState_t *pEventState, float flPlaybackRate /*= -1.0f*/ )
 {
 	if ( nSeqNum < 0 || nSeqNum >= pStudioHdr->GetNumSeq() )
 	{
@@ -744,7 +758,12 @@ void CMDLPanel::DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float fl
 	{
 		nFrameCount = 1;
 	}
-	float flEventCycle = ( flTime * m_RootMDL.m_MDL.m_flPlaybackRate ) / nFrameCount;
+	if ( flPlaybackRate < 0.0f )
+	{
+		flPlaybackRate = m_RootMDL.m_MDL.m_flPlaybackRate;
+	}
+
+	float flEventCycle = ( flTime * flPlaybackRate ) / nFrameCount;
 	//Plat_DebugString( CFmtStr("Event cycle: %f, playback rate: %f, frame count: %d\n", flEventCycle, m_RootMDL.m_MDL.m_flPlaybackRate, nFrameCount ) );
 	if ( bNoLoop )
 	{
@@ -856,12 +875,36 @@ void CMDLPanel::SetMergeMDL( MDLHandle_t handle, void *pProxyData, int nSkin /*=
 	SetIdentityMatrix( m_aMergeMDLs[iIndex].m_MDLToWorld );
 
 	m_aMergeMDLs[iIndex].m_bDisabled = false;
+	m_aMergeMDLs[iIndex].m_nOwnSequence = -1;
+	m_aMergeMDLs[iIndex].m_flOwnSequenceBeganAt = 0.0f;
 
 	m_aMergeMDLs[iIndex].m_pStudioHdr = new CStudioHdr( m_aMergeMDLs[iIndex].m_MDL.GetStudioHdr(), g_pMDLCache );
 	m_aMergeMDLs[iIndex].m_unMdlCacheSerial = vgui::ivgui()->GetMdlCacheSerial();
 
 	// Need to invalidate the layout so the panel will adjust is LookAt for the new model.
 	InvalidateLayout();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Plays a sequence on a merged model from the root's origin, instead of bone merging it.
+//			A sequence of -1 bone merges it again.
+//-----------------------------------------------------------------------------
+void CMDLPanel::SetMergeMDLSequence( int iMerge, int nSequence, float flCycleBeganAt )
+{
+	if ( !m_aMergeMDLs.IsValidIndex( iMerge ) )
+		return;
+
+	MDLData_t &mergeMDL = m_aMergeMDLs[iMerge];
+	mergeMDL.m_nOwnSequence = nSequence;
+	mergeMDL.m_flOwnSequenceBeganAt = flCycleBeganAt;
+
+	CStudioHdr *pMergeHdr = mergeMDL.m_pStudioHdr;
+	if ( nSequence >= 0 && pMergeHdr && nSequence < pMergeHdr->GetNumSeq() )
+	{
+		mstudioseqdesc_t &seqdesc = pMergeHdr->pSeqdesc( nSequence );
+		mstudioanimdesc_t &animdesc = pMergeHdr->pAnimdesc( pMergeHdr->iRelativeAnim( nSequence, seqdesc.anim( 0, 0 ) ) );
+		mergeMDL.m_MDL.m_flPlaybackRate = animdesc.fps;
+	}
 }
 
 //-----------------------------------------------------------------------------

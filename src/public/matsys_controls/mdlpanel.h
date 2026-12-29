@@ -93,6 +93,7 @@ public:
 	MDLHandle_t SetMergeMDL( const char *pMDLName, void *pProxyData = NULL, int nSkin = -1 );
 	int		GetMergeMDLIndex( void *pProxyData );
 	int		GetMergeMDLIndex( MDLHandle_t handle );
+	void	SetMergeMDLSequence( int iMerge, int nSequence, float flCycleBeganAt );
 	CMDL	*GetMergeMDL(MDLHandle_t handle );
 	void	ClearMergeMDLs( void );
 	void	ValidateMDLs( void );
@@ -107,7 +108,7 @@ public:
 
 	// Events
 	void DoAnimationEvents();
-	void DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float flTime, bool bNoLoop, MDLAnimEventState_t *pEventState );
+	void DoAnimationEvents( CStudioHdr *pStudioHdr, int nSeqNum, float flTime, bool bNoLoop, MDLAnimEventState_t *pEventState, float flPlaybackRate = -1.0f );
 	virtual void FireEvent( const char *pszEventName, const char *pszEventOptions );
 	void ResetAnimationEventState( MDLAnimEventState_t *pEventState );
 
@@ -123,6 +124,8 @@ protected:
 		float		m_flCycleStartTime;
 		CStudioHdr	*m_pStudioHdr;
 		uint32		m_unMdlCacheSerial;
+		int			m_nOwnSequence;			// If set, plays this from the root's origin instead of being bone merged
+		float		m_flOwnSequenceBeganAt;
 	};
 
 	MDLData_t				m_RootMDL;
