@@ -202,6 +202,7 @@ private:
 	const char *m_szAccuracySound;
 	bool m_bEffectsThinking;
 	bool m_bFullRageEffect;
+	int  m_iPrevWeaponState;
 
 	class FlameEffect_t
 	{
