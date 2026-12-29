@@ -1332,7 +1332,7 @@ void CEconItemDescription::Generate_ItemLevelDesc_Default( const CLocalizationPr
 						int nItemLevel = 0;
 						if ( steamapicontext && steamapicontext->SteamUser() )
 						{
-							MapInfo_GetDonationAmount( steamapicontext->SteamUser()->GetSteamID().GetAccountID(), pMap->pszMapName );
+							nItemLevel = MapInfo_GetDonationAmount( steamapicontext->SteamUser()->GetSteamID().GetAccountID(), pMap->pszMapName );
 						}
 
 						MapStats_t &mapStats = GetMapStats( pMap->GetStatsIdentifier() );
