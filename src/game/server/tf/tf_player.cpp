@@ -10695,7 +10695,7 @@ int CTFPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 					Vector vecOrigin = info.GetDamagePosition();
 					CPVSFilter filter( vecOrigin );
 					TE_TFParticleEffect( filter, 0.0, "peejar_impact_small", vecOrigin, vec3_angle );
-					m_Shared.AddCond( TF_COND_URINE, flJarateTime );
+					m_Shared.AddCond( TF_COND_URINE, flJarateTime, pTFAttacker );
 
 					if ( pTFAttacker )
 					{
