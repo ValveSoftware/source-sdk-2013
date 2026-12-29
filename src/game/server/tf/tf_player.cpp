@@ -127,6 +127,7 @@
 #include "tf_logic_halloween_2014.h"
 #include "tf_logic_player_destruction.h"
 #include "tf_weapon_slap.h"
+#include "tf_weapon_rocketpack.h"
 #include "func_croc.h"
 #include "tf_weapon_bonesaw.h"
 #include "pointhurt.h"
@@ -18368,8 +18369,17 @@ void CTFPlayer::HandleWeaponSlotAfterTaunt()
 			m_Shared.m_iKillCountSinceLastDeploy++;
 		}
 
-		// switch back to the active weapon before taunting
-		Weapon_Switch( Weapon_GetSlot( m_iPreTauntWeaponSlot ) );
+		CBaseCombatWeapon *pWeapon = Weapon_GetSlot( m_iPreTauntWeaponSlot );
+		if ( !Weapon_Switch( pWeapon ) && pWeapon == GetActiveWeapon() && m_Shared.m_flHolsterAnimTime == 0.f && IsAlive() )
+		{
+			// A taunt can block the delayed switch after the Thermal Thruster has retracted.
+			// Redeploy the still-active pack without changing the player's last weapon.
+			CTFRocketPack *pRocketPack = dynamic_cast< CTFRocketPack * >( pWeapon );
+			if ( pRocketPack && !pRocketPack->IsEnabled() )
+			{
+				pRocketPack->Deploy();
+			}
+		}
 		m_iPreTauntWeaponSlot = -1;
 	}
 }
