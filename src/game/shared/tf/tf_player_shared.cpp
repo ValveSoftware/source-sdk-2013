@@ -14159,7 +14159,11 @@ void CTFPlayerShared::UpdateCloakMeter( void )
 			// Motion cloak: drain based on our movement rate.
 			Vector vVel = m_pOuter->GetAbsVelocity();
 			float fSpdSqr = vVel.LengthSqr();
-			if ( fSpdSqr == 0.f )
+			// Sinking against an uneven floor can leave a stationary Spy drifting slightly.
+			const bool bWaterDrift = fSpdSqr < 1.f && m_pOuter->GetWaterLevel() >= WL_Waist &&
+				( m_pOuter->GetFlags() & FL_ONGROUND ) &&
+				!( m_pOuter->m_nButtons & ( IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT | IN_JUMP ) );
+			if ( fSpdSqr == 0.f || bWaterDrift )
 			{
 				if ( gpGlobals->curtime - m_flLastStealthExposeTime > 1.f )
 				{
