@@ -1399,6 +1399,8 @@ Vector CTFPlayerModelPanel::GetZoomOffset()
 	return m_bZoomedToHead ? -vecOffset : vecOffset;
 }
 
+extern float GetAutoPlayTime( void );
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -1407,6 +1409,15 @@ void CTFPlayerModelPanel::PrePaint3D( IMatRenderContext *pRenderContext )
 	if ( g_PlayerPreviewEffect.GetEffect() == C_TFPlayerPreviewEffect::PREVIEW_EFFECT_UBER )
 	{
 		modelrender->ForcedMaterialOverride( *g_PlayerPreviewEffect.GetInvulnMaterialRef() );
+	}
+
+	// Cosmetics play their model's own animation in game, but taunt props don't
+	FOR_EACH_VEC( m_aMergeMDLs, i )
+	{
+		if ( GetLoadoutItemFromMDLHandle( LOADOUT_POSITION_HEAD, m_aMergeMDLs[i].m_MDL.GetMDL() ) )
+		{
+			m_aMergeMDLs[i].m_MDL.m_flTime = GetAutoPlayTime();
+		}
 	}
 
 	BaseClass::PrePaint3D( pRenderContext );
