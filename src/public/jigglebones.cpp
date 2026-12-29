@@ -25,6 +25,15 @@ ConVar cl_jiggle_bone_debug_pitch_constraints( "cl_jiggle_bone_debug_pitch_const
 
 ConVar cl_jiggle_bone_framerate_cutoff( "cl_jiggle_bone_framerate_cutoff", "20", 0, "Skip jiggle bone simulation if framerate drops below this value (frames/second)" );
 
+//-----------------------------------------------------------------------------
+// Purpose: Shortest distance between two angles, in radians
+//-----------------------------------------------------------------------------
+static float JiggleAngleDistance( float a, float b )
+{
+	float flDist = fmod( fabs( a - b ), 2.0f * M_PI_F );
+	return ( flDist > M_PI_F ) ? 2.0f * M_PI_F - flDist : flDist;
+}
+
 
 //-----------------------------------------------------------------------------
 JiggleData * CJiggleBones::GetJiggleData( int bone, float currenttime, const Vector &initBasePos, const Vector &initTipPos )
@@ -218,17 +227,11 @@ void CJiggleBones::BuildJiggleTransformations( int boneIndex, float currenttime,
 				bool isAtLimit = false;
 				float yaw = 0.0f;
 
-				if ( yawError < jiggleInfo->minYaw )
+				if ( yawError < jiggleInfo->minYaw || yawError > jiggleInfo->maxYaw )
 				{
-					// at angular limit
+					// at angular limit - use the nearest one, wrapping around
 					isAtLimit = true;
-					yaw = jiggleInfo->minYaw;
-				}
-				else if ( yawError > jiggleInfo->maxYaw )
-				{
-					// at angular limit
-					isAtLimit = true;
-					yaw = jiggleInfo->maxYaw;
+					yaw = ( JiggleAngleDistance( yawError, jiggleInfo->minYaw ) < JiggleAngleDistance( yawError, jiggleInfo->maxYaw ) ) ? jiggleInfo->minYaw : jiggleInfo->maxYaw;
 				}
 
 				if ( isAtLimit )
@@ -289,8 +292,8 @@ void CJiggleBones::BuildJiggleTransformations( int boneIndex, float currenttime,
 									   DotProduct( limitUp, along ),
 									   DotProduct( limitForward, along ) );
 
-					// clip to limit plane
-					data->tipPos = goalBasePosition + limitAlong.y * limitUp + limitAlong.z * limitForward;
+					// clip to limit plane, keeping the tip on the limit's side
+					data->tipPos = goalBasePosition + limitAlong.y * limitUp + FastSqrt( limitAlong.x * limitAlong.x + limitAlong.z * limitAlong.z ) * limitForward;
 
 					// removed friction and velocity clipping against constraint - was causing simulation blowups (MSB 12/9/2010)
 					data->tipVel.Zero();
@@ -316,17 +319,11 @@ void CJiggleBones::BuildJiggleTransformations( int boneIndex, float currenttime,
 				bool isAtLimit = false;
 				float pitch = 0.0f;
 
-				if ( pitchError < jiggleInfo->minPitch )
+				if ( pitchError < jiggleInfo->minPitch || pitchError > jiggleInfo->maxPitch )
 				{
-					// at angular limit
+					// at angular limit - use the nearest one, wrapping around
 					isAtLimit = true;
-					pitch = jiggleInfo->minPitch;
-				}
-				else if ( pitchError > jiggleInfo->maxPitch )
-				{
-					// at angular limit
-					isAtLimit = true;
-					pitch = jiggleInfo->maxPitch;
+					pitch = ( JiggleAngleDistance( pitchError, jiggleInfo->minPitch ) < JiggleAngleDistance( pitchError, jiggleInfo->maxPitch ) ) ? jiggleInfo->minPitch : jiggleInfo->maxPitch;
 				}
 
 				if ( isAtLimit )
@@ -387,8 +384,8 @@ void CJiggleBones::BuildJiggleTransformations( int boneIndex, float currenttime,
 									   DotProduct( limitUp, along ),
 									   DotProduct( limitForward, along ) );
 
-					// clip to limit plane
-					data->tipPos = goalBasePosition + limitAlong.x * limitLeft + limitAlong.z * limitForward;
+					// clip to limit plane, keeping the tip on the limit's side
+					data->tipPos = goalBasePosition + limitAlong.x * limitLeft + FastSqrt( limitAlong.y * limitAlong.y + limitAlong.z * limitAlong.z ) * limitForward;
 
 					// removed friction and velocity clipping against constraint - was causing simulation blowups (MSB 12/9/2010)
 					data->tipVel.Zero();
