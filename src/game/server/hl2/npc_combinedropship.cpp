@@ -902,10 +902,10 @@ void CNPC_CombineDropship::Spawn( void )
 		m_hContainer = (CBaseAnimating*)CreateEntityByName( "npc_strider" );
 		m_hContainer->SetAbsOrigin( GetAbsOrigin() - Vector( 0, 0 , 100 ) );
 		m_hContainer->SetAbsAngles( GetAbsAngles() );
-		m_hContainer->SetParent(this, 0);
 		m_hContainer->SetOwnerEntity(this);
 		m_hContainer->Spawn();
 		m_hContainer->SetAbsOrigin( GetAbsOrigin() - Vector( 0, 0 , 100 ) );
+		m_hContainer->SetParent(this, 0);
 		break;
 
 	case CRATE_APC:
