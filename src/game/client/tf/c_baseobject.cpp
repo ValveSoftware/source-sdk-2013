@@ -188,6 +188,7 @@ void C_BaseObject::OnDataChanged( DataUpdateType_t updateType )
 	if ( !m_bWasPlacing && m_bPlacing )
 	{
 		m_iLastPlacementPosValid = -1;
+		DestroyBoneAttachments();
 	}
 
 	// Did we just finish building?
@@ -290,6 +291,12 @@ void C_BaseObject::OnDataChanged( DataUpdateType_t updateType )
 void C_BaseObject::SetDormant( bool bDormant )
 {
 	BaseClass::SetDormant( bDormant );
+
+	// Carried buildings are not sent to other players
+	if ( bDormant )
+	{
+		DestroyBoneAttachments();
+	}
 	//ENTITY_PANEL_ACTIVATE( "analyzed_object", !bDormant );
 }
 
