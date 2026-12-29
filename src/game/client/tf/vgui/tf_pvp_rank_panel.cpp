@@ -720,7 +720,7 @@ void CPvPRankPanel::BeginRatingLerp()
 			return;
 
 		GCSDK::CGCClientSharedObjectTypeCache *pTypeCache = pSOCache->FindTypeCache( CXPSource::k_nTypeID );
-		if ( pTypeCache && !BIsInPlacement() )
+		if ( pTypeCache && !BIsInPlacement() && m_bShowProgress )
 		{
 			CUtlVector< CXPSource* > vecSources;
 
