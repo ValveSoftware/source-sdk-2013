@@ -515,6 +515,9 @@ protected:
 	bool						m_bResetTeamScores;
 	bool						m_bResetPlayerScores;
 	bool						m_bResetRoundsPlayed;
+#ifdef TF_DLL
+	bool						m_bPlayerScoresResetThisRestart = false;
+#endif
 
 	// Stalemate
 	EHANDLE						m_hPreviousActiveTimer;

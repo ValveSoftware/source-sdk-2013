@@ -15153,7 +15153,9 @@ void CTFGameRules::RoundRespawn( void )
 		pTeam->SetFlagCaptures( 0 );
 	}
 
-	if ( !IsMannVsMachineMode() )
+	// Clients may still have the previous round's values when the reset arrives.
+	// Don't add them back on a restart that cleared player scores.
+	if ( !IsMannVsMachineMode() && !m_bPlayerScoresResetThisRestart )
 	{
 		IGameEvent *event = gameeventmanager->CreateEvent( "scorestats_accumulated_update" );
 		if ( event )
