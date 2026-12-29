@@ -2837,7 +2837,7 @@ int CCaptureFlag::GetMaxReturnTime( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CCaptureFlag::AddPointValue( int nPoints )
+void CCaptureFlag::AddPointValue( int nPoints, bool bFirePickupEvent )
 { 
 	m_nPointValue += nPoints;
 
@@ -2854,7 +2854,7 @@ void CCaptureFlag::AddPointValue( int nPoints )
             m_flLastResetDuration = GetMaxReturnTime();
 		}
 
-		if ( nPoints > 0 )
+		if ( bFirePickupEvent && nPoints > 0 )
 		{
 			pEvent = gameeventmanager->CreateEvent( "teamplay_flag_event" );
 			if ( pEvent )
