@@ -1556,11 +1556,11 @@ void CHudMainMenuOverride::UpdateNotifications()
 		bool bBlinkNotifications = bHasNotifications && m_pNotificationsShowPanel->IsVisible();
 		if ( bBlinkNotifications )
 		{
-			g_pClientMode->GetViewportAnimationController()->StartAnimationSequence( m_pNotificationsShowPanel, "HasNotificationsBlink" );
+			g_pClientMode->GetViewportAnimationController()->StartAnimationSequence( m_pNotificationsShowPanel, "HasNotificationsBlink", false );
 		}
 		else
 		{
-			g_pClientMode->GetViewportAnimationController()->StartAnimationSequence( m_pNotificationsShowPanel, "HasNotificationsBlinkStop" );
+			g_pClientMode->GetViewportAnimationController()->StartAnimationSequence( m_pNotificationsShowPanel, "HasNotificationsBlinkStop", false );
 		}
 	}
 
