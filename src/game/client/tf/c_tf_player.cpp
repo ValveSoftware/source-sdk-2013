@@ -10224,13 +10224,17 @@ void C_TFPlayer::CreateBoneAttachmentsFromWearables( C_TFRagdoll *pRagdoll, bool
 				continue;
 		}
 
-		C_EconWearableGib *pAttachment = new C_EconWearableGib;
-		if ( !pAttachment )
-			return;
-
 		const char *pszModelName = modelinfo->GetModelName( pItem->GetModel() );
 		if ( !pszModelName || pszModelName[ 0 ] == '\0' || pszModelName[ 0 ] == '?' )
 			continue;
+
+		// Skip botkiller attachments!
+		if ( V_stristr( pszModelName, "models/player/items/mvm_loot/" ) && V_stristr( pszModelName, "/fob_" ) )
+			continue;
+
+		C_EconWearableGib *pAttachment = new C_EconWearableGib;
+		if ( !pAttachment )
+			return;
 
 		// We need to set the item now, so that it can pull data out during Initialize();
 		if ( pEconItemView )
