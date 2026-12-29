@@ -500,9 +500,15 @@ const char* g_modelWhiteList[] =
 	"models/player/items/mvm_loot/all_class/mvm_flask_build.mdl",
 
 	TF_WEAPON_TAUNT_FRONTIER_JUSTICE_GUITAR_MODEL,
+	"models/player/items/pyro/mtp_bubble_wand.mdl",
+	"models/player/items/taunts/matchbox/matchbox.mdl",
 
 	"models/workshop/weapons/c_models/c_paratooper_pack/c_paratrooper_pack.mdl",
 	"models/workshop/weapons/c_models/c_paratooper_pack/c_paratrooper_pack_open.mdl",
+
+	"models/workshop/weapons/c_models/c_caber/c_caber_exploded.mdl",
+
+	"models/passtime/ball/passtime_ball_halloween.mdl",
 
 };
 
