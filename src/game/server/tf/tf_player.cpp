@@ -19441,7 +19441,9 @@ void CTFPlayer::ModifyOrAppendCriteria( AI_CriteriaSet& criteriaSet )
 						iVisibleTeam = pTFPlayer->m_Shared.GetDisguiseTeam();
 					}
 
-					if ( iVisibleTeam != GetTeamNumber() )
+					// Use the disguise team when speaking as the disguised class.
+					const int iSpeakerTeam = m_bSpeakingConceptAsDisguisedSpy ? m_Shared.GetDisguiseTeam() : GetTeamNumber();
+					if ( iVisibleTeam != iSpeakerTeam )
 					{
 						criteriaSet.AppendCriteria( "crosshair_enemy", "yes" );
 					}
