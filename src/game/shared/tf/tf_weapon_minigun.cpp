@@ -193,6 +193,12 @@ void CTFMinigun::ItemPostFrame( void )
 	// Prevent base code from ever playing empty sounds, minigun handles them manually.
 	m_flNextEmptySoundTime = gpGlobals->curtime + 1.0;
 
+	CTFPlayer *pPlayer = GetTFPlayerOwner();
+	if ( pPlayer && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
+	{
+		m_flLastAmmoDrainTime = gpGlobals->curtime;
+	}
+
 #ifdef GAME_DLL
 	CBasePlayer *pOwner = GetPlayerOwner();
 	if ( pOwner )
