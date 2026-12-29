@@ -221,6 +221,7 @@ private:
 	{
 		vgui::EditablePanel *pPanel;
 		bool		bOnlyInGame;
+		bool		bNotInGame;
 		bool		bOnlyInReplay;
 		bool		bOnlyAtMenu;
 		bool		bIsVisible;
