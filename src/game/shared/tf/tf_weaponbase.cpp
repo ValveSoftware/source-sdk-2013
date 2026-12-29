@@ -3318,7 +3318,8 @@ bool CTFWeaponBase::OnInternalDrawModel( ClientModelRenderInfo_t *pInfo )
 	// Correct the ambient lighting position to match our owner entity
 	if ( GetOwner() && pInfo )
 	{
-		pInfo->pLightingOrigin = &( GetOwner()->WorldSpaceCenter() );
+		C_BasePlayer *pPlayer = ToBasePlayer( GetOwner() );
+		pInfo->pLightingOrigin = pPlayer ? pPlayer->GetItemLightingOrigin() : &( GetOwner()->WorldSpaceCenter() );
 	}
 
 	return BaseClass::OnInternalDrawModel( pInfo );

@@ -1977,7 +1977,21 @@ bool CEconEntity::OnInternalDrawModel( ClientModelRenderInfo_t *pInfo )
 	// Correct the ambient lighting position to match our owner entity
 	if ( GetOwnerEntity() && pInfo )
 	{
-		pInfo->pLightingOrigin = &( GetOwnerEntity()->WorldSpaceCenter() );
+		C_BasePlayer *pPlayerOwner = ToBasePlayer( GetOwnerEntity() );
+		if ( !pPlayerOwner )
+		{
+			pInfo->pLightingOrigin = &( GetOwnerEntity()->WorldSpaceCenter() );
+		}
+		else if ( GetMoveParent() == pPlayerOwner )
+		{
+			// Lit like the owner's body while on it
+			pInfo->pLightingOrigin = pPlayerOwner->GetItemLightingOrigin();
+		}
+		else if ( GetMoveParent() )
+		{
+			// On the viewmodel
+			pInfo->pLightingOrigin = &( GetOwnerEntity()->WorldSpaceCenter() );
+		}
 	}
 
 	DrawEconEntityAttachedModels( this, this, pInfo, kAttachedModelDisplayFlag_WorldModel );
