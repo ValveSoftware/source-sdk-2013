@@ -303,8 +303,8 @@ public:
 	// It does have a base, but we'll never network anything below here..
 	DECLARE_CLASS( CTraceFilterIgnoreObjects, CTraceFilterSimple );
 
-	CTraceFilterIgnoreObjects( const IHandleEntity *passentity, int collisionGroup )
-		: CTraceFilterSimple( passentity, collisionGroup )
+	CTraceFilterIgnoreObjects( const IHandleEntity *passentity, int collisionGroup, int iIgnoreTeam = TEAM_INVALID )
+		: CTraceFilterSimple( passentity, collisionGroup ), m_iIgnoreTeam( iIgnoreTeam )
 	{
 	}
 
@@ -315,8 +315,14 @@ public:
 		if ( pEntity && pEntity->IsBaseObject() )
 			return false;
 
+		// teammates can stand inside each other, don't let one hide a wall behind them
+		if ( pEntity && pEntity->IsPlayer() && ( pEntity->GetTeamNumber() == m_iIgnoreTeam ) )
+			return false;
+
 		return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
 	}
+
+	int m_iIgnoreTeam;
 };
 
 #endif // TF_WEAPON_FLAMETHROWER_H

@@ -670,6 +670,16 @@ bool CTFFlameManager::ShouldCollide( CBaseEntity *pEnt ) const
 	return true;
 }
 
+bool CTFFlameManager::CanPointHitEntity( const tf_point_t *pPoint, CBaseEntity *pEnt ) const
+{
+	// the flame's box is wider than thin walls and doors, so don't burn what's on the other side of one
+	Vector vecTarget;
+	pEnt->CollisionProp()->CalcNearestPoint( pPoint->m_vecPosition, &vecTarget );
+	trace_t trWall;
+	UTIL_TraceLine( pPoint->m_vecPosition, vecTarget, MASK_SOLID, this, COLLISION_GROUP_DEBRIS, &trWall );
+	return !trWall.startsolid && ( ( trWall.fraction >= 1.f ) || ( trWall.m_pEnt == pEnt ) );
+}
+
 void CTFFlameManager::OnCollide( CBaseEntity *pEnt, int iPointIndex )
 {
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
@@ -1094,6 +1104,14 @@ bool CTFFlameManager::OnPointHitWall( tf_point_t *pPoint, Vector &vecNewPos, Vec
 
 	// offset in a new direction
 	vecNewPos += ( 1.f - tr.fraction ) * flDT * vecNewDirVelocity;
+
+	// the slide above isn't traced, so it can carry the flame through a thin wall or door; stop it at the wall
+	trace_t trSlide;
+	UTIL_TraceLine( tr.endpos, vecNewPos, MASK_SOLID, this, COLLISION_GROUP_DEBRIS, &trSlide );
+	if ( !trSlide.startsolid && ( trSlide.fraction < 1.f ) )
+	{
+		vecNewPos = trSlide.endpos + GetRadius( pFlame ) * trSlide.plane.normal;
+	}
 
 	return false;
 }

@@ -725,7 +725,7 @@ void CTFFlameThrower::PrimaryAttack()
 	trace_t trace;	
 	Vector vecEye = pOwner->EyePosition();
 	Vector vecMuzzlePos = GetVisualMuzzlePos();
-	CTraceFilterIgnoreObjects traceFilter( this, COLLISION_GROUP_NONE );
+	CTraceFilterIgnoreObjects traceFilter( this, COLLISION_GROUP_NONE, pOwner->GetTeamNumber() );
 	UTIL_TraceLine( vecEye, vecMuzzlePos, MASK_SOLID, &traceFilter, &trace );
 	if ( trace.fraction < 1.0 && ( !trace.m_pEnt || trace.m_pEnt->m_takedamage == DAMAGE_NO ) )
 	{
