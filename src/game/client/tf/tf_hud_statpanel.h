@@ -101,6 +101,7 @@ private:
 	bool						m_bStatsChanged;
 	bool						m_bLocalFileTrusted;		// do we believe our local stats data file has not been tampered with
 	CTFClassImage				*m_pClassImage;
+	int							m_iClassImageClass;			// the class shown in m_pClassImage
 
 	bool						m_bShouldBeVisible;
 };
