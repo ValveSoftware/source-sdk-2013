@@ -814,6 +814,7 @@ void CWeaponCrossbow::DoLoadEffect( void )
 	data.m_nEntIndex = pViewModel->entindex();
 #endif
 	data.m_nAttachmentIndex = 1;
+	data.m_vOrigin = pViewModel->GetAbsOrigin();
 
 	DispatchEffect( "CrossbowLoad", data );
 

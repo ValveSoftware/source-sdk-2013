@@ -1757,6 +1757,7 @@ void CNPC_CombineGunship::DoMuzzleFlash( void )
 
 	data.m_nAttachmentIndex = LookupAttachment( "muzzle" );
 	data.m_nEntIndex = entindex();
+	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "GunshipMuzzleFlash", data );
 }
 

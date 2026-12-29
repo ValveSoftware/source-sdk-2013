@@ -2159,6 +2159,7 @@ void CFuncTank::DoMuzzleFlash( void )
 			CEffectData data;
 			data.m_nAttachmentIndex = m_nBarrelAttachment;
 			data.m_nEntIndex = pAnim->entindex();
+			data.m_vOrigin = pAnim->GetAbsOrigin();
 			
 			// FIXME: Create a custom entry here!
 			DispatchEffect( "ChopperMuzzleFlash", data );
@@ -2170,6 +2171,7 @@ void CFuncTank::DoMuzzleFlash( void )
 			data.m_nAttachmentIndex = m_nBarrelAttachment;
 			data.m_flScale = 1.0f;
 			data.m_fFlags = MUZZLEFLASH_COMBINE;
+			data.m_vOrigin = pAnim->GetAbsOrigin();
 
 			DispatchEffect( "MuzzleFlash", data );
 		}
@@ -2963,6 +2965,7 @@ void CFuncTankAirboatGun::DoMuzzleFlash( void )
 		data.m_nEntIndex = m_hAirboatGunModel->entindex();
 		data.m_nAttachmentIndex = m_nGunBarrelAttachment;
 		data.m_flScale = 1.0f;
+		data.m_vOrigin = m_hAirboatGunModel->GetAbsOrigin();
 		DispatchEffect( "AirboatMuzzleFlash", data );
 	}
 }

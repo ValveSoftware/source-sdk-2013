@@ -3793,6 +3793,7 @@ void CNPC_Strider::DoMuzzleFlash( void )
 
 	data.m_nAttachmentIndex = LookupAttachment( "MiniGun" );
 	data.m_nEntIndex = entindex();
+	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "StriderMuzzleFlash", data );
 }
 

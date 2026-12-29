@@ -810,6 +810,7 @@ void CPropAPC::DoMuzzleFlash( void )
 	data.m_nEntIndex = entindex();
 	data.m_nAttachmentIndex = m_nMachineGunMuzzleAttachment;
 	data.m_flScale = 1.0f;
+	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "ChopperMuzzleFlash", data );
 
 	BaseClass::DoMuzzleFlash();

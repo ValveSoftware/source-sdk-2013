@@ -2250,6 +2250,7 @@ void CNPC_Antlion::ZapThink( void )
 	data.m_nEntIndex = entindex();
 	data.m_flMagnitude = 4;
 	data.m_flScale = random->RandomFloat( 0.25f, 1.0f );
+	data.m_vOrigin = GetAbsOrigin();
 
 	DispatchEffect( "TeslaHitboxes", data );
 	

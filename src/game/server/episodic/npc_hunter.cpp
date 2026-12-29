@@ -5430,6 +5430,7 @@ void CNPC_Hunter::TeslaThink()
 	data.m_nEntIndex = entindex();
 	data.m_flMagnitude = 3;
 	data.m_flScale = 0.5f;
+	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "TeslaHitboxes", data );
 	EmitSound( "RagdollBoogie.Zap" );
 
@@ -5962,6 +5963,7 @@ void CNPC_Hunter::DoMuzzleFlash( int nAttachment )
 	CEffectData data;
 	data.m_nAttachmentIndex = nAttachment;
 	data.m_nEntIndex = entindex();
+	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "HunterMuzzleFlash", data );
 }
 

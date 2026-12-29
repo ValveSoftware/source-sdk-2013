@@ -2031,6 +2031,7 @@ void CNPC_AttackHelicopter::DoMuzzleFlash( void )
 
 	data.m_nAttachmentIndex = LookupAttachment( "muzzle" );
 	data.m_nEntIndex = entindex();
+	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "ChopperMuzzleFlash", data );
 }
 
@@ -2539,6 +2540,7 @@ void CNPC_AttackHelicopter::CreateEntityZapEffect( CBaseEntity *pEnt )
 	data.m_nEntIndex = pEnt->entindex();
 	data.m_flMagnitude = 10;
 	data.m_flScale = 1.0f;
+	data.m_vOrigin = pEnt->GetAbsOrigin();
 	DispatchEffect( "TeslaHitboxes", data );
 }
 
