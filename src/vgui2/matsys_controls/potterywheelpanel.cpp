@@ -231,7 +231,8 @@ CPotteryWheelPanel::CPotteryWheelPanel( vgui::Panel *pParent, const char *pName 
 	m_pCurrentManip( NULL ),
 	m_nCaptureMouseCode( vgui::MouseCode( -1 ) ),
 	m_xoffset( 0 ), m_yoffset( 0 ),
-	m_bRenderToTexture( true )
+	m_bRenderToTexture( true ),
+	m_nRenderScale( 1 )
 {
 	m_bHasLightProbe = false;
 
@@ -865,7 +866,7 @@ void CPotteryWheelPanel::Paint()
 	int w, h;
 	GetSize( w, h );
 
-	vgui::MatSystemSurface()->Begin3DPaint( 0, 0, w, h, m_bRenderToTexture );
+	vgui::MatSystemSurface()->Begin3DPaint( 0, 0, w * m_nRenderScale, h * m_nRenderScale, m_bRenderToTexture );
 
 	if ( m_pCurrentManip )
 	{
