@@ -68,6 +68,7 @@ public:
 	virtual void PrintDebugText() const;
 
 	virtual const CTFPlayer *GetQuestOwner() const;
+	virtual bool BIsLocalQuest() const { return m_pParent && m_pParent->BIsLocalQuest(); }
 	virtual bool IsValidForPlayer( const CTFPlayer *pOwner, InvalidReasonsContainer_t& invalidReasons ) const;
 
 	virtual bool IsOperator() const { return false; }

@@ -32,6 +32,61 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifdef GAME_DLL
+static CUtlMap< CSteamID, CQuest* > s_mapLocalQuests( DefLessFunc( CSteamID ) );
+static CUtlMap< CSteamID, CCopyableUtlVector< CSteamID > > s_mapLocalQuestParties( DefLessFunc( CSteamID ) );
+
+CON_COMMAND( quest_map_local_track, "" )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+	CSteamID steamID;
+	if ( !pPlayer || !pPlayer->GetSteamID( &steamID ) || args.ArgC() < 6 || !CommandLine()->FindParm( "-protodefs_text" ) )
+		return;
+
+	const CQuestMapNodeDefinition* pNodeDef = GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestMapNodeDefinition >( V_atoi( args[ 1 ] ) );
+	const CQuestDefinition* pQuestDef = GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestDefinition >( V_atoi( args[ 2 ] ) );
+	bool bOffered = false;
+	for ( uint32 i = 0; pNodeDef && pQuestDef && i < pNodeDef->GetNumOfferedQuests(); ++i )
+	{
+		bOffered |= pNodeDef->GetOfferedQuest( i ) == pQuestDef;
+	}
+
+	if ( !bOffered )
+		return;
+
+	CCopyableUtlVector< CSteamID > vecParty;
+	for ( int i = 6; i < args.ArgC(); ++i )
+	{
+		vecParty.AddToTail( CSteamID( (uint64)V_atoui64( args[ i ] ) ) );
+	}
+	s_mapLocalQuestParties.InsertOrReplace( steamID, vecParty );
+
+	auto idx = s_mapLocalQuests.Find( steamID );
+	if ( idx != s_mapLocalQuests.InvalidIndex() && s_mapLocalQuests[ idx ]->GetID() == GetLocalQuestID( steamID.GetAccountID(), pNodeDef->GetDefIndex() ) && s_mapLocalQuests[ idx ]->Obj().defindex() == pQuestDef->GetDefIndex() )
+		return;
+
+	if ( idx != s_mapLocalQuests.InvalidIndex() )
+	{
+		s_mapLocalQuests[ idx ]->Obj().set_active( false );
+		QuestObjectiveManager()->SOUpdated( steamID, s_mapLocalQuests[ idx ], GCSDK::eSOCacheEvent_Incremental );
+		delete s_mapLocalQuests[ idx ];
+		s_mapLocalQuests.RemoveAt( idx );
+	}
+
+	CQuest* pQuest = new CQuest;
+	pQuest->Obj().set_account_id( steamID.GetAccountID() );
+	pQuest->Obj().set_quest_id( GetLocalQuestID( steamID.GetAccountID(), pNodeDef->GetDefIndex() ) );
+	pQuest->Obj().set_defindex( pQuestDef->GetDefIndex() );
+	pQuest->Obj().set_active( true );
+	pQuest->Obj().set_points_0( V_atoi( args[ 3 ] ) );
+	pQuest->Obj().set_points_1( V_atoi( args[ 4 ] ) );
+	pQuest->Obj().set_points_2( V_atoi( args[ 5 ] ) );
+	pQuest->Obj().set_quest_map_node_source_id( 0x40000000 | pNodeDef->GetDefIndex() );
+	s_mapLocalQuests.Insert( steamID, pQuest );
+	QuestObjectiveManager()->SOCreated( steamID, pQuest, GCSDK::eSOCacheEvent_Incremental );
+}
+#endif
+
 #if defined( DEBUG ) || defined( STAGING_ONLY )
 ConVar tf_quests_commit_every_point( "tf_quests_commit_every_point", "0", FCVAR_REPLICATED );
 ConVar tf_quests_progress_enabled( "tf_quests_progress_enabled", "1", FCVAR_REPLICATED );
@@ -107,6 +162,11 @@ bool CBaseQuestObjectiveTracker::IsValidForPlayer( const CTFPlayer *pOwner, Inva
 const CTFPlayer *CBaseQuestObjectiveTracker::GetQuestOwner() const
 {
 	return GetQuestOwningPlayer();
+}
+
+bool CBaseQuestObjectiveTracker::BIsLocalQuest() const
+{
+	return ( m_pParent->GetItem()->GetID() & k_unLocalTrackerKeyFlag ) != 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -586,6 +646,11 @@ void CQuestItemTracker::FireGameEvent( IGameEvent *event )
 	}
 	else if ( FStrEq( event->GetName(), "player_spawn" ) ) 
 	{
+		if ( m_pQuest->GetID() & k_unLocalTrackerKeyFlag )
+		{
+			EnsureObjectiveTrackersForParty();
+		}
+
 		// This is a hack.  The objective calls into us to increment, so we can't delete it then
 		// and we don't have a think, but this happens all the time.  Ugh.
 		if ( m_bHasUnneededObjectiveTrackers )
@@ -744,7 +809,7 @@ void CQuestItemTracker::UpdatePartyProgressPreference()
 	if ( pOwnerSOCache )
 	{	
 		CEconGameAccountForGameServers *pGameAccount = pOwnerSOCache->GetSingleton< CEconGameAccountForGameServers >();
-		if ( pGameAccount->Obj().disable_party_quest_progress() )
+		if ( pGameAccount && pGameAccount->Obj().disable_party_quest_progress() )
 		{
 			bOnlyMakeTrackersForOwner = true;
 		}
@@ -761,6 +826,36 @@ void CQuestItemTracker::UpdatePartyProgressPreference()
 
 void CQuestItemTracker::EnsureObjectiveTrackersForParty()
 {
+	if ( m_pQuest->GetID() & k_unLocalTrackerKeyFlag )
+	{
+		const CTFPlayer* pOwner = GetTrackedPlayer();
+		auto idx = s_mapLocalQuestParties.Find( GetOwnerSteamID() );
+		for ( int i = 0; idx != s_mapLocalQuestParties.InvalidIndex() && i < s_mapLocalQuestParties[ idx ].Count(); ++i )
+		{
+			const CSteamID& steamIDPartyMember = s_mapLocalQuestParties[ idx ][ i ];
+			const CBasePlayer* pMember = GetPlayerBySteamID( steamIDPartyMember );
+			if ( steamIDPartyMember == GetOwnerSteamID() )
+				continue;
+
+			if ( !m_bObjectivesOnlyForOwner && pOwner && pMember && pOwner->GetTeamNumber() == pMember->GetTeamNumber() )
+			{
+				EnsureObjectiveTrackersForPlayer( steamIDPartyMember );
+				continue;
+			}
+
+			FOR_EACH_VEC_BACK( m_vecObjectiveTrackers, j )
+			{
+				if ( m_vecObjectiveTrackers[ j ]->GetTrackingPlayer() == steamIDPartyMember )
+				{
+					delete m_vecObjectiveTrackers[ j ];
+					m_vecObjectiveTrackers.Remove( j );
+				}
+			}
+		}
+
+		return;
+	}
+
 	const CMatchInfo::PlayerMatchData_t* pOwnerMatchPlayer = GTFGCClientSystem()->GetLiveMatchPlayer( GetOwnerSteamID() );
 
 	// Users can opt-out of their party making progress on their quests.  This block
@@ -847,6 +942,22 @@ void CQuestItemTracker::PruneUnneededObjectiveTrackers()
 void CQuestItemTracker::CommitChangesToDB()
 {
 #ifdef GAME_DLL
+	if ( m_pQuest->GetID() & k_unLocalTrackerKeyFlag )
+	{
+		if ( GetTrackedPlayer() )
+		{
+			CSingleUserRecipientFilter filter( GetTrackedPlayer() );
+			filter.MakeReliable();
+			UserMessageBegin( filter, "QuestLocalCommit" );
+			itemid_t nID = m_pQuest->GetID();
+			WRITE_BITS( &nID, 64 );
+			WRITE_BYTE( GetEarnedPoints( (EQuestPoints)0 ) );
+			WRITE_BYTE( GetEarnedPoints( (EQuestPoints)1 ) );
+			WRITE_BYTE( GetEarnedPoints( (EQuestPoints)2 ) );
+			MessageEnd();
+		}
+		return;
+	}
 
 	bool bAnyProgress = false;
 	for( int i=0; i < EQuestPoints_ARRAYSIZE; ++i )
