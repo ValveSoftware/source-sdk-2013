@@ -112,6 +112,7 @@ public:
 	{
 		m_pPaintModelPanel = new CItemModelPanel( this, "paint_model" );
 		m_pPaintModelPanel->SetItem( pToolSubject );
+		m_pPaintModelPanel->SetAllowModelRotation( true );
 	}
 
 	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
@@ -140,8 +141,10 @@ public:
 	{
 		m_pPaintModelPanel_Red = new CItemModelPanel( this, "paint_model_red" );
 		m_pPaintModelPanel_Red->SetItem( pToolSubject );
+		m_pPaintModelPanel_Red->SetAllowModelRotation( true );
 		m_pPaintModelPanel_Blue = new CItemModelPanel( this, "paint_model_blue" );
 		m_pPaintModelPanel_Blue->SetItem( pToolSubject );
+		m_pPaintModelPanel_Blue->SetAllowModelRotation( true );
 	}
 
 	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
