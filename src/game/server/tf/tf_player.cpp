@@ -22711,13 +22711,13 @@ bool CTFPlayer::CanScorePointForPD( void ) const
 //-----------------------------------------------------------------------------
 bool CTFPlayer::PickupWeaponFromOther( CTFDroppedWeapon *pDroppedWeapon )
 {
-	const CEconItemView *pItem = pDroppedWeapon->GetItem();
+	int iClass = GetPlayerClass()->GetClassIndex();
+	const CEconItemView *pItem = pDroppedWeapon->GetItemForClass( iClass );
 	if ( !pItem )
 		return false;
 
 	if ( pItem->IsValid() )
 	{
-		int iClass = GetPlayerClass()->GetClassIndex();
 		int iItemSlot = pItem->GetStaticData()->GetLoadoutSlot( iClass );
 		CTFWeaponBase *pWeapon = dynamic_cast< CTFWeaponBase* >( GetEntityForLoadoutSlot( iItemSlot ) );
 

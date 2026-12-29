@@ -57,6 +57,7 @@ public:
 
 	CEconItemView *GetItem() { return &m_Item; }
 	const CEconItemView *GetItem() const { return &m_Item; }
+	const CEconItemView *GetItemForClass( int iClass ) const;
 
 	float GetChargeLevel( void ){ return m_flChargeLevel; }
 
