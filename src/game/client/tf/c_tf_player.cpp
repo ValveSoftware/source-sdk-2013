@@ -8172,6 +8172,13 @@ void C_TFPlayer::CreateSaveMeEffect( MedicCallerType nType /*= CALLER_TYPE_NORMA
 	StopSaveMeEffect();
 
 	float flHealth = float( GetHealth() ) / float( GetMaxHealth() );
+
+	// enemies see the disguise's health, like in the target ID
+	if ( m_Shared.InCond( TF_COND_DISGUISED ) && IsEnemyPlayer() && m_Shared.GetDisguiseMaxHealth() > 0 )
+	{
+		flHealth = float( m_Shared.GetDisguiseHealth() ) / float( m_Shared.GetDisguiseMaxHealth() );
+	}
+
 	Vector vHealth;
 	vHealth.x = flHealth;
 	vHealth.y = flHealth;
