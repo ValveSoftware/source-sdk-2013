@@ -731,6 +731,7 @@ C_BaseAnimating::C_BaseAnimating() :
 	m_bReceivedSequence = false;
 
 	m_boneIndexAttached = -1;
+	m_bRootBoneScaled = false;
 	m_flOldModelScale = 0.0f;
 
 	m_pAttachedTo = NULL;
@@ -1665,6 +1666,7 @@ void C_BaseAnimating::ApplyBoneMatrixTransform( matrix3x4_t& transform )
 		VectorScale( transform[0], scale, transform[0] );
 		VectorScale( transform[1], scale, transform[1] );
 		VectorScale( transform[2], scale, transform[2] );
+		m_bRootBoneScaled = true;
 	}
 }
 
@@ -2928,6 +2930,8 @@ bool C_BaseAnimating::SetupBones( matrix3x4_t *pBoneToWorldOut, int nMaxBones, i
 		m_BoneAccessor.SetWritableBones( m_BoneAccessor.GetReadableBones() | boneMask );
 		m_BoneAccessor.SetReadableBones( m_BoneAccessor.GetWritableBones() );
 
+		// Keep the scale flag with the cached bones until we rebuild them.
+		m_bRootBoneScaled = false;
 		if (hdr->flags() & STUDIOHDR_FLAGS_STATIC_PROP)
 		{
 			MatrixCopy(	parentTransform, GetBoneForWrite( 0 ) );
@@ -3495,8 +3499,8 @@ int C_BaseAnimating::InternalDrawModel( int flags )
 	matrix3x4_t *pBoneToWorld = NULL;
 	bool bMarkAsDrawn = modelrender->DrawModelSetup( *pInfo, &state, NULL, &pBoneToWorld );
 	
-	// Scale the base transform if we don't have a bone hierarchy
-	if ( IsModelScaled() )
+	// Some single-bone models bypass ApplyBoneMatrixTransform during bone setup.
+	if ( IsModelScaled() && !m_bRootBoneScaled )
 	{
 		CStudioHdr *pHdr = GetModelPtr();
 		if ( pHdr && pBoneToWorld && pHdr->numbones() == 1 )

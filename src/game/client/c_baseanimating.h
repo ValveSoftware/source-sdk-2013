@@ -599,6 +599,7 @@ protected:
 	bool							m_bNoModelParticles;
 
 private:
+	bool							m_bRootBoneScaled;
 	float							m_flOldModelScale;
 	int								m_nOldSequence;
 	CBoneMergeCache					*m_pBoneMergeCache;	// This caches the strcmp lookups that it has to do
