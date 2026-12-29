@@ -292,6 +292,12 @@ extern ConVar tf_tournament_classchange_allowed;
 extern ConVar tf_tournament_classchange_ready_allowed;
 extern ConVar tf_rocketpack_impact_push_min;
 extern ConVar tf_rocketpack_impact_push_max;
+
+ConVar itemtest_forced_style_global( "itemtest_forced_style_global", "-1", FCVAR_NONE, "Set the forced style for all items in itemtest. (-1 = Disabled)" );
+ConVar itemtest_forced_style_weapon( "itemtest_forced_style_weapon", "-1", FCVAR_NONE, "Set the forced style for the chosen weapon in itemtest. (-1 = Disabled)" );
+ConVar itemtest_forced_style_hat1( "itemtest_forced_style_hat1", "-1", FCVAR_NONE, "Set the forced style for the first hat in itemtest. (-1 = Disabled)" );
+ConVar itemtest_forced_style_hat2( "itemtest_forced_style_hat2", "-1", FCVAR_NONE, "Set the forced style for the second hat in itemtest. (-1 = Disabled)" );
+ConVar itemtest_forced_style_hat3( "itemtest_forced_style_hat3", "-1", FCVAR_NONE, "Set the forced style for the third hat in itemtest. (-1 = Disabled)" );
 #if defined( _DEBUG ) || defined( STAGING_ONLY )
 extern ConVar mp_developer;
 extern ConVar bot_mimic;
@@ -21281,12 +21287,75 @@ void CTFPlayer::ItemTesting_Start( KeyValues *pKV )
 		// Create the econ item data from it
 		ItemSystem()->GetItemSchema()->ItemTesting_CreateTestDefinition( iReplacedItemDef, iNewDef, m_ItemsToTest[iNewItem].pKV );
 
-		// Build our test script item 
-		m_ItemsToTest[iNewItem].scriptItem.Init( iNewDef, AE_USE_SCRIPT_VALUE, AE_USE_SCRIPT_VALUE, false );
-		if ( !m_ItemsToTest[iNewItem].scriptItem.GetStaticData() )
+		// Build our test script item
+		CEconItemView *pTestItem = &m_ItemsToTest[iNewItem].scriptItem;
+
+		pTestItem->Init( iNewDef, AE_USE_SCRIPT_VALUE, AE_USE_SCRIPT_VALUE, false );
+
+		if ( !pTestItem->GetStaticData() )
 			return;
 
-		m_ItemsToTest[iNewItem].scriptItem.SetItemID( s_iTestIndex );
+		// Script-created items don't have a backing inventory item,
+		// so explicitly provide their default or forced style.
+		const int nNumStyles = pTestItem->GetStaticData()->GetNumStyles();
+
+		if ( nNumStyles > 0 )
+		{
+			static CSchemaAttributeDefHandle pAttrDef_ItemStyleOverride( "item style override" );
+
+			if ( pAttrDef_ItemStyleOverride )
+			{
+				int iStyle = itemtest_forced_style_global.GetInt();
+
+				// Find the item's actual loadout position.
+				int iLoadoutSlot = LOADOUT_POSITION_INVALID;
+
+				for ( int iClass = TF_FIRST_NORMAL_CLASS; iClass < TF_LAST_NORMAL_CLASS; iClass++ )
+				{
+					if ( !pTestItem->GetStaticData()->CanBeUsedByClass( iClass ) )
+						continue;
+
+					iLoadoutSlot = pTestItem->GetStaticData()->GetLoadoutSlot( iClass );
+					break;
+				}
+
+				// Individual slot settings override the global setting.
+				int iSlotStyle = -1;
+
+				switch ( iLoadoutSlot )
+				{
+				case LOADOUT_POSITION_PRIMARY:
+				case LOADOUT_POSITION_SECONDARY:
+				case LOADOUT_POSITION_MELEE:
+					iSlotStyle = itemtest_forced_style_weapon.GetInt();
+					break;
+				case LOADOUT_POSITION_HEAD:
+					iSlotStyle = itemtest_forced_style_hat1.GetInt();
+					break;
+
+				case LOADOUT_POSITION_MISC:
+					iSlotStyle = itemtest_forced_style_hat2.GetInt();
+					break;
+
+				case LOADOUT_POSITION_MISC2:
+					iSlotStyle = itemtest_forced_style_hat3.GetInt();
+					break;
+				}
+
+				if ( iSlotStyle != -1 )
+					iStyle = iSlotStyle;
+
+				// No override selected, use default.
+				if ( iStyle == -1 )
+					iStyle = 0;
+
+				iStyle = MAX( 0, MIN( iStyle, nNumStyles - 1 ) );
+
+				pTestItem->GetAttributeList()->SetRuntimeAttributeValue( pAttrDef_ItemStyleOverride, ( float )iStyle );
+			}
+		}
+
+		pTestItem->SetItemID( s_iTestIndex );
 		s_iTestIndex++;
 
 		bool bPrecache = !bTestingExistingItem;
