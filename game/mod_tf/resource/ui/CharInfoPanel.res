@@ -44,6 +44,9 @@
 		"enabled"		"1"
 		"image"			"loadout_header"
 		"tileImage"		"1"
+		"scaleAmount"	"0.444444"	// 480/1080: native size at 1080p, scaled with resolution
+		"scaleProportional"	"1"
+		"fillcolor"		"46 43 42 255"
 	}				
 	"BackgroundFooter"
 	{
@@ -58,6 +61,8 @@
 		"enabled"		"1"
 		"image"			"loadout_bottom_gradient"
 		"tileImage"		"1"
+		"scaleAmount"	"0.444444"
+		"scaleProportional"	"1"
 	}				
 	"FooterLine"
 	{

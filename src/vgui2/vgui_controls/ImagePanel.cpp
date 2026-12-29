@@ -202,6 +202,18 @@ void ImagePanel::PaintBackground()
 			int imageWide, imageTall;
 			m_pImage->GetSize( imageWide, imageTall );
 
+			// Tiles are drawn at the image's native pixel size unless a scaleAmount is given.
+			// With scaleProportional, that makes the tiles follow the screen resolution like the rest of the panel.
+			int tileWide = imageWide, tileTall = imageTall;
+			if ( m_fScaleAmount > 0.0f )
+			{
+				tileWide = static_cast<int>( static_cast<float>( imageWide ) * m_fScaleAmount + 0.5f );
+				tileTall = static_cast<int>( static_cast<float>( imageTall ) * m_fScaleAmount + 0.5f );
+				if ( tileWide < 1 ) tileWide = 1;
+				if ( tileTall < 1 ) tileTall = 1;
+				m_pImage->SetSize( tileWide, tileTall );
+			}
+
 			int y = 0;
 			while ( y < tall )
 			{
@@ -211,16 +223,21 @@ void ImagePanel::PaintBackground()
 					m_pImage->SetPos(x,y);
 					m_pImage->Paint();
 
-					x += imageWide;
+					x += tileWide;
 
 					if ( !m_bTileHorizontally )
 						break;
 				}
 
-				y += imageTall;
+				y += tileTall;
 
 				if ( !m_bTileVertically )
 					break;
+			}
+
+			if ( m_fScaleAmount > 0.0f )
+			{
+				m_pImage->SetSize( imageWide, imageTall );
 			}
 
 			if ( m_bPositionImage )
@@ -295,13 +312,15 @@ void ImagePanel::ApplySettings(KeyValues *inResourceData)
 
 	m_fScaleAmount = inResourceData->GetFloat("scaleAmount", 0.0f);
 
-	if ( m_nScaleProportional == 1 && m_bScaleImage && IsProportional() )
-	{
-		m_fScaleAmount *= .001f * ( float )QuickPropScale( 1000 );
-	}
 	m_bTileImage = inResourceData->GetInt("tileImage", 0);
 	m_bTileHorizontally = inResourceData->GetInt("tileHorizontally", m_bTileImage);
 	m_bTileVertically = inResourceData->GetInt("tileVertically", m_bTileImage);
+
+	bool bTiled = m_bTileImage || m_bTileHorizontally || m_bTileVertically;
+	if ( m_nScaleProportional == 1 && ( m_bScaleImage || bTiled ) && IsProportional() )
+	{
+		m_fScaleAmount *= .001f * ( float )QuickPropScale( 1000 );
+	}
 	m_iRotation = inResourceData->GetInt( "rotation", ROTATED_UNROTATED );
 	const char *imageName = inResourceData->GetString("image", "");
 	if ( *imageName )
