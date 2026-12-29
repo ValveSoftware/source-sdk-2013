@@ -96,6 +96,7 @@ private:
 		SYSTEM_EYESPARK_LEFT,
 		SYSTEM_EYESPARK_RIGHT,
 		SYSTEM_TAUNT,
+		SYSTEM_TAUNT_EFFECT,
 		SYSTEM_COUNT,
 	};
 
@@ -205,6 +206,12 @@ private:
 	Vector m_vEyeGlowColor2;
 	bool m_bDrawActionSlotEffects;
 	bool m_bDrawTauntParticles;
+
+	// Effects the server plays partway through some taunts, like Taunt: Shred Alert's particle
+	void DoTauntAttack( void );
+	CUtlString m_strTauntAttack;
+	float m_flTauntAttackTime;
+	bool m_bTauntAttackDone;
 
 	float m_flTauntParticleRefireTime;
 	float m_flTauntParticleRefireRate;
