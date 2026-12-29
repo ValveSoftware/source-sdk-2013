@@ -49,6 +49,7 @@ public:
 	virtual const char *GetConditionName() const OVERRIDE { return "tracker"; }
 	virtual bool IsValidForPlayer( const CTFPlayer *pOwner, InvalidReasonsContainer_t& invalidReasons ) const;
 	virtual const CTFPlayer *GetQuestOwner() const OVERRIDE;
+	virtual bool BIsLocalQuest() const OVERRIDE;
 	virtual void EvaluateCondition( CTFQuestEvaluator *pSender, int nScore ) OVERRIDE;
 	virtual void ResetCondition() OVERRIDE;
 	// The steamID of the guy we're tracking for this objective.  This might not
@@ -175,5 +176,7 @@ private:
 };
 
 CQuestObjectiveManager* QuestObjectiveManager();
+
+inline itemid_t GetLocalQuestID( uint32 unAccountID, uint32 nNodeDefIndex ) { return k_unLocalTrackerKeyFlag | ( (itemid_t)unAccountID << 24 ) | ( nNodeDefIndex & 0xFFFFFF ); }
 
 #endif // QUEST_OBJECTIVE_MANAGER_H

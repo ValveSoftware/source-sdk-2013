@@ -15,6 +15,12 @@
 #include "econ_game_account_client.h"
 #ifdef CLIENT_DLL
 	#include "tf_item_inventory.h"
+	#include "filesystem.h"
+	#include "tf_gc_client.h"
+	#include "tf_partyclient.h"
+	#include "tf_party.h"
+	#include "quest_objective_manager.h"
+	#include <google/protobuf/text_format.h>
 #endif
 
 using namespace GCSDK;
@@ -95,6 +101,319 @@ bool CQuestMapHelper::BRegionHasAvailableContracts( uint32 nRegionDefIndex ) con
 		return false;
 
 	return m_mapRegionHasAvailableContracts[ idx ];
+}
+
+static CUtlMap< uint32, CQuestMapNode* > s_mapLocalNodes( DefLessFunc( uint32 ) );
+static CUtlMap< uint32, CQuest* > s_mapLocalQuests( DefLessFunc( uint32 ) );
+static CUtlVector< uint32 > s_vecReplayedRegions;
+static const char *s_pszLocalProgressFile = "contracker_local_progress.txt";
+
+static bool BIsNodeInRegion( const CQuestMapNodeDefinition* pNodeDef, uint32 nRegionDefIndex )
+{
+	const CQuestMapRegion* pRegion = GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestMapRegion >( pNodeDef->GetRegionDefIndex() );
+	for ( int nDepth = 0; pRegion && nDepth < 16; ++nDepth, pRegion = pRegion->GetParent() )
+	{
+		if ( pRegion->GetDefIndex() == nRegionDefIndex )
+			return true;
+	}
+
+	return false;
+}
+
+static bool BIsReplayedNodeDef( const CQuestMapNodeDefinition* pNodeDef )
+{
+	FOR_EACH_VEC( s_vecReplayedRegions, i )
+	{
+		if ( BIsNodeInRegion( pNodeDef, s_vecReplayedRegions[ i ] ) )
+			return true;
+	}
+
+	return false;
+}
+
+static bool BIsLocalNodeDef( const CQuestMapNodeDefinition* pNodeDef )
+{
+	return pNodeDef && ( GetProtoScriptObjDefManager()->BIsTextDefinition( pNodeDef ) || BIsReplayedNodeDef( pNodeDef ) );
+}
+
+static CQuestMapNode* FindOrCreateLocalNode( uint32 nNodeDefIndex )
+{
+	auto idx = s_mapLocalNodes.Find( nNodeDefIndex );
+	if ( idx != s_mapLocalNodes.InvalidIndex() )
+		return s_mapLocalNodes[ idx ];
+
+	CQuestMapNode* pNode = new CQuestMapNode;
+	pNode->Obj().set_defindex( nNodeDefIndex );
+	pNode->Obj().set_node_id( 0x40000000 | nNodeDefIndex );
+	pNode->Obj().set_loot_claimed( true );
+	s_mapLocalNodes.Insert( nNodeDefIndex, pNode );
+	return pNode;
+}
+
+static CQuest* FindOrCreateLocalQuest( uint32 nNodeDefIndex, uint32 nQuestDefIndex )
+{
+	auto idx = s_mapLocalQuests.Find( nNodeDefIndex );
+	if ( idx == s_mapLocalQuests.InvalidIndex() )
+	{
+		idx = s_mapLocalQuests.Insert( nNodeDefIndex, new CQuest );
+	}
+
+	CQuest* pQuest = s_mapLocalQuests[ idx ];
+	if ( pQuest->Obj().defindex() != nQuestDefIndex )
+	{
+		pQuest->Obj().Clear();
+		pQuest->Obj().set_quest_id( GetLocalQuestID( steamapicontext->SteamUser()->GetSteamID().GetAccountID(), nNodeDefIndex ) );
+		pQuest->Obj().set_defindex( nQuestDefIndex );
+		pQuest->Obj().set_quest_map_node_source_id( 0x40000000 | nNodeDefIndex );
+	}
+
+	return pQuest;
+}
+
+static void UpdateLocalNodes();
+
+static void LoadLocalNodes()
+{
+	static bool s_bLoaded = false;
+	if ( s_bLoaded || !CommandLine()->FindParm( "-protodefs_text" ) )
+		return;
+
+	s_bLoaded = true;
+	KeyValuesAD pKV( "LocalProgress" );
+	if ( !pKV->LoadFromFile( g_pFullFileSystem, s_pszLocalProgressFile, "MOD" ) )
+		return;
+
+	FOR_EACH_VALUE( pKV->FindKey( "Regions", true ), pValue )
+	{
+		s_vecReplayedRegions.AddToTail( V_atoi( pValue->GetName() ) );
+	}
+
+	FOR_EACH_TRUE_SUBKEY( pKV->FindKey( "Nodes", true ), pNodeKV )
+	{
+		CSOQuestMapNode msgNode;
+		CSOQuest msgQuest;
+		if ( !google::protobuf::TextFormat::ParseFromString( pNodeKV->GetString( "node" ), &msgNode ) || !BIsLocalNodeDef( GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestMapNodeDefinition >( msgNode.defindex() ) ) )
+			continue;
+
+		FindOrCreateLocalNode( msgNode.defindex() )->Obj().CopyFrom( msgNode );
+		if ( google::protobuf::TextFormat::ParseFromString( pNodeKV->GetString( "quest" ), &msgQuest ) && msgQuest.defindex() )
+		{
+			FindOrCreateLocalQuest( msgNode.defindex(), msgQuest.defindex() )->Obj().CopyFrom( msgQuest );
+		}
+	}
+
+	UpdateLocalNodes();
+}
+
+static void UpdateLocalNodes()
+{
+	KeyValuesAD pKV( "LocalProgress" );
+	FOR_EACH_VEC( s_vecReplayedRegions, i )
+	{
+		pKV->SetInt( CFmtStr( "Regions/%u", s_vecReplayedRegions[ i ] ), 1 );
+	}
+
+	FOR_EACH_MAP_FAST( s_mapLocalNodes, i )
+	{
+		KeyValues* pNodeKV = pKV->FindKey( CFmtStr( "Nodes/%u", s_mapLocalNodes.Key( i ) ), true );
+		pNodeKV->SetString( "node", s_mapLocalNodes[ i ]->Obj().ShortDebugString().c_str() );
+
+		auto idx = s_mapLocalQuests.Find( s_mapLocalNodes.Key( i ) );
+		if ( idx != s_mapLocalQuests.InvalidIndex() )
+		{
+			pNodeKV->SetString( "quest", s_mapLocalQuests[ idx ]->Obj().ShortDebugString().c_str() );
+		}
+	}
+
+	pKV->SaveToFile( g_pFullFileSystem, s_pszLocalProgressFile, "MOD" );
+
+	FOR_EACH_MAP_FAST( s_mapLocalQuests, i )
+	{
+		QuestObjectiveManager()->SOUpdated( steamapicontext->SteamUser()->GetSteamID(), s_mapLocalQuests[ i ], GCSDK::eSOCacheEvent_Incremental );
+	}
+}
+
+bool CQuestMapHelper::BIsLootClaimed( uint32 nNodeDefIndex ) const
+{
+	const CQuestMapNode* pNode = GetQuestMapNode( nNodeDefIndex );
+	const CQuestMapNodeDefinition* pNodeDef = GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestMapNodeDefinition >( nNodeDefIndex );
+	return ( pNode && pNode->BHasLootBeenClaimed() ) || ( pNodeDef && BIsReplayedNodeDef( pNodeDef ) );
+}
+
+bool CQuestMapHelper::BIsLocalQuest( const CQuest* pQuest ) const
+{
+	FOR_EACH_MAP_FAST( s_mapLocalQuests, i )
+	{
+		if ( s_mapLocalQuests[ i ] == pQuest )
+			return true;
+	}
+
+	return false;
+}
+
+bool CQuestMapHelper::BIsLocalNode( uint32 nNodeDefIndex ) const
+{
+	return BIsLocalNodeDef( GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestMapNodeDefinition >( nNodeDefIndex ) );
+}
+
+void CQuestMapHelper::SelectLocalNode( uint32 nNodeDefIndex, uint32 nQuestDefIndex )
+{
+	if ( !BIsLocalNode( nNodeDefIndex ) || !GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestDefinition >( nQuestDefIndex ) )
+		return;
+
+	FOR_EACH_MAP_FAST( s_mapLocalQuests, i )
+	{
+		s_mapLocalQuests[ i ]->Obj().set_active( false );
+	}
+
+	FindOrCreateLocalNode( nNodeDefIndex )->Obj().set_selected_quest_def( nQuestDefIndex );
+	CQuest* pQuest = FindOrCreateLocalQuest( nNodeDefIndex, nQuestDefIndex );
+	pQuest->Obj().set_active( true );
+	UpdateLocalNodes();
+	Refresh();
+
+	TrackActiveLocalQuest();
+}
+
+void CQuestMapHelper::TrackActiveLocalQuest() const
+{
+	FOR_EACH_MAP_FAST( s_mapLocalQuests, i )
+	{
+		const CSOQuest& msgQuest = s_mapLocalQuests[ i ]->Obj();
+		if ( !msgQuest.active() )
+			continue;
+
+		CUtlString strCommand( CFmtStr( "quest_map_local_track %u %u %u %u %u", s_mapLocalQuests.Key( i ), msgQuest.defindex(), msgQuest.points_0(), msgQuest.points_1(), msgQuest.points_2() ) );
+		CPlayerInventory *pLocalInv = TFInventoryManager()->GetLocalInventory();
+		CEconGameAccountClient *pGameAccount = pLocalInv && pLocalInv->GetSOC() ? pLocalInv->GetSOC()->GetSingleton< CEconGameAccountClient >() : NULL;
+		const CTFParty* pParty = GTFPartyClient()->GetActiveParty();
+		if ( pParty && !( pGameAccount && pGameAccount->Obj().disable_party_quest_progress() ) )
+		{
+			for ( int j = 0; j < pParty->GetNumMembers(); ++j )
+			{
+				strCommand += CFmtStr( " %llu", pParty->GetMember( j ).ConvertToUint64() );
+			}
+		}
+
+		engine->ServerCmd( CFmtStr( "%s\n", strCommand.Get() ) );
+	}
+}
+
+void CQuestMapHelper::UpdateLocalQuestProgress( uint64 nQuestID, uint32 nPoints0, uint32 nPoints1, uint32 nPoints2 )
+{
+	FOR_EACH_MAP_FAST( s_mapLocalQuests, i )
+	{
+		CSOQuest& msgQuest = s_mapLocalQuests[ i ]->Obj();
+		if ( msgQuest.quest_id() != nQuestID || !msgQuest.active() )
+			continue;
+
+		msgQuest.set_points_0( nPoints0 );
+		msgQuest.set_points_1( nPoints1 );
+		msgQuest.set_points_2( nPoints2 );
+		UpdateLocalNodes();
+		Refresh();
+	}
+}
+
+void CQuestMapHelper::TurnInLocalNode( uint32 nNodeDefIndex )
+{
+	auto idxNode = s_mapLocalNodes.Find( nNodeDefIndex );
+	auto idxQuest = s_mapLocalQuests.Find( nNodeDefIndex );
+	if ( idxNode == s_mapLocalNodes.InvalidIndex() || idxQuest == s_mapLocalQuests.InvalidIndex() )
+		return;
+
+	CQuestMapNode* pNode = s_mapLocalNodes[ idxNode ];
+	const CQuest* pQuest = s_mapLocalQuests[ idxQuest ];
+	bool bAllEarned = true;
+	for ( int i = 0; i < EQuestPoints_ARRAYSIZE; ++i )
+	{
+		EQuestPoints eType = (EQuestPoints)i;
+		if ( pNode->BIsMedalOffered( eType ) && pQuest->BEarnedAllPointsForCategory( eType ) )
+		{
+			switch ( eType )
+			{
+			case QUEST_POINTS_NOVICE: pNode->Obj().set_star_0_earned( true ); break;
+			case QUEST_POINTS_ADVANCED: pNode->Obj().set_star_1_earned( true ); break;
+			case QUEST_POINTS_EXPERT: pNode->Obj().set_star_2_earned( true ); break;
+			}
+		}
+
+		bAllEarned &= !pNode->BIsMedalOffered( eType ) || pNode->BIsMedalEarned( eType );
+	}
+
+	if ( bAllEarned )
+	{
+		s_mapLocalQuests[ idxQuest ]->Obj().set_active( false );
+	}
+
+	UpdateLocalNodes();
+	Refresh();
+}
+
+void CQuestMapHelper::ReplayRegion( uint32 nRegionDefIndex )
+{
+	const CQuestMapRegion* pRegion = GetProtoScriptObjDefManager()->GetTypedDefinition< CQuestMapRegion >( nRegionDefIndex );
+	bool bReplayed = false;
+	for ( int nDepth = 0; pRegion && nDepth < 16; ++nDepth, pRegion = pRegion->GetParent() )
+	{
+		bReplayed |= s_vecReplayedRegions.HasElement( pRegion->GetDefIndex() );
+	}
+
+	if ( !bReplayed )
+	{
+		s_vecReplayedRegions.AddToTail( nRegionDefIndex );
+	}
+
+	CUtlVector< CQuestMapNode* > vecRemoved;
+	FOR_EACH_MAP_FAST( s_mapLocalNodes, i )
+	{
+		if ( BIsNodeInRegion( s_mapLocalNodes[ i ]->GetNodeDefinition(), nRegionDefIndex ) )
+		{
+			vecRemoved.AddToTail( s_mapLocalNodes[ i ] );
+		}
+	}
+
+	FOR_EACH_VEC( vecRemoved, i )
+	{
+		uint32 nNodeDefIndex = vecRemoved[ i ]->Obj().defindex();
+		s_mapLocalNodes.Remove( nNodeDefIndex );
+
+		auto idx = s_mapLocalQuests.Find( nNodeDefIndex );
+		if ( idx != s_mapLocalQuests.InvalidIndex() )
+		{
+			s_mapLocalQuests[ idx ]->Obj().set_active( false );
+			s_mapLocalQuests[ idx ]->Obj().set_points_0( 0 );
+			s_mapLocalQuests[ idx ]->Obj().set_points_1( 0 );
+			s_mapLocalQuests[ idx ]->Obj().set_points_2( 0 );
+		}
+	}
+
+	UpdateLocalNodes();
+	Refresh();
+	vecRemoved.PurgeAndDeleteElements();
+}
+
+bool CQuestMapHelper::BRegionCompleted( uint32 nRegionDefIndex ) const
+{
+	bool bAnyNodes = false;
+	const DefinitionMap_t& mapNodeDefs = GetProtoScriptObjDefManager()->GetDefinitionMapForType( DEF_TYPE_QUEST_MAP_NODE );
+	FOR_EACH_MAP_FAST( mapNodeDefs, i )
+	{
+		const CQuestMapNodeDefinition* pNodeDef = (const CQuestMapNodeDefinition*)mapNodeDefs[ i ];
+		if ( pNodeDef->GetHeader().prefab_only() || !pNodeDef->GetNumOfferedQuests() || !BIsNodeInRegion( pNodeDef, nRegionDefIndex ) )
+			continue;
+
+		const CQuestMapNode* pNode = GetQuestMapNode( pNodeDef->GetDefIndex() );
+		for ( int j = 0; j < EQuestPoints_ARRAYSIZE; ++j )
+		{
+			if ( pNodeDef->BIsMedalOffered( (EQuestPoints)j ) && ( !pNode || !pNode->BIsMedalEarned( (EQuestPoints)j ) ) )
+				return false;
+		}
+
+		bAnyNodes = true;
+	}
+
+	return bAnyNodes;
 }
 #endif
 
@@ -228,12 +547,23 @@ void CQuestMapHelper::Refresh()
 		// 
 		// Nodes
 		//
+#ifdef CLIENT_DLL
+		LoadLocalNodes();
+		CUtlVector< uint32 > vecHiddenNodeIDs;
+#endif
 		auto *pNodesCache = pSOCache->FindTypeCache( CQuestMapNode::k_nTypeID );
 		if ( pNodesCache )
 		{
 			for( uint32 i=0; i < pNodesCache->GetCount(); ++i )
 			{
 				CQuestMapNode* pNode = (CQuestMapNode*)pNodesCache->GetObject( i );
+#ifdef CLIENT_DLL
+				if ( BIsLocalNodeDef( pNode->GetNodeDefinition() ) )
+				{
+					vecHiddenNodeIDs.AddToTail( pNode->Obj().node_id() );
+					continue;
+				}
+#endif
 				if ( pNode->GetNodeDefinition() != NULL )
 				{
 					m_mapNodes.Insert( pNode->Obj().defindex(), pNode );
@@ -244,6 +574,16 @@ void CQuestMapHelper::Refresh()
 					Warning( "Node %llu has defindex %d, which doesn't exist!\n", pNode->GetID(), pNode->Obj().defindex() );
 				}
 			}
+
+#ifdef CLIENT_DLL
+			FOR_EACH_MAP_FAST( s_mapLocalNodes, i )
+			{
+				if ( s_mapLocalNodes[ i ]->GetNodeDefinition() )
+				{
+					m_mapNodes.InsertOrReplace( s_mapLocalNodes.Key( i ), s_mapLocalNodes[ i ] );
+				}
+			}
+#endif
 
 			FOR_EACH_MAP_FAST( m_mapNodes, i )
 			{
@@ -319,16 +659,34 @@ void CQuestMapHelper::Refresh()
 		{
 			for( uint32 i=0; i < pQuestsCache->GetCount(); ++i )
 			{
+#ifdef CLIENT_DLL
+				if ( vecHiddenNodeIDs.HasElement( ( (CQuest*)pQuestsCache->GetObject( i ) )->GetSourceNodeID() ) )
+					continue;
+#endif
 				m_vecQuests.AddToTail( (CQuest*)pQuestsCache->GetObject( i ) );
 
 				if ( m_vecQuests.Tail()->Obj().active() )
 				{
 					// we should only have one active quest at a time
 					Assert( m_nActiveQuestIndex == m_vecQuests.InvalidIndex() );
-					m_nActiveQuestIndex = i;
+					m_nActiveQuestIndex = m_vecQuests.Count() - 1;
 				}
 			}
 		}
+
+#ifdef CLIENT_DLL
+		FOR_EACH_MAP_FAST( s_mapLocalQuests, i )
+		{
+			if ( !s_mapLocalQuests[ i ]->GetDefinition() )
+				continue;
+
+			m_vecQuests.AddToTail( s_mapLocalQuests[ i ] );
+			if ( s_mapLocalQuests[ i ]->Obj().active() )
+			{
+				m_nActiveQuestIndex = m_vecQuests.Count() - 1;
+			}
+		}
+#endif
 
 		//
 		// Reward purchases

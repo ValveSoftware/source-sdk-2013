@@ -712,6 +712,9 @@ bool CProtoBufScriptObjectDefinitionManager::BInitDefinitions()
 		SCHEMA_INIT_CHECK( false, "Failed to load %s!", g_pszProtoDefFile );
 	}
 
+	m_vecTextDefinitions.Purge();
+	LoadTextDefinitions();
+
 	m_bDefinitionsLoaded = true;
 
 	BPostDefinitionsLoaded();
@@ -793,6 +796,89 @@ void CProtoBufScriptObjectDefinitionManager::InsertObjectIntoMap( IProtoBufScrip
 		mapType[ defidx ] = pObject;
 	}
 }
+
+void CProtoBufScriptObjectDefinitionManager::LoadTextDefinitions()
+{
+	if ( !CommandLine()->FindParm( "-protodefs_text" ) )
+		return;
+
+#ifdef CLIENT_DLL
+	g_pVGuiLocalize->AddFile( "resource/tf_proto_obj_defs_text_%language%.txt" );
+#endif
+
+	CUtlVector< IProtoBufScriptObjectDefinition* > vecLoaded;
+	FOR_EACH_MAP_FAST( m_mapFactories, nFactory )
+	{
+		CUtlString strFolder( CFmtStr( "%s%s/", g_pszProtoPath, ProtoDefTypes_Name( m_mapFactories.Key( nFactory ) ).c_str() ).Get() );
+		FileFindHandle_t hFind;
+		for ( const char* pszFile = g_pFullFileSystem->FindFirstEx( CFmtStr( "%s*.txt", strFolder.Get() ), "GAME", &hFind ); pszFile; pszFile = g_pFullFileSystem->FindNext( hFind ) )
+		{
+			CUtlBuffer buffer;
+			if ( !g_pFullFileSystem->ReadFile( CFmtStr( "%s%s", strFolder.Get(), pszFile ), "GAME", buffer ) )
+				continue;
+
+			IProtoBufScriptObjectDefinition* pNewDef = m_mapFactories[ nFactory ]->CreateNewObject();
+			if ( !google::protobuf::TextFormat::ParseFromString( std::string( (const char*)buffer.Base(), buffer.TellPut() ), pNewDef->GetMutableMsg() ) )
+			{
+				Warning( "Failed to parse %s%s\n", strFolder.Get(), pszFile );
+				delete pNewDef;
+				continue;
+			}
+
+			pNewDef->m_bCompiledMessageLoaded = true;
+
+			DefinitionMap_t& mapType = m_arDefinitionsMaps[ pNewDef->GetDefType() ];
+			auto idx = mapType.Find( pNewDef->GetDefIndex() );
+			if ( idx == mapType.InvalidIndex() )
+			{
+				pNewDef->BOnDataLoaded( NULL );
+				InsertObjectIntoMap( pNewDef );
+				m_vecTextDefinitions.AddToTail( pNewDef );
+				vecLoaded.AddToTail( pNewDef );
+				continue;
+			}
+
+			if ( m_vecTextDefinitions.HasElement( mapType[ idx ] ) && !vecLoaded.HasElement( mapType[ idx ] ) )
+			{
+				mapType[ idx ]->GetMutableMsg()->CopyFrom( *pNewDef->GetMsg() );
+				mapType[ idx ]->BOnDataLoaded( NULL );
+				vecLoaded.AddToTail( mapType[ idx ] );
+			}
+			else
+			{
+				Warning( "Skipped %s%s, defindex %d is already in use\n", strFolder.Get(), pszFile, pNewDef->GetDefIndex() );
+			}
+
+			delete pNewDef;
+		}
+
+		g_pFullFileSystem->FindClose( hFind );
+	}
+}
+
+#ifdef CLIENT_DLL
+CON_COMMAND( protodefs_reload_text, "Reload the protodef text files loaded with -protodefs_text" )
+{
+	if ( !CommandLine()->FindParm( "-protodefs_text" ) )
+		return;
+
+	GetProtoScriptObjDefManager()->LoadTextDefinitions();
+	GetProtoScriptObjDefManager()->BPostDefinitionsLoaded();
+
+	IGameEvent *pEvent = gameeventmanager->CreateEvent( "proto_def_changed" );
+	if ( pEvent )
+	{
+		pEvent->SetInt( "type", DEF_TYPE_QUEST_MAP_NODE );
+		gameeventmanager->FireEventClientSide( pEvent );
+	}
+
+	pEvent = gameeventmanager->CreateEvent( "quest_map_data_changed" );
+	if ( pEvent )
+	{
+		gameeventmanager->FireEventClientSide( pEvent );
+	}
+}
+#endif
 
 void CProtoBufScriptObjectDefinitionManager::RegisterTypeFactory( const IProtoBufScriptObjectFactory* pFactory )
 {

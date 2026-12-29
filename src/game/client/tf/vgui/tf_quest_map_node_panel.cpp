@@ -180,8 +180,9 @@ void CQuestMapNodePanel::UpdateStateVisuals( KeyValues *pKVParams )
 
 	pIcon->SetDrawColor( pNode ? colorActive : Color( 100, 100, 100, 255 ) );
 	SetControlVisible( "LockedIcon", !pNode && !pDef->BCanUnlock( GetQuestMapHelper() ) );
-	SetControlVisible( "ItemIcon", ( pDef->GetRewardItem() ) && ( !pNode || !pNode->BHasLootBeenClaimed() ) );
-	SetControlVisible( "CashIcon", !pNode || !pNode->BHasLootBeenClaimed() );
+	bool bLootClaimed = GetQuestMapHelper().BIsLootClaimed( pDef->GetDefIndex() );
+	SetControlVisible( "ItemIcon", pDef->GetRewardItem() && !bLootClaimed );
+	SetControlVisible( "CashIcon", !bLootClaimed );
 	SetControlVisible( "StarCount", !pNode, true );
 	
 	{
@@ -446,6 +447,12 @@ void CQuestMapNodePanel::UpdateFromSObject( const CQuestMapNode* pMapNode )
 	if ( pMapNode )
 	{
 		m_msgLocalState = pMapNode->Obj();
+	}
+	else
+	{
+		uint32 nDefIndex = m_msgLocalState.defindex();
+		m_msgLocalState.Clear();
+		m_msgLocalState.set_defindex( nDefIndex );
 	}
 }
 
