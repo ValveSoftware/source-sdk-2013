@@ -550,6 +550,8 @@ void CHudWeaponSelection::PerformLayout( void )
 	{
 		m_pModelPanels[i]->SetVisible( false );
 
+		int iClass = pPlayer->GetPlayerClass()->GetClassIndex();
+
 		if ( i == iActiveSlot )
 		{
 			for ( int slotpos = 0; slotpos < MAX_WEAPON_POSITIONS; slotpos++ )
@@ -561,7 +563,16 @@ void CHudWeaponSelection::PerformLayout( void )
 				if ( !pWeapon->VisibleInWeaponSelection() )
 					continue;
 
-				m_pModelPanels[i]->SetItem( pWeapon->GetAttributeContainer()->GetItem() );
+				int iSlot = pWeapon->GetAttributeContainer()->GetItem()->GetStaticData()->GetLoadoutSlot( iClass );
+				if ( pWeapon->GetAttributeContainer()->GetItem()->GetStaticData()->IsBaseItem()
+					&& iSlot != LOADOUT_POSITION_UTILITY && iSlot < LOADOUT_POSITION_HEAD )
+				{
+					m_pModelPanels[i]->SetItem( NULL );
+				}
+				else
+				{
+					m_pModelPanels[i]->SetItem( pWeapon->GetAttributeContainer()->GetItem() );
+				}
 
 				m_pModelPanels[i]->SetSize( rSlot[i].wide, rSlot[ i ].tall );
 
@@ -588,7 +599,16 @@ void CHudWeaponSelection::PerformLayout( void )
 				if ( !pWeapon )
 					continue;
 
-				m_pModelPanels[i]->SetItem( pWeapon->GetAttributeContainer()->GetItem() );
+				int iSlot = pWeapon->GetAttributeContainer()->GetItem()->GetStaticData()->GetLoadoutSlot( iClass );
+				if ( pWeapon->GetAttributeContainer()->GetItem()->GetStaticData()->IsBaseItem()
+					&& iSlot != LOADOUT_POSITION_UTILITY && iSlot < LOADOUT_POSITION_HEAD )
+				{
+					m_pModelPanels[i]->SetItem( NULL );
+				}
+				else
+				{
+					m_pModelPanels[i]->SetItem( pWeapon->GetAttributeContainer()->GetItem() );
+				}
 				
 				m_pModelPanels[i]->SetSize( rSlot[i].wide, rSlot[ i ].tall );
 				vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( GetScheme() );
@@ -696,8 +716,8 @@ void CHudWeaponSelection::PostChildPaint()
 void CHudWeaponSelection::DrawSelection( C_BaseCombatWeapon *pSelectedWeapon )
 {
 	// if we're not supposed to draw the selection, the don't draw the selection
-	if( !m_bSelectionVisible )
-		return;
+	/*if( !m_bSelectionVisible )
+		return;*/
 
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 	if ( !pPlayer )
@@ -728,11 +748,16 @@ void CHudWeaponSelection::DrawSelection( C_BaseCombatWeapon *pSelectedWeapon )
 	// iterate over all the weapon slots
 	for ( int i = 0; i < m_iMaxSlots; i++ )
 	{
+		if ( !m_pModelPanels[i]->IsVisible() )
+			continue;
+
 		int xpos, ypos;
 		m_pModelPanels[i]->GetPos( xpos, ypos );
 		
 		int wide, tall;
 		m_pModelPanels[i]->GetSize( wide, tall );
+
+		int iClass = pPlayer->GetPlayerClass()->GetClassIndex();
 
 		if ( i == iActiveSlot )
 		{
@@ -745,6 +770,13 @@ void CHudWeaponSelection::DrawSelection( C_BaseCombatWeapon *pSelectedWeapon )
 
 				if ( !pWeapon->VisibleInWeaponSelection() )
 					continue;
+
+				int iSlot = pWeapon->GetAttributeContainer()->GetItem()->GetStaticData()->GetLoadoutSlot( iClass );
+				if ( pWeapon->GetAttributeContainer()->GetItem()->GetStaticData()->IsBaseItem()
+					&& iSlot != LOADOUT_POSITION_UTILITY && iSlot < LOADOUT_POSITION_HEAD )
+				{
+					DrawWeaponTexture( pPlayer, pWeapon, xpos, ypos, wide, tall );
+				}
 
 				if ( !pWeapon->CanBeSelected() )
 				{
@@ -781,6 +813,13 @@ void CHudWeaponSelection::DrawSelection( C_BaseCombatWeapon *pSelectedWeapon )
 				C_BaseCombatWeapon *pWeapon = GetFirstPos( i );
 				if ( !pWeapon )
 					continue;
+
+				int iSlot = pWeapon->GetAttributeContainer()->GetItem()->GetStaticData()->GetLoadoutSlot( iClass );
+				if ( pWeapon->GetAttributeContainer()->GetItem()->GetStaticData()->IsBaseItem()
+					&& iSlot != LOADOUT_POSITION_UTILITY && iSlot < LOADOUT_POSITION_HEAD )
+				{
+					DrawWeaponTexture( pPlayer, pWeapon, xpos, ypos, wide, tall );
+				}
 
 				// draw the number
 				if ( IsPC() && nFastswitchMode != HUDTYPE_PLUS )
