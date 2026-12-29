@@ -33,8 +33,8 @@ public:
 
 	const char* GetRegionNameLocToken() const { return m_msgData.name().c_str(); }
 	const char* GetResFile() const { return m_msgData.resfile().c_str(); }
-	int GetNumLinks() const { return m_msgData.links_size(); }
-	const CMsgQuestMapRegionDef_RegionLink& GetLink( int i ) const { return m_msgData.links( i ); }
+	int GetNumLinks() const { return m_vecLinks.size(); }
+	const CMsgQuestMapRegionDef_RegionLink& GetLink( int i ) const { return m_vecLinks.Get( i ); }
 	virtual bool BPostDataLoaded( CUtlVector<CUtlString> *pVecErrors ) OVERRIDE;
 	float GetRadioFreq() const { return m_msgData.radio_freq(); }
 	float GetZoomScale() const { return m_msgData.zoom_scale(); }
@@ -45,8 +45,13 @@ public:
 
 private:
 
+#ifdef CLIENT_DLL
+	void LayoutNodesAndLinks();
+#endif
+
 	const CQuestMapRegion* m_pParent;
 	CUtlVector< const CQuestMapNodeDefinition* > m_vecNodesWithin;
+	google::protobuf::RepeatedPtrField< CMsgQuestMapRegionDef_RegionLink > m_vecLinks;
 };
 
 #endif // TF_QUEST_MAP_H
