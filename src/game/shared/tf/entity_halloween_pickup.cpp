@@ -685,10 +685,8 @@ bool CHalloweenGiftPickup::MyTouch( CBasePlayer *pPlayer )
 	EmitSound( touchingFilter, entindex(), "sf15.Merasmus.Gargoyle.Got" );
 
 	// Give souls to the collecting player
-	for( int i=0; i<10; ++i )
-	{
-		TFGameRules()->DropHalloweenSoulPack( 1, vecOrigin, pPlayer, TEAM_SPECTATOR );
-	}
+	TFGameRules()->DropHalloweenSoulPack( 10, vecOrigin, pPlayer, TEAM_SPECTATOR );
+
 
 	// Achievement
 	if ( TFGameRules() && TFGameRules()->IsHalloweenScenario( CTFGameRules::HALLOWEEN_SCENARIO_MANN_MANOR ) )
