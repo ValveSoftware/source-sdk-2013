@@ -12,6 +12,7 @@
 #endif
 
 #ifdef POSIX
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <dlfcn.h>
@@ -695,9 +696,8 @@ int main( int argc, char *argv[] )
 	new_argv.push_back(NULL);
 
 	execvp( szExecutable, new_argv.data() );
-	printf( "szExecutable: %s\n", szExecutable );
-
-	return 0;
+	fprintf( stderr, "Failed to launch %s: %s\n", szExecutable, strerror( errno ) );
+	return EXIT_FAILURE;
 #else
 
 	void *launcher = dlopen( PLATFORM_BIN_DIR "/launcher" DLL_EXT_STRING, RTLD_NOW );
