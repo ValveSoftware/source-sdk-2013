@@ -277,6 +277,7 @@ public:
 	void	SetSpecialAttributesOnly( bool bSpecialOnly ) { m_bSpecialAttributesOnly = bSpecialOnly; }
 
 	CEmbeddedItemModelPanel::InventoryImageType_t	GetInventoryImageType() /*const*/													 { return m_pModelPanel->GetInventoryImageType(); }
+	void											SetIconScale( float flScale ) { m_flIconScale = flScale; }
 	void											SetInventoryImageType( CEmbeddedItemModelPanel::InventoryImageType_t eNewImageType ) { m_pModelPanel->SetInventoryImageType( eNewImageType ); }
 
 	void	UpdateDescription( bool bIsToolTip = false );
@@ -374,6 +375,7 @@ private:
 
 	CPanelAnimationVar( bool, m_bSpecialAttributesOnly, "special_attributes_only", "0" );
 
+	float	m_flIconScale;		// Less than 1 leaves a margin around the icon
 	CPanelAnimationVarAliasType( int, m_iModelXPos, "model_xpos", "0", "proportional_int" );
 	CPanelAnimationVarAliasType( int, m_iModelYPos, "model_ypos", "0", "proportional_int" );
 	CPanelAnimationVarAliasType( int, m_iModelWide, "model_wide", "0", "proportional_int" );

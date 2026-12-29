@@ -233,6 +233,7 @@ CHudWeaponSelection::CHudWeaponSelection( const char *pElementName ) : CBaseHudW
 	for ( int i = 0; i < MAX_WEAPON_SLOTS; i++ )
 	{
 		m_pModelPanels[i] = new CItemModelPanel( this, VarArgs( "modelpanel%d", i ) );
+		m_pModelPanels[i]->SetIconScale( 0.94f );	// Keep the icons off the borders
 	}
 }
 

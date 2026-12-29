@@ -58,6 +58,7 @@ CItemPickupPanel::CItemPickupPanel( Panel *parent, bool bPopup ) : Frame( parent
 	for ( int i = 0; i < ITEMPICKUP_NUM_MODELPANELS; i++ )
 	{
 		m_aModelPanels[i] = new CItemModelPanel( this, VarArgs("modelpanel%d", i) );
+		m_aModelPanels[i]->SetIconScale( 0.94f );	// Keep the icon off the border
 	}
 
 	ListenForGameEvent( "gameui_hidden" );

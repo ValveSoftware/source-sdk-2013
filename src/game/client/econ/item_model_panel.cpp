@@ -1419,6 +1419,7 @@ CItemModelPanel::CItemModelPanel( vgui::Panel *parent, const char *name ) : vgui
 
 	m_mapMatchingAttributes.SetLessFunc( DefLessFunc( attrib_definition_index_t ) );
 
+	m_flIconScale = 1.f;
 	SetActAsButton( false, false );
 }
 
@@ -1739,6 +1740,18 @@ void CItemModelPanel::PerformLayout( void )
 	int iModelT = m_iModelTall && m_iModelTall < h ? m_iModelTall : h;
 	int iModelX = m_bModelCenterX ? ( ( w - iModelW ) * 0.5 ) : m_iModelXPos;
 	int iModelY = m_bModelCenterY ? ( ( h - iModelT ) * 0.5 ) : m_iModelYPos;
+
+	if ( m_flIconScale != 1.f )
+	{
+		// An icon as tall as the panel doesn't fit with an offset
+		if ( iModelT == h )
+			iModelY = 0;
+
+		iModelX += iModelW * ( 1.f - m_flIconScale ) / 2;
+		iModelY += iModelT * ( 1.f - m_flIconScale ) / 2;
+		iModelW *= m_flIconScale;
+		iModelT *= m_flIconScale;
+	}
 
 	ResizeLabels();
 
