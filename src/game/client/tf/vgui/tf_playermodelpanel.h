@@ -96,6 +96,7 @@ private:
 		SYSTEM_EYESPARK_LEFT,
 		SYSTEM_EYESPARK_RIGHT,
 		SYSTEM_TAUNT,
+		SYSTEM_CIGARETTE,
 		SYSTEM_COUNT,
 	};
 
@@ -196,6 +197,9 @@ private:
 
 	// The particle system to draw
 	particle_data_t *m_aParticleSystems[ SYSTEM_COUNT ];
+
+	// An item's second effect from its visuals
+	particle_data_t *m_aSecondParticleSystems[ SYSTEM_COUNT ];
 
 	bool m_bUpdateEyeGlows;
 	bool m_bPlaySparks;
