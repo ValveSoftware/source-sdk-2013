@@ -1074,6 +1074,9 @@ public:
 
 	void				SetWaterExitTime( float flTime ){ m_flWaterExitTime = flTime; }
 	float				GetWaterExitTime( void ){ return m_flWaterExitTime; }
+	void				SetWaterEmergeTime( float flTime ){ m_flWaterEmergeTime = flTime; }
+	float				GetWaterEmergeTime( void ){ return m_flWaterEmergeTime; }
+	bool				IsWaterEmerged( void );
 
 	void				MerasmusPlayerBombExplode( bool bExcludeMe = true );
 
@@ -1439,6 +1442,8 @@ private:
 	float				m_flNextClipSendTime;
 
 	float				m_flWaterExitTime;
+	float				m_flWaterEmergeTime;
+
 	bool				m_bPendingMerasmusPlayerBombExplode;
 	float				m_fLastBombHeadTimestamp;
 
@@ -1739,6 +1744,12 @@ inline void CTFPlayer::ResetDamagePerSecond( void )
 
 	m_lastDamageRateIndex = -1;
 	m_peakDamagePerSecond = 0;
+}
+
+inline bool CTFPlayer::IsWaterEmerged( void )
+{
+	float flWaterEmergeTime = GetWaterEmergeTime();
+	return ( flWaterEmergeTime > 0 && gpGlobals->curtime - flWaterEmergeTime < 5.0f );
 }
 
 

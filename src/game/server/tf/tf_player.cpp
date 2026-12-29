@@ -961,6 +961,7 @@ CTFPlayer::CTFPlayer()
 	m_flSpawnTime = 0;
 
 	m_flWaterExitTime = 0;
+	m_flWaterEmergeTime = 0;
 
 	SetViewOffset( TF_PLAYER_VIEW_OFFSET );
 

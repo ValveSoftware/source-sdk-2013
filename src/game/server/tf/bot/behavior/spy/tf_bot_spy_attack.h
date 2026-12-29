@@ -43,6 +43,7 @@ private:
 	bool m_isCoverBlown;
 	CountdownTimer m_chuckleTimer;
 	CountdownTimer m_decloakTimer;
+	bool IsCoverBlown( CTFBot *me ) const;
 };
 
 

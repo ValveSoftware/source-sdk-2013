@@ -3914,7 +3914,6 @@ void CTFBot::RealizeSpy( CTFPlayer *pPlayer )
 			}
 		}
 	}
-	
 }
 
 
@@ -3942,6 +3941,27 @@ void CTFBot::StopSuspectingSpy( CTFPlayer *pPlayer )
 	}
 }
 
+//-----------------------------------------------------------------------------------------------------
+// Conditions that blows a Spy's cover -- fire, cloak-blink, bleed or urine/Mad Milk/Gas and wet-while-cloaked
+bool CTFBot::IsRevealingAsSpy( CTFPlayer* player ) const
+{
+	if ( player->m_Shared.InCond( TF_COND_BURNING ) ||
+		 player->m_Shared.InCond( TF_COND_URINE ) ||
+		 player->m_Shared.InCond( TF_COND_STEALTHED_BLINK ) ||
+		 player->m_Shared.InCond( TF_COND_BLEEDING ) ||
+		 player->m_Shared.InCond( TF_COND_MAD_MILK ) ||
+		 player->m_Shared.InCond( TF_COND_GAS ) )
+		return true;
+
+	// being watery reveals a spy.. but what if he's deep inside the water?
+	if ( player->m_Shared.IsStealthed() && player->IsWaterEmerged() )
+	{
+		// how deep we can see into water will depend on our difficulty
+ 		return ( abs( GetWaterLevel() - player->GetWaterLevel() ) <= GetDifficulty() );
+	}
+	
+	return false;
+}
 
 //-----------------------------------------------------------------------------------------------------
 // Return the nearest human player on the given team who is looking directly at me
