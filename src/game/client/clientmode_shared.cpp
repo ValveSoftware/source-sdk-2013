@@ -1311,7 +1311,8 @@ void ClientModeShared::FireGameEvent( IGameEvent *event )
 		int iItemDef = event->GetInt( "itemdef" );
 		bool bIsStrange = event->GetInt( "isstrange" );
 		bool bIsUnusual = event->GetInt( "isunusual" );
-		float flWear = event->GetFloat( "wear" );
+		// Zero is a valid wear value. Keep it distinct from a missing field.
+		float flWear = event->GetFloat( "wear", -1.0f );
 
 		C_BasePlayer *pPlayer = UTIL_PlayerByIndex( iPlayerIndex );
 		const GameItemDefinition_t *pItemDefinition = dynamic_cast<GameItemDefinition_t *>( GetItemSchema()->GetItemDefinition( iItemDef ) );
@@ -1333,14 +1334,48 @@ void ClientModeShared::FireGameEvent( IGameEvent *event )
 			if ( pszLocString )
 			{
 				wchar_t wszItemFound[256];
-				_snwprintf( wszItemFound, ARRAYSIZE( wszItemFound ), L"%ls", g_pVGuiLocalize->Find( pszLocString ) );
+				const wchar_t *pMethodFormat = g_pVGuiLocalize->Find( pszLocString );
+				if ( !pMethodFormat || !hudChat )
+					return;
+				loc_scpy_safe( wszItemFound, pMethodFormat );
 
 				wchar_t *colorMarker = wcsstr( wszItemFound, L"::" );
-				const CEconItemRarityDefinition* pItemRarity = GetItemSchema()->GetRarityDefinition( pItemDefinition->GetRarity() );
+				const bool bAward = iItemQuality == AE_SELFMADE || iItemQuality == AE_COMMUNITY;
+				uint32 unPaintKit = 0;
+				const bool bHasPaintKit = GetPaintKitDefIndex( pItemDefinition, &unPaintKit );
+				const bool bPainted = bHasPaintKit || iItemQuality == AE_PAINTKITWEAPON || iMethod == UNACK_ITEM_PAINTKIT - 1;
+				const CEconItemRarityDefinition *pItemRarity = GetItemSchema()->GetRarityDefinition( pItemDefinition->GetRarity() );
+				// item_found doesn't include the applied paint. Only use a paint kit on the definition.
+				if ( !pItemRarity && bHasPaintKit )
+				{
+					const CEconItemDefinition *pPaint = GetItemSchema()->GetPaintKitItemDefinition( unPaintKit );
+					if ( pPaint )
+					{
+						pItemRarity = GetItemSchema()->GetRarityDefinition( pPaint->GetRarity() );
+					}
+				}
 
+				const bool bGradedCosmetic = pItemRarity && IsMiscSlot( pItemDefinition->GetDefaultLoadoutSlot() );
 				if ( colorMarker )
-				{	
-					if ( pItemRarity )
+				{
+					EEconItemQuality eColorQuality = (EEconItemQuality)iItemQuality;
+					bool bUseGrade = pItemRarity && !bAward;
+
+					if ( ( bPainted || bGradedCosmetic ) && !bAward )
+					{
+						if ( bIsUnusual || iItemQuality == AE_UNUSUAL )
+						{
+							eColorQuality = AE_UNUSUAL;
+							bUseGrade = false;
+						}
+						else if ( bIsStrange || iItemQuality == AE_STRANGE )
+						{
+							eColorQuality = AE_STRANGE;
+							bUseGrade = false;
+						}
+					}
+
+					if ( bUseGrade )
 					{
 						attrib_colors_t colorRarity = pItemRarity->GetAttribColor();
 						vgui::HScheme scheme = vgui::scheme()->GetScheme( "ClientScheme" );
@@ -1350,50 +1385,66 @@ void ClientModeShared::FireGameEvent( IGameEvent *event )
 					}
 					else
 					{
-						const char *pszQualityColorString = EconQuality_GetColorString( (EEconItemQuality)iItemQuality );
+						const char *pszQualityColorString = EconQuality_GetColorString( eColorQuality );
 						if ( pszQualityColorString )
 						{
 							hudChat->SetCustomColor( pszQualityColorString );
 						}
 					}
-
 					*(colorMarker+1) = COLOR_CUSTOM;
 				}
 
-				// TODO: Update the localization strings to only have two format parameters since that's all we need.
 				locchar_t wszLocalizedString[256];
 
-				locchar_t szItemname[64] = LOCCHAR( "" );
+				locchar_t szItemname[MAX_ITEM_NAME_LENGTH] = LOCCHAR( "" );
 				locchar_t szRarity[64] = LOCCHAR( "" );
 				locchar_t szWear[64] = LOCCHAR( "" );
 				locchar_t szStrange[64] = LOCCHAR( "" );
 				locchar_t szUnusual[64] = LOCCHAR( "" );
 
-				loc_scpy_safe(
-					szItemname, 
-					CConstructLocalizedString(g_pVGuiLocalize->Find("TFUI_InvTooltip_ItemFound_Itemname"), 
-					CEconItemLocalizedFullNameGenerator(GLocalizationProvider(), pItemDefinition, iItemQuality).GetFullName() )
-				);
+				entityquality_t iNameQuality = iItemQuality;
+				const bool bUseProperName = iItemQuality == AE_UNIQUE && !bIsStrange && !bIsUnusual && !bHasPaintKit;
 
-				/*g_pVGuiLocalize->ConstructString_safe( 
-					szItemname, 
-					LOCCHAR( "%s1 " ),
-					1, 
-					CEconItemLocalizedFullNameGenerator( GLocalizationProvider(), pItemDefinition, iItemQuality ).GetFullName()
-				);*/
-
-				locchar_t tempName[MAX_ITEM_NAME_LENGTH];
-				// If items have rarity
-				if ( pItemRarity )
+				// The message already has fields for Strange and Unusual. Don't add them to the item name as well.
+				if ( bAward )
 				{
-					// Weapon Wear
-					if ( !IsWearableSlot( pItemDefinition->GetDefaultLoadoutSlot() ) )
-					{
-						loc_scpy_safe(szWear, CConstructLocalizedString( g_pVGuiLocalize->Find("TFUI_InvTooltip_ItemFound_Wear"), g_pVGuiLocalize->Find(GetWearLocalizationString(flWear) ) ) );
-					}
+					bIsUnusual = false;
+				}
+				else
+				{
+					bIsStrange = bIsStrange || iItemQuality == AE_STRANGE;
+					bIsUnusual = bIsUnusual || iItemQuality == AE_UNUSUAL;
 
-					// Rarity / grade
-					loc_scpy_safe(szRarity, CConstructLocalizedString(g_pVGuiLocalize->Find("TFUI_InvTooltip_ItemFound_Rarity"), g_pVGuiLocalize->Find(pItemRarity->GetLocKey() ) ) );
+					if ( bHasPaintKit )
+					{
+						iNameQuality = AE_PAINTKITWEAPON;
+					}
+					else if ( iItemQuality == AE_STRANGE || iItemQuality == AE_UNUSUAL )
+					{
+						iNameQuality = AE_UNIQUE;
+					}
+				}
+
+				CEconItemLocalizedFullNameGenerator itemName( GLocalizationProvider(), pItemDefinition, bUseProperName, iNameQuality );
+				loc_scpy_safe( szItemname, CConstructLocalizedString( g_pVGuiLocalize->Find( "TFUI_InvTooltip_ItemFound_Itemname" ), itemName.GetFullName() ) );
+
+				locchar_t tempName[ARRAYSIZE( wszLocalizedString )];
+
+				// Weapon Wear
+				// A redeemed weapon can have wear even if its base definition has no grade.
+				const bool bWearSlot = !IsWearableSlot( pItemDefinition->GetDefaultLoadoutSlot() );
+				const bool bShowWear = bWearSlot && ( pItemRarity || bPainted ) && flWear >= 0.0f && flWear <= 1.0f;
+				if ( bShowWear )
+				{
+					loc_scpy_safe( szWear, CConstructLocalizedString( g_pVGuiLocalize->Find( "TFUI_InvTooltip_ItemFound_Wear" ),
+						g_pVGuiLocalize->Find( GetWearLocalizationString( flWear ) ) ) );
+				}
+
+				// Rarity / grade
+				if ( pItemRarity && !bAward && !bPainted && !bGradedCosmetic )
+				{
+					loc_scpy_safe( szRarity, CConstructLocalizedString( g_pVGuiLocalize->Find( "TFUI_InvTooltip_ItemFound_Rarity" ),
+						g_pVGuiLocalize->Find( pItemRarity->GetLocKey() ) ) );
 				}
 
 				if ( bIsUnusual )
@@ -1406,17 +1457,25 @@ void ClientModeShared::FireGameEvent( IGameEvent *event )
 					loc_scpy_safe(szStrange, CConstructLocalizedString(g_pVGuiLocalize->Find("TFUI_InvTooltip_ItemFound_Strange"), g_pVGuiLocalize->Find("strange")));
 				}
 
-				// // Strange Unusual Item Grade 		
-				loc_scpy_safe( wszLocalizedString, CConstructLocalizedString( g_pVGuiLocalize->Find( "TFUI_InvTooltip_ItemFound" ), szStrange, szUnusual, szItemname, szRarity, szWear ) );
+				const locchar_t *pFormat = g_pVGuiLocalize->Find( "TFUI_InvTooltip_ItemFound" );
+				if ( !pFormat )
+					return;
+
+				loc_scpy_safe( wszLocalizedString, CConstructLocalizedString( pFormat, szStrange, szUnusual, szItemname, szRarity, szWear ) );
 
 				loc_scpy_safe( tempName, wszLocalizedString );
+				// The last nonempty field may end in a space.
+				size_t nLength = wcslen( tempName );
+				while ( nLength && tempName[nLength - 1] == L' ' )
+					tempName[--nLength] = 0;
+
 				g_pVGuiLocalize->ConstructString_safe(
 					wszLocalizedString,
 					wszItemFound,
 					3,
 					wszPlayerName, tempName, L"" );
 
-				char szLocalized[256];
+				char szLocalized[1024];
 				g_pVGuiLocalize->ConvertUnicodeToANSI( wszLocalizedString, szLocalized, sizeof( szLocalized ) );
 
 				hudChat->ChatPrintf( iPlayerIndex, CHAT_FILTER_SERVERMSG, "%s", szLocalized );
