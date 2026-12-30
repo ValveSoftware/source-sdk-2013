@@ -1272,6 +1272,15 @@ void CTFBotMainAction::FireWeaponAtEnemy( CTFBot *me )
 		return;
 	}
 
+	// Let an empty minigun wind down so the Heavy can holster it.
+	if ( myWeapon->IsWeapon( TF_WEAPON_MINIGUN ) && !myWeapon->HasPrimaryAmmo() &&
+		 !me->HasWeaponRestriction( CTFBot::PRIMARY_ONLY ) && !TFGameRules()->IsMannVsMachineMode() )
+	{
+		me->ReleaseFireButton();
+		me->ReleaseAltFireButton();
+		return;
+	}
+
 	if ( me->IsPlayerClass( TF_CLASS_MEDIC ) )
 	{
 		if ( myWeapon && myWeapon->IsWeapon( TF_WEAPON_MEDIGUN ) )
