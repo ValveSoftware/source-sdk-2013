@@ -262,8 +262,8 @@ void CFilePublishDialog::HideStatusWindow( void )
 //-----------------------------------------------------------------------------
 void CFilePublishDialog::DownloadPreviewImage( void )
 {
-	// TODO: We need a generic "no image" image
-	if ( m_bAddingNewFile )
+	const UGCHandle_t hPreview = m_FileDetails.publishedFileDetails.m_hPreviewFile;
+	if ( m_bAddingNewFile || hPreview == k_UGCHandleInvalid || !hPreview )
 		return;
 
 	// Start off our download
@@ -299,24 +299,28 @@ void CFilePublishDialog::OnTick( void )
 		{
 		case UGCFILEREQUEST_ERROR:
 			Warning("An error occurred while attempting to download a file from the UGC server!\n");
-			m_bPreviewDownloadPending = false;
 			break;
 
 		case UGCFILEREQUEST_FINISHED:
+			// Keep the image the author chose while the old one was downloading.
+			if ( m_nFileDetailsChanges & PFILE_FIELD_PREVIEW )
+				break;
+
 			// Update our image preview
 			char szLocalFilename[MAX_PATH];
 			m_UGCPreviewFileRequest.GetLocalFileName( szLocalFilename, sizeof(szLocalFilename) );
 			char szLocalPath[ _MAX_PATH ];
 			g_pFullFileSystem->GetLocalPath( szLocalFilename, szLocalPath, sizeof(szLocalPath) );
 			SetPreviewImage( szLocalPath );
-			m_bPreviewDownloadPending = false;
 			break;
 
 		default:
 			// Working, continue to wait...
 			return;
-			break;
 		}
+
+		m_bPreviewDownloadPending = false;
+		InvalidateLayout();
 	}
 }
 
@@ -801,6 +805,13 @@ bool CFilePublishDialog::UpdateFileInternal()
 void CFilePublishDialog::PerformLayout()
 {
 	BaseClass::PerformLayout();
+
+	if ( vgui::Panel *pSpinner = FindChildByName( "LoadingSpinner" ) )
+	{
+		const bool bLoading = m_bPreviewDownloadPending && !( m_nFileDetailsChanges & PFILE_FIELD_PREVIEW );
+		pSpinner->SetVisible( bLoading );
+		SetControlVisible( "PreviewDescription", !bLoading && !m_bValidJpeg, true );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -989,5 +1000,6 @@ void CFilePublishDialog::OnFileSelected( const char *fullPath )
 		m_nFileDetailsChanges |= PFILE_FIELD_PREVIEW;
 
 		SetPreviewImage( fullPath );
+		InvalidateLayout();
 	}
 }
