@@ -99,6 +99,7 @@ public:
 	CTFStorePreviewItemPanel2( vgui::Panel *pParent, const char *pResFile, const char *pPanelName, CStorePage *pOwner );
 
 	virtual void	PreviewItem( int iClass, CEconItemView *pItem, const econ_store_entry_t* pEntry=NULL ) OVERRIDE;
+	void			RefreshTeamPaint() { CyclePaint( false ); }
 	void			PreviewItemCopy( int iClass, CEconItemView *pItem, const econ_store_entry_t* pEntry=NULL );
 	virtual void	SetState( preview_state_t iState );
 	
