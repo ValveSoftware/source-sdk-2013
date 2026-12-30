@@ -777,8 +777,12 @@ bool CFilePublishDialog::UpdateFileInternal()
 		PopulateTags( strArray );
 		bError |= !pUGC->SetItemTags( hItem, &strArray );
 
-		// Visibility
-		bError |= !pUGC->SetItemVisibility( hItem, k_ERemoteStoragePublishedFileVisibilityPublic );
+		// Leave an existing item's visibility alone unless the author changed it.
+		const ERemoteStoragePublishedFileVisibility eVisibility = GetItemVisibility();
+		if ( m_bAddingNewFile || eVisibility != m_FileDetails.publishedFileDetails.m_eVisibility )
+		{
+			bError |= !pUGC->SetItemVisibility( hItem, eVisibility );
+		}
 	}
 	else
 	{

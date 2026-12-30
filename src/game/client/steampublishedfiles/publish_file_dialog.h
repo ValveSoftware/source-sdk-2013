@@ -135,6 +135,7 @@ protected:
 	virtual const char *GetResFile() const { return "PublishFileDialog.res"; }
 	virtual void ErrorMessage( ErrorCode_t errorCode, KeyValues *pkvTokens = NULL );
 	virtual void PopulateTags( SteamParamStringArray_t &strArray ) {}
+	virtual ERemoteStoragePublishedFileVisibility GetItemVisibility() const { return m_FileDetails.publishedFileDetails.m_eVisibility; }
 	virtual const char* GetStatusString( StatusCode_t statusCode );
 	virtual void ShowStatusWindow( StatusCode_t statusCode );
 	virtual void HideStatusWindow( void );
