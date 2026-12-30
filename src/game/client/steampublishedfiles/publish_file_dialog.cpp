@@ -262,8 +262,8 @@ void CFilePublishDialog::HideStatusWindow( void )
 //-----------------------------------------------------------------------------
 void CFilePublishDialog::DownloadPreviewImage( void )
 {
-	// TODO: We need a generic "no image" image
-	if ( m_bAddingNewFile )
+	const UGCHandle_t hPreview = m_FileDetails.publishedFileDetails.m_hPreviewFile;
+	if ( m_bAddingNewFile || hPreview == k_UGCHandleInvalid || !hPreview )
 		return;
 
 	// Start off our download
@@ -299,24 +299,28 @@ void CFilePublishDialog::OnTick( void )
 		{
 		case UGCFILEREQUEST_ERROR:
 			Warning("An error occurred while attempting to download a file from the UGC server!\n");
-			m_bPreviewDownloadPending = false;
 			break;
 
 		case UGCFILEREQUEST_FINISHED:
+			// Keep the image the author chose while the old one was downloading.
+			if ( m_nFileDetailsChanges & PFILE_FIELD_PREVIEW )
+				break;
+
 			// Update our image preview
 			char szLocalFilename[MAX_PATH];
 			m_UGCPreviewFileRequest.GetLocalFileName( szLocalFilename, sizeof(szLocalFilename) );
 			char szLocalPath[ _MAX_PATH ];
 			g_pFullFileSystem->GetLocalPath( szLocalFilename, szLocalPath, sizeof(szLocalPath) );
 			SetPreviewImage( szLocalPath );
-			m_bPreviewDownloadPending = false;
 			break;
 
 		default:
 			// Working, continue to wait...
 			return;
-			break;
 		}
+
+		m_bPreviewDownloadPending = false;
+		InvalidateLayout();
 	}
 }
 
@@ -536,11 +540,12 @@ void CFilePublishDialog::Steam_OnPublishFile( SubmitItemUpdateResult_t *pResult,
 	GetPreparedFilename( szPreparedMap, sizeof( szPreparedMap ) );
 	g_pFullFileSystem->RemoveFile( szPreparedMap, UGC_PATHID );
 
-	// Remove local thumbnail
-	CUtlBuffer bufData;
-	char szPreviewFilename[MAX_PATH];
-	GetPreviewFilename( szPreviewFilename, sizeof( szPreviewFilename ) );
-	g_pFullFileSystem->RemoveFile( szPreviewFilename, UGC_PATHID );
+	if ( ShouldUpdatePreview() )
+	{
+		char szPreviewFilename[MAX_PATH];
+		GetPreviewFilename( szPreviewFilename, sizeof( szPreviewFilename ) );
+		g_pFullFileSystem->RemoveFile( szPreviewFilename, UGC_PATHID );
+	}
 
 	HideStatusWindow();
 
@@ -703,21 +708,17 @@ bool CFilePublishDialog::UpdateFileInternal()
 
 	bool bError = false;
 
-	// create thumbnail
-	CUtlBuffer bufData;
+	// Editing an item shouldn't require the current preview to finish downloading.
 	char szPreviewFilename[MAX_PATH];
-	GetPreviewFilename( szPreviewFilename, sizeof( szPreviewFilename ) );
-
-	if ( !bError && ImgUtl_SaveBitmapToBuffer( bufData, GetPreviewBitmap(), kImageFileFormat_JPG ) == CE_SUCCESS )
+	if ( ShouldUpdatePreview() )
 	{
-		bError = !g_pFullFileSystem->WriteFile( szPreviewFilename, UGC_PATHID, bufData );
+		CUtlBuffer bufData;
+		GetPreviewFilename( szPreviewFilename, sizeof( szPreviewFilename ) );
+		bError = ImgUtl_SaveBitmapToBuffer( bufData, GetPreviewBitmap(), kImageFileFormat_JPG ) != CE_SUCCESS ||
+		         !g_pFullFileSystem->WriteFile( szPreviewFilename, UGC_PATHID, bufData );
 
 		// Get full path to give steam
 		g_pFullFileSystem->RelativePathToFullPath( szPreviewFilename, UGC_PATHID, szPreviewFilename, sizeof( szPreviewFilename ) );
-	}
-	else
-	{
-		bError = true;
 	}
 
 	// Get the compressed map out of the upload directory
@@ -751,7 +752,7 @@ bool CFilePublishDialog::UpdateFileInternal()
 		bError |= !pUGC->SetItemDescription( hItem, szDesc );
 
 		// Set thumbnail
-		if ( m_bAddingNewFile || m_nFileDetailsChanges & PFILE_FIELD_PREVIEW )
+		if ( ShouldUpdatePreview() )
 		{
 			bError |= !pUGC->SetItemPreview( hItem, szPreviewFilename );
 		}
@@ -804,6 +805,13 @@ bool CFilePublishDialog::UpdateFileInternal()
 void CFilePublishDialog::PerformLayout()
 {
 	BaseClass::PerformLayout();
+
+	if ( vgui::Panel *pSpinner = FindChildByName( "LoadingSpinner" ) )
+	{
+		const bool bLoading = m_bPreviewDownloadPending && !( m_nFileDetailsChanges & PFILE_FIELD_PREVIEW );
+		pSpinner->SetVisible( bLoading );
+		SetControlVisible( "PreviewDescription", !bLoading && !m_bValidJpeg, true );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -992,5 +1000,6 @@ void CFilePublishDialog::OnFileSelected( const char *fullPath )
 		m_nFileDetailsChanges |= PFILE_FIELD_PREVIEW;
 
 		SetPreviewImage( fullPath );
+		InvalidateLayout();
 	}
 }
