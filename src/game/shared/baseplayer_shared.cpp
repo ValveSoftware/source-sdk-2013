@@ -669,7 +669,7 @@ surfacedata_t* CBasePlayer::GetGroundSurface()
 	VectorCopy( start, end );
 
 	// Straight down
-	end.z -= 64;
+	end.z -= 16;
 
 	// Fill in default values, just in case.
 
@@ -677,7 +677,7 @@ surfacedata_t* CBasePlayer::GetGroundSurface()
 	ray.Init( start, end, GetPlayerMins(), GetPlayerMaxs() );
 
 	trace_t	trace;
-	UTIL_TraceRay( ray, MASK_SOLID, this, COLLISION_GROUP_PLAYER_MOVEMENT, &trace );
+	UTIL_TraceRay( ray, ( CONTENTS_SOLID | CONTENTS_MOVEABLE | CONTENTS_MONSTER | CONTENTS_GRATE ), this, COLLISION_GROUP_PLAYER_MOVEMENT, &trace );
 
 	if ( trace.fraction == 1.0f )
 		return m_pSurfaceData;	// fallback to our stored one
