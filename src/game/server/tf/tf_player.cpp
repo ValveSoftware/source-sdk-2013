@@ -13038,7 +13038,7 @@ bool CTFPlayer::ShouldDropAmmoPack()
 void CTFPlayer::DropAmmoPack( const CTakeDamageInfo &info, bool bEmpty, bool bDisguisedWeapon )
 {
 	// We want the ammo packs to look like the player's weapon model they were carrying.
-	// except if they are melee or building weapons
+	// except if they are melee or building weapons.
 	CTFWeaponBase *pWeapon = NULL;
 	CTFWeaponBase *pActiveWeapon = m_Shared.GetActiveTFWeapon();
 
