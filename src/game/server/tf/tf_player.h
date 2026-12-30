@@ -64,6 +64,7 @@ enum EAmmoSource
 	kAmmoSource_Resupply,				// resupply cabinet and/or full respawn
 	kAmmoSource_DispenserOrCart,		// the player is standing next to an engineer's dispenser or pushing the cart in a payload game
 	kAmmoSource_ResourceMeter,			// it regenerated after a cooldown
+	kAmmoSource_WeaponHit,              // the player's weapon regenerated the ammo
 };
 
 extern ConVar tf_voice_command_suspension_rate_limit_bucket_count;
