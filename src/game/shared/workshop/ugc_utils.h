@@ -70,6 +70,7 @@ public:
 	~CUGCFileRequest( void );
 
 	UGCFileRequestStatus_t StartDownload( UGCHandle_t hFileHandle, const char *lpszTargetDirectory = NULL, const char *lpszTargetFilename = NULL );
+	UGCFileRequestStatus_t StartDownloadPreview( const SteamUGCDetails_t &details );
 	UGCFileRequestStatus_t StartUpload( CUtlBuffer &buffer, const char *lpszFilename );
 	UGCFileRequestStatus_t Update( void );
 	UGCFileRequestStatus_t GetStatus( void ) const { return m_UGCStatus; }
@@ -122,6 +123,7 @@ private:
 	SteamAPICall_t			m_hSteamAPICall;				// Used to track Steam API calls which are non-blocking
 	CUtlBuffer				m_bufContents;					// Contents of the file once read from the cloud
 	UGCHandle_t				m_hCloudID;						// Cloud handle of this request
+	PublishedFileId_t		m_nPreviewFileID;				// Workshop item whose preview is being downloaded
 	FSAsyncControl_t		m_AsyncControl;					// Handle for the async requests this class can initiate
 
 	UGCFileRequestStatus_t	m_UGCStatus;					// The current status of this request

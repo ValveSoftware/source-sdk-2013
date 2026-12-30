@@ -266,10 +266,7 @@ void CFilePublishDialog::DownloadPreviewImage( void )
 	if ( m_bAddingNewFile )
 		return;
 
-	// Start off our download
-	char szTargetFilename[MAX_PATH];
-	V_snprintf( szTargetFilename, sizeof(szTargetFilename), "%llu_thumb.jpg", m_FileDetails.publishedFileDetails.m_nPublishedFileId );
-	m_UGCPreviewFileRequest.StartDownload( m_FileDetails.publishedFileDetails.m_hPreviewFile, "downloads", szTargetFilename );
+	m_UGCPreviewFileRequest.StartDownloadPreview( m_FileDetails.publishedFileDetails );
 	m_bPreviewDownloadPending = true;
 }
 
@@ -331,17 +328,15 @@ void CFilePublishDialog::SetPreviewImage( const char *lpszFilename )
 	// Retain this
 	g_PreviewFilename = lpszFilename;
 
-	m_bValidJpeg = false;
-
-	ConversionErrorType nErrorCode = ImgUtl_LoadBitmap( lpszFilename, m_imgSource );
-	if ( nErrorCode != CE_SUCCESS )
+	m_bValidJpeg = ImgUtl_LoadBitmap( lpszFilename, m_imgSource ) == CE_SUCCESS;
+	if ( m_bValidJpeg )
 	{
-	}
-	else
-	{
-		m_bValidJpeg = true;
 		PerformSquarize();
 		m_pCroppedTextureImagePanel->SetBitmap( GetPreviewBitmap() );
+
+		// Don't show the empty preview instructions through transparent PNGs.
+		if ( vgui::Panel *pDescription = FindChildByName( "PreviewDescription", true ) )
+			pDescription->SetVisible( false );
 	}
 
 	// Update the state of our publish button

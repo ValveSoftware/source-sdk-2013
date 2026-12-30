@@ -961,10 +961,7 @@ protected:
 		{
 			case UGCFILEREQUEST_READY:
 			{
-				// Start off our download
-				char szTargetFilename[MAX_PATH];
-				V_snprintf( szTargetFilename, sizeof(szTargetFilename), "%llu_thumb.jpg", m_FileDetails.m_nPublishedFileId );
-				m_pUGCPreviewFileRequest->StartDownload( m_FileDetails.m_hPreviewFile, "downloads", szTargetFilename );
+				m_pUGCPreviewFileRequest->StartDownloadPreview( m_FileDetails );
 				m_bPreviewDownloadPending = true;
 			}
 			break;
@@ -1009,6 +1006,14 @@ protected:
 		ConversionErrorType nErrorCode = ImgUtl_LoadBitmap( lpszFilename, m_imgSource );
 		if ( nErrorCode == CE_SUCCESS )
 		{
+			// Resize the image if needed so it fills the thumbnail
+			// without showing unwanted pink areas around it.
+			if ( !IsPowerOfTwo( m_imgSource.Width() ) || !IsPowerOfTwo( m_imgSource.Height() ) )
+			{
+				if ( ImgUtl_ResizeBitmap( m_imgSource, TF2_PREVIEW_IMAGE_WIDTH, TF2_PREVIEW_IMAGE_HEIGHT ) != CE_SUCCESS )
+					return;
+			}
+
 			m_pCroppedTextureImagePanel->SetBitmap( m_imgSource );
 			m_pCroppedTextureImagePanel->SetVisible( true );
 		}
