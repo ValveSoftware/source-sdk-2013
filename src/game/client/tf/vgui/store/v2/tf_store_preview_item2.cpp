@@ -148,6 +148,8 @@ void CFullscreenStorePreviewItem::OnNavButtonSelected( KeyValues *pData )
 		return;
 
 	m_pPlayerModelPanel->SetTeam( iTeam );
+	if ( auto *pOwner = dynamic_cast<CTFStorePreviewItemPanel2 *>( m_hOwner.Get() ) )
+		pOwner->RefreshTeamPaint();
 
 	C_CTFGameStats::ImmediateWriteInterfaceEvent( "team_switch_%s(store_preview_item_panel_fullscreen)", iTeam == TF_TEAM_RED ? "red" : "blu" );
 }
