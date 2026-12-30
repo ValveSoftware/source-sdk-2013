@@ -390,7 +390,7 @@ void CTFWeaponBaseGun::RemoveProjectileAmmo( CTFPlayer *pPlayer )
 			// delayed ammo adding for the onhit attribute
 			if ( m_iAmmoToAdd > 0 )
 			{
-				pPlayer->GiveAmmo( m_iAmmoToAdd, m_iPrimaryAmmoType );
+				pPlayer->GiveAmmo( m_iAmmoToAdd, m_iPrimaryAmmoType, false, kAmmoSource_WeaponHit );
 				m_iAmmoToAdd = 0;
 			}
 #endif
@@ -403,7 +403,7 @@ void CTFWeaponBaseGun::RemoveProjectileAmmo( CTFPlayer *pPlayer )
 			// delayed ammo adding for the onhit attribute
 			if ( m_iAmmoToAdd > 0 )
 			{
-				pPlayer->GiveAmmo( m_iAmmoToAdd, m_iSecondaryAmmoType );
+				pPlayer->GiveAmmo( m_iAmmoToAdd, m_iSecondaryAmmoType, false, kAmmoSource_WeaponHit );
 				m_iAmmoToAdd = 0;
 			}
 #endif

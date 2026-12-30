@@ -14147,7 +14147,7 @@ int CTFPlayer::GiveAmmo( int iCount, int iAmmoIndex, bool bSuppressSound, EAmmoS
 	}
 	else if ( iAmmoIndex == TF_AMMO_METAL )
 	{
-		if ( eAmmoSource != kAmmoSource_Resupply )
+		if ( eAmmoSource != kAmmoSource_Resupply && eAmmoSource != kAmmoSource_WeaponHit )
 		{
 			float flMultMetal = 1.0f;
 			CALL_ATTRIB_HOOK_FLOAT( flMultMetal, mult_metal_pickup );
