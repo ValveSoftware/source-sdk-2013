@@ -51,9 +51,10 @@ ISteamRemoteStorage *GetSteamRemoteStorage()
 // Constructor
 //-----------------------------------------------------------------------------
 CUGCFileRequest::CUGCFileRequest( void ) :
-m_hCloudID(k_UGCHandleInvalid),
-	m_UGCStatus(UGCFILEREQUEST_READY),
-	m_AsyncControl(NULL)
+	m_hCloudID(k_UGCHandleInvalid),
+	m_nPreviewFileID(k_PublishedFileIdInvalid),
+	m_AsyncControl(NULL),
+	m_UGCStatus(UGCFILEREQUEST_READY)
 {
 	// Start with these disabled
 	m_szFileName[0] = '\0';
@@ -106,6 +107,7 @@ UGCFileRequestStatus_t CUGCFileRequest::StartDownload( UGCHandle_t hFileHandle, 
 		// Mark download as in progress
 		m_UGCStatus = UGCFILEREQUEST_DOWNLOADING;
 		m_hCloudID = hFileHandle;
+		m_nPreviewFileID = k_PublishedFileIdInvalid;
 
 		// Take a target directory for the file
 		if ( lpszTargetDirectory != NULL )
@@ -129,6 +131,16 @@ UGCFileRequestStatus_t CUGCFileRequest::StartDownload( UGCHandle_t hFileHandle, 
 
 	// We were unable to start our download through the Steam API
 	return ThrowError( "Failed to initiate download of file from cloud\n" );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Choose the preview filename once the image data is available.
+//-----------------------------------------------------------------------------
+UGCFileRequestStatus_t CUGCFileRequest::StartDownloadPreview( const SteamUGCDetails_t &details )
+{
+	const UGCFileRequestStatus_t status = StartDownload( details.m_hPreviewFile, "downloads", "" );
+	m_nPreviewFileID = details.m_nPublishedFileId;
+	return status;
 }
 
 //-----------------------------------------------------------------------------
@@ -224,8 +236,16 @@ void CUGCFileRequest::Steam_OnUGCDownload( RemoteStorageDownloadUGCResult_t *pRe
 	// Save our name
 	V_strncpy( m_szFileName, pchName, sizeof(m_szFileName) );
 
-	// Take this as our target if we haven't specified one
-	if ( m_szTargetFilename[0] == '\0' )
+	// ImgUtl_LoadBitmap selects its decoder by extension. Workshop previews can
+	// contain PNG data even when the original filename doesn't identify it.
+	if ( m_nPreviewFileID != k_PublishedFileIdInvalid )
+	{
+		static const byte pngSignature[] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
+		const bool bPNG = nFileSizeInBytes >= (int)sizeof( pngSignature ) &&
+			V_memcmp( m_bufContents.Base(), pngSignature, sizeof( pngSignature ) ) == 0;
+		V_snprintf( m_szTargetFilename, sizeof( m_szTargetFilename ), "%llu_thumb.%s", m_nPreviewFileID, bPNG ? "png" : "jpg" );
+	}
+	else if ( m_szTargetFilename[0] == '\0' )
 	{
 		V_strncpy( m_szTargetFilename, pchName, sizeof(m_szTargetFilename) );
 	}
