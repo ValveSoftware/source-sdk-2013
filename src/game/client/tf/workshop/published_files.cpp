@@ -16,6 +16,7 @@
 #include "vgui/ISurface.h"
 #include "vgui/ISystem.h"
 #include "vgui_bitmappanel.h"
+#include <vgui_controls/ComboBox.h>
 #include <vgui_controls/FileOpenDialog.h>
 
 
@@ -370,6 +371,27 @@ static uint32 kNumMapTags = ARRAYSIZE( kMapTags );
 
 static const char *kImportedTag = "Certified Compatible";
 
+class CWorkshopVisibilityComboBox : public vgui::ComboBox
+{
+	DECLARE_CLASS_SIMPLE( CWorkshopVisibilityComboBox, vgui::ComboBox );
+public:
+	CWorkshopVisibilityComboBox( Panel *pParent, const char *pName ) : BaseClass( pParent, pName, 4, false ) {}
+
+protected:
+	virtual void OnSetText( const wchar_t *pText ) OVERRIDE
+	{
+		// Arrow keys and type-ahead change the text of a closed combo box without activating the item.
+		int iHighlighted = GetMenu()->GetCurrentlyHighlightedItem();
+		if ( !IsDropdownVisible() && IsItemIDValid( iHighlighted ) )
+		{
+			GetMenu()->SilentActivateItem( iHighlighted );
+		}
+
+		BaseClass::OnSetText( pText );
+	}
+};
+DECLARE_BUILD_FACTORY( CWorkshopVisibilityComboBox );
+
 //-----------------------------------------------------------------------------
 // Purpose: Publish file dialog
 //-----------------------------------------------------------------------------
@@ -378,6 +400,16 @@ class CTFFilePublishDialog : public CFilePublishDialog
 	DECLARE_CLASS_SIMPLE( CTFFilePublishDialog, CFilePublishDialog );
 public:
 	CTFFilePublishDialog( Panel *parent, const char *name, PublishedFileDetails_t *pDetails ) : CFilePublishDialog( parent, name, pDetails ), m_bImported(false) {}
+
+	virtual ERemoteStoragePublishedFileVisibility GetItemVisibility() const OVERRIDE
+	{
+		// Older versions of PublishFileDialog.res don't have a visibility control.
+		KeyValues *pData = m_pVisibility ? m_pVisibility->GetActiveItemUserData() : NULL;
+		if ( !pData )
+			return BaseClass::GetItemVisibility();
+
+		return static_cast< ERemoteStoragePublishedFileVisibility >( pData->GetInt( "visibility", BaseClass::GetItemVisibility() ) );
+	}
 
 	virtual ErrorCode_t ValidateFile( const char *lpszFilename ) OVERRIDE
 	{
@@ -702,6 +734,21 @@ protected:
 	virtual void PopulateEditFields( void )
 	{
 		BaseClass::PopulateEditFields();
+
+		m_pVisibility = FindControl<CWorkshopVisibilityComboBox>( "Visibility" );
+		if ( m_pVisibility && !m_pVisibility->GetItemCount() )
+		{
+			AddVisibilityOption( "#GameUI_Workshop_Upload_Visibility_Public", k_ERemoteStoragePublishedFileVisibilityPublic );
+			AddVisibilityOption( "#GameUI_Workshop_Upload_Visibility_FriendsOnly", k_ERemoteStoragePublishedFileVisibilityFriendsOnly );
+			AddVisibilityOption( "#GameUI_Workshop_Upload_Visibility_Private", k_ERemoteStoragePublishedFileVisibilityPrivate );
+			AddVisibilityOption( "#GameUI_Workshop_Upload_Visibility_Unlisted", k_ERemoteStoragePublishedFileVisibilityUnlisted );
+
+			// Preserve an unfamiliar Steam visibility instead of selecting the first item (Public).
+			if ( !m_pVisibility->GetTextLength() )
+			{
+				AddVisibilityOption( "#GameUI_Workshop_Upload_Visibility_Unknown", BaseClass::GetItemVisibility() );
+			}
+		}
 		
 		// class tags
 		vgui::EditablePanel* pClassUsagePanel = dynamic_cast<vgui::EditablePanel*>( FindChildByName( "ClassUsagePanel" ) );
@@ -805,6 +852,18 @@ protected:
 	}
 
 private:
+	void AddVisibilityOption( const char *pszLabel, ERemoteStoragePublishedFileVisibility eVisibility )
+	{
+		KeyValuesAD data( "data" );
+		data->SetInt( "visibility", eVisibility );
+		int iItem = m_pVisibility->AddItem( pszLabel, data );
+		if ( eVisibility == m_FileDetails.publishedFileDetails.m_eVisibility )
+		{
+			m_pVisibility->SilentActivateItem( iItem );
+		}
+	}
+
+	vgui::DHANDLE<CWorkshopVisibilityComboBox> m_pVisibility;
 	CUtlVector< const char* > m_vecTags;
 
 	CRC32_t m_fileCRC;
