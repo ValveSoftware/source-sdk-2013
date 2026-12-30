@@ -149,6 +149,7 @@ protected:
 
 	bool UpdateFile( void );
 	bool UpdateFileInternal( void );
+	bool ShouldUpdatePreview() const { return m_bAddingNewFile || ( m_nFileDetailsChanges & PFILE_FIELD_PREVIEW ); }
 	void GetPreviewFilename( char *szOut, size_t outLen );
 	void GetPreparedFilename( char *szOut, size_t outLen );
 

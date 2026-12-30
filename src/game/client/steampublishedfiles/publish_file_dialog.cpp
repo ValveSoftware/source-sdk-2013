@@ -536,11 +536,12 @@ void CFilePublishDialog::Steam_OnPublishFile( SubmitItemUpdateResult_t *pResult,
 	GetPreparedFilename( szPreparedMap, sizeof( szPreparedMap ) );
 	g_pFullFileSystem->RemoveFile( szPreparedMap, UGC_PATHID );
 
-	// Remove local thumbnail
-	CUtlBuffer bufData;
-	char szPreviewFilename[MAX_PATH];
-	GetPreviewFilename( szPreviewFilename, sizeof( szPreviewFilename ) );
-	g_pFullFileSystem->RemoveFile( szPreviewFilename, UGC_PATHID );
+	if ( ShouldUpdatePreview() )
+	{
+		char szPreviewFilename[MAX_PATH];
+		GetPreviewFilename( szPreviewFilename, sizeof( szPreviewFilename ) );
+		g_pFullFileSystem->RemoveFile( szPreviewFilename, UGC_PATHID );
+	}
 
 	HideStatusWindow();
 
@@ -703,21 +704,17 @@ bool CFilePublishDialog::UpdateFileInternal()
 
 	bool bError = false;
 
-	// create thumbnail
-	CUtlBuffer bufData;
+	// Editing an item shouldn't require the current preview to finish downloading.
 	char szPreviewFilename[MAX_PATH];
-	GetPreviewFilename( szPreviewFilename, sizeof( szPreviewFilename ) );
-
-	if ( !bError && ImgUtl_SaveBitmapToBuffer( bufData, GetPreviewBitmap(), kImageFileFormat_JPG ) == CE_SUCCESS )
+	if ( ShouldUpdatePreview() )
 	{
-		bError = !g_pFullFileSystem->WriteFile( szPreviewFilename, UGC_PATHID, bufData );
+		CUtlBuffer bufData;
+		GetPreviewFilename( szPreviewFilename, sizeof( szPreviewFilename ) );
+		bError = ImgUtl_SaveBitmapToBuffer( bufData, GetPreviewBitmap(), kImageFileFormat_JPG ) != CE_SUCCESS ||
+		         !g_pFullFileSystem->WriteFile( szPreviewFilename, UGC_PATHID, bufData );
 
 		// Get full path to give steam
 		g_pFullFileSystem->RelativePathToFullPath( szPreviewFilename, UGC_PATHID, szPreviewFilename, sizeof( szPreviewFilename ) );
-	}
-	else
-	{
-		bError = true;
 	}
 
 	// Get the compressed map out of the upload directory
@@ -751,7 +748,7 @@ bool CFilePublishDialog::UpdateFileInternal()
 		bError |= !pUGC->SetItemDescription( hItem, szDesc );
 
 		// Set thumbnail
-		if ( m_bAddingNewFile || m_nFileDetailsChanges & PFILE_FIELD_PREVIEW )
+		if ( ShouldUpdatePreview() )
 		{
 			bError |= !pUGC->SetItemPreview( hItem, szPreviewFilename );
 		}
