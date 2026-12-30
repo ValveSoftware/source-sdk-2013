@@ -659,6 +659,32 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
 	PlayStepSound( feet, psurface, fvol, false );
 }
 
+surfacedata_t* CBasePlayer::GetGroundSurface()
+{
+	//
+	// Find the name of the material that lies beneath the player.
+	//
+	Vector start, end;
+	VectorCopy( GetAbsOrigin(), start );
+	VectorCopy( start, end );
+
+	// Straight down
+	end.z -= 16;
+
+	// Fill in default values, just in case.
+
+	Ray_t ray;
+	ray.Init( start, end, GetPlayerMins(), GetPlayerMaxs() );
+
+	trace_t	trace;
+	UTIL_TraceRay( ray, ( CONTENTS_SOLID | CONTENTS_MOVEABLE | CONTENTS_MONSTER | CONTENTS_GRATE ), this, COLLISION_GROUP_PLAYER_MOVEMENT, &trace );
+
+	if ( trace.fraction == 1.0f )
+		return m_pSurfaceData;	// fallback to our stored one
+
+	return physprops->GetSurfaceData( trace.surface.surfaceProps );
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : step - 
@@ -717,7 +743,9 @@ void CBasePlayer::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, flo
 
 #ifndef CLIENT_DLL
 	// in MP, server removes all players in the vecOrigin's PVS, these players generate the footsteps client side
-	if ( gpGlobals->maxClients > 1 )
+	filter.UsePredictionRules();
+
+	if ( !force && gpGlobals->maxClients > 1 )
 	{
 		filter.RemoveRecipientsByPVS( vecOrigin );
 	}
