@@ -9,6 +9,8 @@
 #include "in_buttons.h"
 
 #ifdef CLIENT_DLL
+	#include "animation.h"
+	#include "baseviewmodel_shared.h"
 	#include "c_hl2mp_player.h"
 	#include "c_te_effect_dispatch.h"
 #else
@@ -339,6 +341,23 @@ void CWeaponFrag::DecrementAmmo( CBaseCombatCharacter *pOwner )
 //-----------------------------------------------------------------------------
 void CWeaponFrag::ItemPostFrame( void )
 {
+#ifdef CLIENT_DLL
+	// A quick release can reach the server before the client sees the pullback finish.
+	if ( !m_fDrawbackFinished && m_AttackPaused == GRENADE_PAUSED_SECONDARY && GetActivity() == ACT_VM_PULLBACK_LOW )
+	{
+		CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
+		CBaseViewModel *pViewModel = pOwner ? pOwner->GetViewModel( m_nViewModelIndex ) : NULL;
+		animevent_t event;
+		if ( pViewModel && pViewModel->GetOwningWeapon() == this &&
+			GetAnimationEvent( pViewModel->GetModelPtr(), pViewModel->GetSequence(), &event, 0.0f, 1.0f, 0 ) &&
+			event.event == EVENT_WEAPON_SEQUENCE_FINISHED &&
+			gpGlobals->curtime >= pViewModel->GetAnimTime() + event.cycle * pViewModel->SequenceDuration() )
+		{
+			m_fDrawbackFinished = true;
+		}
+	}
+#endif
+
 	if( m_fDrawbackFinished )
 	{
 		CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
@@ -363,6 +382,10 @@ void CWeaponFrag::ItemPostFrame( void )
 					{
 						//Send the weapon animation
 						SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+#ifdef CLIENT_DLL
+						// The viewmodel's roll event only fires on the server.
+						WeaponSound( SPECIAL1 );
+#endif
 					}
 					else
 					{
