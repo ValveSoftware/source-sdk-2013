@@ -120,11 +120,8 @@ public:
 	};
 	eNameType GetMapName( PublishedFileId_t nMapID, /* out */ CUtlString &mapName );
 
-	// Attempt to work out a map id from a local name, either the full canonical name ( workshop/cp_map.ugc12345 ) or a
-	// sufficient shorthand name ( workshop/12345 ).
-	//
-	// NOTE This does not validate the friendly name of the map: workshop/cp_bogus_name.ugc12345 will return 12345 just the
-	// same.
+	// Parse workshop/cp_map.ugc12345, workshop/12345 or workshop/12345/cp_map.
+	// The ID identifies the map even if the display name has changed.
 	PublishedFileId_t MapIDFromName( CUtlString mapName );
 
 	// Add this map to our list for this session, triggering download/etc as if it were subscribed
