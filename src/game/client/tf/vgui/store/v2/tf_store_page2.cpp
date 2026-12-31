@@ -776,6 +776,7 @@ void CTFStorePage2::OnThink( void )
 
 	if ( m_flFilterItemTime && gpGlobals->curtime >= m_flFilterItemTime )
 	{
+		m_iCurrentPage = 0;
 		m_bFilterDirty = true;
 		UpdateFilteredItems();
 		UpdateModelPanels();
