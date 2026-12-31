@@ -27,7 +27,7 @@ class CBonusPack
 #ifdef GAME_DLL
 	: public CCurrencyPack
 #else
-	: public C_BaseAnimating
+	: public C_CurrencyPack
 #endif
 	, public IBonusPackAutoList
 {
@@ -36,7 +36,7 @@ public:
 #ifdef GAME_DLL
 	DECLARE_CLASS( CBonusPack, CCurrencyPack );
 #else
-	DECLARE_CLASS( CBonusPack, C_BaseAnimating );
+	DECLARE_CLASS( CBonusPack, C_CurrencyPack );
 #endif
 	DECLARE_NETWORKCLASS();
 
