@@ -3227,7 +3227,10 @@ int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float 
 		{
 			// Redirect clipped velocity along angle of movement
 			float flLen = out.Length();
-			out *= ( -1.f * flBlocked * flRedirectCoeff + flLen ) / flLen;
+			if ( flLen != 0.0f )
+			{
+				out *= ( -1.f * flBlocked * flRedirectCoeff + flLen ) / flLen;
+			}
 		}
 	}
 	else
@@ -3252,7 +3255,10 @@ int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float 
 		{
 			// Redirect clipped velocity along angle of movement
 			float flLen = out.Length();
-			out *= ( flBlocked * flRedirectCoeff + flLen ) / flLen;
+			if ( flLen != 0.0f )
+			{
+				out *= ( flBlocked * flRedirectCoeff + flLen ) / flLen;
+			}
 		}
 	}
 
