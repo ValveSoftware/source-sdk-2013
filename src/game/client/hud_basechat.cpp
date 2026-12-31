@@ -255,7 +255,7 @@ void CBaseHudChatLine::ApplySchemeSettings(vgui::IScheme *pScheme)
 void CBaseHudChatLine::PerformFadeout( void )
 {
 	// Flash + Extra bright when new
-	float curtime = gpGlobals->curtime;
+	float curtime = gpGlobals->realtime;
 
 	int lr = m_clrText[0];
 	int lg = m_clrText[1];
@@ -328,7 +328,7 @@ void CBaseHudChatLine::PerformFadeout( void )
 //-----------------------------------------------------------------------------
 void CBaseHudChatLine::SetExpireTime( void )
 {
-	m_flStartTime = gpGlobals->curtime;
+	m_flStartTime = gpGlobals->realtime;
 	m_flExpireTime = m_flStartTime + hud_saytext_time.GetFloat();
 	m_nCount = CBaseHudChat::m_nLineCounter++;
 }
@@ -351,7 +351,7 @@ bool CBaseHudChatLine::IsReadyToExpire( void )
 	if ( !engine->IsInGame() && !engine->IsConnected() )
 		return true;
 
-	if ( gpGlobals->curtime >= m_flExpireTime )
+	if ( gpGlobals->realtime >= m_flExpireTime )
 		return true;
 	return false;
 }
@@ -578,7 +578,12 @@ void CHudChatFilterButton::DoClick( void )
 			else
 			{
 				pChat->GetChatFilterPanel()->SetVisible( true );
+#ifdef HL2MP
+				pChat->GetChatFilterPanel()->SetZPos( 100 );
+				pChat->GetChatFilterPanel()->MoveToFront();
+#else
 				pChat->GetChatFilterPanel()->MakePopup();
+#endif
 				pChat->GetChatFilterPanel()->SetMouseInputEnabled( true );
 			}
 		}
@@ -1230,7 +1235,7 @@ void CBaseHudChat::StartMessageMode( int iMessageModeType )
 	GetChatHistory()->GetBounds( x, y, w, h );
 	vgui::input()->SetCursorPos( x + ( w/2), y + (h/2) );
 
-	m_flHistoryFadeTime = gpGlobals->curtime + CHAT_HISTORY_FADE_TIME;
+	m_flHistoryFadeTime = gpGlobals->realtime + CHAT_HISTORY_FADE_TIME;
 
 	m_pFilterPanel->SetVisible( false );
 
@@ -1267,7 +1272,7 @@ void CBaseHudChat::StopMessageMode( void )
 	//hide filter panel
 	m_pFilterPanel->SetVisible( false );
 
-	m_flHistoryFadeTime = gpGlobals->curtime + CHAT_HISTORY_FADE_TIME;
+	m_flHistoryFadeTime = gpGlobals->realtime + CHAT_HISTORY_FADE_TIME;
 
 	m_nMessageMode = MM_NONE;
 #endif
@@ -1291,7 +1296,7 @@ void CBaseHudChat::OnChatEntryStopMessageMode( void )
 
 void CBaseHudChat::FadeChatHistory( void )
 {
-	float frac = ( m_flHistoryFadeTime -  gpGlobals->curtime ) / CHAT_HISTORY_FADE_TIME;
+	float frac = ( m_flHistoryFadeTime - gpGlobals->realtime ) / CHAT_HISTORY_FADE_TIME;
 
 	int alpha = frac * CHAT_HISTORY_ALPHA;
 	alpha = clamp( alpha, 0, CHAT_HISTORY_ALPHA );
