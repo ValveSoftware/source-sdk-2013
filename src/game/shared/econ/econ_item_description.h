@@ -50,6 +50,7 @@ enum EDescriptionLineMetaFlags
 	kDescLineFlag_CaseBonusContent		= 0x1000,			// this line is the case bonus content
 	kDescLineFlag_MouseOverPanel		= 0x2000,			// this line is for mouse over panel only
 	kDescLineFlag_UserProvided			= 0x4000,			// user-generated content
+	kDescLineFlag_CaseContent			= 0x8000,			// this line is a case collection entry
 
 	kDescLineFlagSet_DisplayInAttributeBlock = ~(kDescLineFlag_Name | kDescLineFlag_Type),
 };

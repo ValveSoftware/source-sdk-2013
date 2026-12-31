@@ -2834,6 +2834,8 @@ void CEconItemDescription::Generate_CollectionDesc( const CLocalizationProvider 
 	if ( !pCollection )
 		return;
 
+	const bool bIsCase = pItemDef->GetItemClass() && !Q_stricmp( pItemDef->GetItemClass(), "supply_crate" );
+
 	// Collection Header .. 
 	const locchar_t *loc_name = pLocalizationProvider->Find( pCollection->m_pszLocalizedName );
 	
@@ -2851,6 +2853,8 @@ void CEconItemDescription::Generate_CollectionDesc( const CLocalizationProvider 
 	FOR_EACH_VEC( pCollection->m_iItemDefs, index )
 	{
 		int eFlag = kDescLineFlag_Collection;
+		if ( bIsCase )
+			eFlag |= kDescLineFlag_CaseContent;
 		const CEconItemDefinition *pTempItemDef = GetItemSchema()->GetItemDefinition( pCollection->m_iItemDefs[index] );
 		if ( pTempItemDef )
 		{
