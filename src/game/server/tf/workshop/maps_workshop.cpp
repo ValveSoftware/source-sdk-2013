@@ -794,12 +794,14 @@ bool CTFMapsWorkshop::GetWorkshopMapDesc( uint32 uIndex, WorkshopMapDesc_t* pDes
 	auto index = m_mapMaps.Find( id );
 	if ( index != m_mapMaps.InvalidIndex() )
 	{
-		const char* pszOriginalName = m_mapMaps[index]->OriginalName();
-		if ( !pszOriginalName )
-			pszOriginalName = pDesc->szMapName;
-
-		V_strcpy_safe( pDesc->szOriginalMapName, pszOriginalName );
+		const char *pszOriginalName = m_mapMaps[ index ]->OriginalName();
+		V_strcpy_safe( pDesc->szOriginalMapName, pszOriginalName ? pszOriginalName : pDesc->szMapName );
 		V_StripExtension( pDesc->szOriginalMapName, pDesc->szOriginalMapName, sizeof( pDesc->szOriginalMapName ) );
+
+		// Keep the Workshop ID first so partial IDs still match in console autocomplete.
+		if ( pszOriginalName && IsValidOriginalFileNameForMap( pszOriginalName ) )
+			V_sprintf_safe( pDesc->szMapName, "workshop/%llu/%s", id, pDesc->szOriginalMapName );
+
 		pDesc->uTimestamp  = m_mapMaps[ index ]->TimeUpdated();
 		pDesc->bDownloaded = m_mapMaps[ index ]->Downloaded();
 	}
@@ -928,8 +930,16 @@ PublishedFileId_t CTFMapsWorkshop::MapIDFromName( CUtlString localMapName )
 	}
 	else
 	{
-		// Assume workshop/12345 shorthand, we'll fail if we hit a non-number parsing it
+		// Accept workshop/12345 and the console suggestion workshop/12345/cp_mymap.
 		strID = localMapName.Slice( sizeof( szWorkshopPrefix ) - 1 );
+		const int nSlash = strID.IndexOf( "/" );
+		if ( nSlash >= 0 )
+		{
+			if ( nSlash == 0 || !IsValidDisplayNameForMap( strID.Slice( nSlash + 1 ) ) )
+				return k_PublishedFileIdInvalid;
+
+			strID.Truncate( nSlash );
+		}
 	}
 
 	int i;
