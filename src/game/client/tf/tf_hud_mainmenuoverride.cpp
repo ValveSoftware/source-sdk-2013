@@ -2381,9 +2381,8 @@ void CMainMenuToolTip::PerformLayout()
 			continue;
 
 		// Only checking to see if we have any text
-		char szTmp[2];
-		pLabel->GetText( szTmp, sizeof(szTmp) );
-		if ( !szTmp[0] )
+		const wchar_t *pwszText = pLabel->GetTextImage()->GetUText();
+		if ( !pwszText || !pwszText[0] )
 			continue;
 
 		pLabel->InvalidateLayout(true);
