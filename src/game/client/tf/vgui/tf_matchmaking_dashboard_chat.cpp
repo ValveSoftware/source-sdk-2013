@@ -48,6 +48,7 @@ ChatTextEntry::ChatTextEntry( vgui::Panel *parent, const char *name )
 void ChatTextEntry::ApplySettings( KeyValues *inResourceData )
 {
 	BaseClass::ApplySettings( inResourceData );
+	SetAllowNonAsciiCharacters( true );
 	// We send messages via keyvalue strings, which are capped at 256.
 	// Save 1 for the null
 	SetMaximumCharCount( 255 );
