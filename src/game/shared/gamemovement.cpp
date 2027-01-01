@@ -18,7 +18,7 @@
 #include "prediction.h"
 #endif
 
-include "vphysics_dll.h"
+#include "vphysics_dll.h"
 
 #if defined(HL2_DLL) || defined(HL2_CLIENT_DLL)
 	#include "hl_movedata.h"
