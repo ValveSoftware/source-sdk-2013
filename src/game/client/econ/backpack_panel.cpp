@@ -29,6 +29,7 @@
 #include "econ_store.h"
 #include "rtime.h"
 #include "econ_item_description.h"
+#include "localization_provider.h"
 #include "dynamic_recipe_subpanel.h"
 #include "item_slot_panel.h"
 #include "crate_detail_panels.h"
@@ -4042,12 +4043,9 @@ void CBackpackPanel::AttemptToShowItemInMarket( item_definition_index_t iItemDef
 			pszPrefix = "beta.";
 		}
 
-		static char pszItemName[256];
-		g_pVGuiLocalize->ConvertUnicodeToANSI( g_pVGuiLocalize->Find( pItemDef->GetItemBaseName() ), pszItemName, sizeof( pszItemName ) );
-
-		char szURL[512];
-		V_snprintf( szURL, sizeof( szURL ), "http://%ssteamcommunity.com/market/listings/%d/%s", pszPrefix, engine->GetAppID(), pszItemName );
-		steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( szURL );
+		CUtlString url;
+		if ( BuildMarketDefinitionListingURL( url, pszPrefix, engine->GetAppID(), pItemDef ) )
+			steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( url.Get() );
 	}
 }
 //-----------------------------------------------------------------------------

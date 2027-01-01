@@ -359,6 +359,10 @@ private:
 	locchar_t m_loc_LocalizedItemName[ MAX_ITEM_NAME_LENGTH ];
 };
 
+#ifdef CLIENT_DLL
+bool BuildMarketDefinitionListingURL( CUtlString &url, const char *pszPrefix, int nAppID, const CEconItemDefinition *pItemDef );
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------

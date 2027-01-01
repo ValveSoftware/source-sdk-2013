@@ -6,6 +6,8 @@
 
 
 #include "cbase.h"
+#include "localization_provider.h"
+#include "econ_item_description.h"
 #include "store/store_panel.h"
 #include "vgui_controls/PropertySheet.h"
 #include "vgui/IInput.h"
@@ -1638,12 +1640,9 @@ void CStoreCart::AddToCart( const econ_store_entry_t *pEntry, const char* pszPag
 				pszPrefix = "beta.";
 			}
 
-			static char pszItemName[256];
-			g_pVGuiLocalize->ConvertUnicodeToANSI( g_pVGuiLocalize->Find( pItemDef->GetItemBaseName() ), pszItemName, sizeof( pszItemName ) );
-
-			char szURL[512];
-			V_sprintf_safe( szURL, "http://%ssteamcommunity.com/market/listings/%d/%s", pszPrefix, engine->GetAppID(), pszItemName );
-			steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( szURL );
+			CUtlString url;
+			if ( BuildMarketDefinitionListingURL( url, pszPrefix, engine->GetAppID(), pItemDef ) )
+				steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( url.Get() );
 		}
 		return;
 	}

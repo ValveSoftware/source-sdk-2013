@@ -13,6 +13,7 @@
 #include "store/store_panel.h"
 #include "tf_controls.h"
 #include "econ_item_description.h"
+#include "localization_provider.h"
 #include "vgui/IInput.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -272,12 +273,9 @@ void CItemAdPanel::OnCommand( const char *command )
 				pszPrefix = "beta.";
 			}
 
-			static char pszItemName[256];
-			g_pVGuiLocalize->ConvertUnicodeToANSI( g_pVGuiLocalize->Find ( pItemDef->GetItemBaseName() ) , pszItemName, sizeof(pszItemName) );
-
-			char szURL[512];
-			V_snprintf( szURL, sizeof(szURL), "http://%ssteamcommunity.com/market/listings/%d/%s", pszPrefix, engine->GetAppID(), pszItemName );
-			steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( szURL );
+			CUtlString url;
+			if ( BuildMarketDefinitionListingURL( url, pszPrefix, engine->GetAppID(), pItemDef ) )
+				steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( url.Get() );
 		}
 	}
 }
