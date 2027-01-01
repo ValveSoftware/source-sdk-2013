@@ -3841,7 +3841,7 @@ bool BuildMarketDefinitionListingURL( CUtlString &url, const char *pszPrefix, in
 			return BuildMarketListingURL( url, pszPrefix, nAppID, pBaseName );
 		}
 
-		Warning( "Missing English Market localization for %s; using current language.\n", pszToken );
+		Warning( "View on Market: missing English token '%s'. Using current language.\n", pszToken );
 		pBaseName = GLocalizationProvider()->Find( pszToken );
 	}
 

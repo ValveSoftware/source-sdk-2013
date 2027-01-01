@@ -153,7 +153,7 @@ public:
 		, m_pProtoDefs( LoadMarketLocalizationFile( "resource/tf_proto_obj_defs_english.txt" ) )
 	{
 		if ( !IsLoaded() )
-			Warning( "Could not load English Market localization; using current language.\n" );
+			Warning( "View on Market: failed to load English resource files. Using current language.\n" );
 	}
 
 	~CMarketLocalizationProvider()
