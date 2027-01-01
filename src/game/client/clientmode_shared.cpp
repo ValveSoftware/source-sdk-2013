@@ -1355,13 +1355,12 @@ void ClientModeShared::FireGameEvent( IGameEvent *event )
 					}
 				}
 
-				const bool bGradedCosmetic = pItemRarity && IsMiscSlot( pItemDefinition->GetDefaultLoadoutSlot() );
 				if ( colorMarker )
 				{
 					EEconItemQuality eColorQuality = (EEconItemQuality)iItemQuality;
 					bool bUseGrade = pItemRarity && !bAward;
 
-					if ( ( bPainted || bGradedCosmetic ) && !bAward )
+					if ( ( bPainted || pItemRarity ) && !bAward )
 					{
 						if ( bIsUnusual || iItemQuality == AE_UNUSUAL )
 						{
@@ -1433,18 +1432,11 @@ void ClientModeShared::FireGameEvent( IGameEvent *event )
 				// Weapon Wear
 				// A redeemed weapon can have wear even if its base definition has no grade.
 				const bool bWearSlot = !IsWearableSlot( pItemDefinition->GetDefaultLoadoutSlot() );
-				const bool bShowWear = bWearSlot && ( pItemRarity || bPainted ) && flWear >= 0.0f && flWear <= 1.0f;
+				const bool bShowWear = bWearSlot && bPainted && flWear >= 0.0f && flWear <= 1.0f;
 				if ( bShowWear )
 				{
 					loc_scpy_safe( szWear, CConstructLocalizedString( g_pVGuiLocalize->Find( "TFUI_InvTooltip_ItemFound_Wear" ),
 						g_pVGuiLocalize->Find( GetWearLocalizationString( flWear ) ) ) );
-				}
-
-				// Rarity / grade
-				if ( pItemRarity && !bAward && !bPainted && !bGradedCosmetic )
-				{
-					loc_scpy_safe( szRarity, CConstructLocalizedString( g_pVGuiLocalize->Find( "TFUI_InvTooltip_ItemFound_Rarity" ),
-						g_pVGuiLocalize->Find( pItemRarity->GetLocKey() ) ) );
 				}
 
 				if ( bIsUnusual )
