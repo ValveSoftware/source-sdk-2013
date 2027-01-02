@@ -2584,9 +2584,10 @@ void CHudCloseCaption::InitCaptionDictionary( const char *dbfile )
 
 	g_AsyncCaptionResourceManager.Clear();
 
-	char searchPaths[4096];
-	filesystem->GetSearchPath( "GAME", true, searchPaths, sizeof( searchPaths ) );
-
+	int nLen = filesystem->GetSearchPath( "GAME", true, NULL, 0 );
+	char *searchPaths = (char*)stackalloc( nLen * sizeof(char) );
+	filesystem->GetSearchPath( "GAME", true, searchPaths, nLen );
+	
 	for ( char *path = strtok( searchPaths, ";" ); path; path = strtok( NULL, ";" ) )
 	{
 		if ( IsX360() && ( filesystem->GetDVDMode() == DVDMODE_STRICT ) && !V_stristr( path, ".zip" ) )

@@ -296,9 +296,11 @@ bool CSceneImage::CreateSceneImageFile( CUtlBuffer &targetBuffer, char const *pc
 
 	Msg( "\n" );
 
-	// get all the VCD files according to the seacrh paths
-	char searchPaths[512];
-	g_pFullFileSystem->GetSearchPath( "GAME", false, searchPaths, sizeof( searchPaths ) );
+	// get all the VCD files according to the search paths
+	int nLen = filesystem->GetSearchPath( "GAME", false, NULL, 0 );
+	char *searchPaths = (char*)stackalloc( nLen * sizeof(char) );
+	filesystem->GetSearchPath( "GAME", false, searchPaths, nLen );
+
 	char *pPath = strtok( searchPaths, ";" );
 	while ( pPath )
 	{
