@@ -31,6 +31,7 @@ const char *g_szArmoryFilterStrings[ARMFILT_TOTAL] =
 	"#ArmoryFilter_Weapons",		// ARMFILT_WEAPONS,
 	"#ArmoryFilter_MiscItems",		// ARMFILT_MISCITEMS,
 	"#ArmoryFilter_ActionItems",	// ARMFILT_ACTIONITEMS,
+	"#Store_Taunts",			// ARMFILT_TAUNTS,
 	"#ArmoryFilter_CraftItems",		// ARMFILT_CRAFTITEMS,
 	"#ArmoryFilter_Tools",			// ARMFILT_TOOLS,
 	"#ArmoryFilter_AllClass",		// ARMFILT_CLASS_ALL,
@@ -609,6 +610,12 @@ bool CArmoryPanel::DefPassesFilter( const CTFItemDefinition *pDef, armory_filter
 	case ARMFILT_ACTIONITEMS:
 		{
 			bInList = (pDef->GetDefaultLoadoutSlot() == LOADOUT_POSITION_ACTION);
+			break;
+		}
+
+	case ARMFILT_TAUNTS:
+		{
+			bInList = (pDef->GetDefaultLoadoutSlot() == LOADOUT_POSITION_TAUNT);
 			break;
 		}
 
