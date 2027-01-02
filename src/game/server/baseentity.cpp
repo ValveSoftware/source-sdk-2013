@@ -7327,7 +7327,7 @@ float g_debugCounter = 0;
 // 			ToggleTexture material proxy.
 // Input  : &inputdata - 
 //-----------------------------------------------------------------------------
-void CTextureToggle::InputIncrementBrushTexIndex( inputdata_t& inputdata )
+void CBaseEntity::InputIncrementBrushTexIndex( inputdata_t& inputdata )
 {
 	int iCurrentIndex = GetTextureFrameIndex() + 1;
 	SetTextureFrameIndex( iCurrentIndex );
@@ -7338,7 +7338,7 @@ void CTextureToggle::InputIncrementBrushTexIndex( inputdata_t& inputdata )
 // 			ToggleTexture material proxy.
 // Input  : &inputdata - 
 //-----------------------------------------------------------------------------
-void CTextureToggle::InputSetBrushTexIndex( inputdata_t& inputdata )
+void CBaseEntity::InputSetBrushTexIndex( inputdata_t& inputdata )
 {
 	int iData = inputdata.value.Int();
 	SetTextureFrameIndex( iData );
